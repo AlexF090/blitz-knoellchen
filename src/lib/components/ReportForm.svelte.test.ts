@@ -292,7 +292,7 @@ describe('ReportForm', () => {
 		await expect
 			.poll(
 				() =>
-					document.querySelectorAll('button[aria-label^="Foto "][aria-label*="vergrößern"]').length
+					document.querySelectorAll('button[aria-label^="Foto "][aria-label$="auswählen"]').length
 			)
 			.toBe(5);
 		await expect
@@ -322,7 +322,7 @@ describe('ReportForm', () => {
 			.element(page.getByText('1 von 3 Fotos konnten nicht verarbeitet werden: b.heic'))
 			.toBeInTheDocument();
 		expect(
-			document.querySelectorAll('button[aria-label^="Foto "][aria-label*="vergrößern"]')
+			document.querySelectorAll('button[aria-label^="Foto "][aria-label$="auswählen"]')
 		).toHaveLength(2);
 	});
 
@@ -755,7 +755,7 @@ describe('ReportForm', () => {
 				)
 			)
 			.toBeInTheDocument();
-		const notesField = document.querySelector<HTMLTextAreaElement>('[id^="notes-"]');
+		const notesField = document.querySelector<HTMLTextAreaElement>('textarea[id^="notes-"]');
 		await expect
 			.poll(() => notesField?.value)
 			.toContain('GPS-Koordinaten des Fotos: 50.9413, 6.9583');
@@ -787,11 +787,11 @@ describe('ReportForm', () => {
 		await expect
 			.element(page.getByRole('button', { name: 'Zurücksetzen', exact: true }))
 			.toBeEnabled();
-		expect(page.getByRole('button', { name: /vergrößern/ }).elements()).toHaveLength(3);
+		expect(page.getByRole('button', { name: /auswählen$/ }).elements()).toHaveLength(3);
 		expect(mockedFetchAddress).toHaveBeenCalledTimes(1);
 
 		finishLookup(null);
-		const notesField = document.querySelector<HTMLTextAreaElement>('[id^="notes-"]');
+		const notesField = document.querySelector<HTMLTextAreaElement>('textarea[id^="notes-"]');
 		await expect.poll(() => notesField?.value).toContain('GPS-Koordinaten des Fotos:');
 		expect(notesField?.value.match(/GPS-Koordinaten des Fotos:/g)).toHaveLength(1);
 	});

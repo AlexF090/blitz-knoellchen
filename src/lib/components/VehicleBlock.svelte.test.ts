@@ -166,6 +166,46 @@ describe('VehicleBlock', () => {
 			.toBeInTheDocument();
 	});
 
+	it('klappt leere Freitexte ein und öffnet sie per Klick auf die Überschrift', async () => {
+		const vehicle = $state(makeCompleteVehicle({ notes: '' }));
+		await render(VehicleBlock, { ...baseProps(), vehicle });
+
+		const notesField = page.getByLabelText('Weitere Angaben zum Vorfall (optional)');
+		await expect.element(notesField).not.toBeVisible();
+
+		await userEvent.click(page.getByText('Weitere Angaben zum Vorfall (optional)'));
+
+		await expect.element(notesField).toBeVisible();
+	});
+
+	it('zeigt Freitexte mit Inhalt aufgeklappt', async () => {
+		const vehicle = $state(makeCompleteVehicle({ notes: 'Anwohnerparkzone' }));
+		await render(VehicleBlock, { ...baseProps(), vehicle });
+
+		await expect
+			.element(page.getByLabelText('Weitere Angaben zum Vorfall (optional)'))
+			.toBeVisible();
+	});
+
+	it('öffnet ein Foto per Klick auf das Bild in der Lightbox, ohne die Auswahl zu ändern', async () => {
+		const vehicle = $state(makeCompleteVehicle({ photoIds: [] }));
+		await render(VehicleBlock, { ...baseProps(), vehicle, pool: [makePhoto('p1')] });
+
+		await userEvent.click(page.getByRole('button', { name: 'Foto p1.jpg vergrößern' }));
+
+		await expect.element(page.getByRole('img', { name: 'Foto p1.jpg' })).toBeVisible();
+		expect(vehicle.photoIds).toEqual([]);
+	});
+
+	it('öffnet im eingeklappten Vorfall ein Foto per Klick in der Lightbox', async () => {
+		const vehicle = $state(makeCompleteVehicle());
+		await render(VehicleBlock, { ...baseProps(), vehicle, open: false });
+
+		await userEvent.click(page.getByRole('button', { name: 'Beweisfoto 1 von 1 vergrößern' }));
+
+		await expect.element(page.getByRole('img', { name: 'Beweisfoto 1 von 1' })).toBeVisible();
+	});
+
 	it('gibt die Auswahl wieder frei, sobald ein Foto abgewählt wird', async () => {
 		const pool = ['p1', 'p2', 'p3', 'p4'].map((id) => makePhoto(id));
 		const vehicle = $state({ ...createEmptyVehicle('v-swap'), photoIds: ['p1', 'p2', 'p3'] });
@@ -440,6 +480,7 @@ describe('VehicleBlock', () => {
 		const vehicle = $state(makeCompleteVehicle());
 		await render(VehicleBlock, { ...baseProps(), vehicle });
 
+		await userEvent.click(page.getByText('Weitere Angaben zum Vorfall (optional)'));
 		const notesField = document.getElementById(`notes-${vehicle.id}`) as HTMLTextAreaElement;
 		notesField.focus();
 		await userEvent.keyboard('Zeile 1{Enter}Zeile 2');

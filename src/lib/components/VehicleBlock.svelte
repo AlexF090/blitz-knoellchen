@@ -31,6 +31,7 @@
 	import FormField from './FormField.svelte';
 	import IncidentLocationFieldset from './IncidentLocationFieldset.svelte';
 	import OptionIcon from './OptionIcon.svelte';
+	import PhotoLightbox, { type LightboxPhoto } from './PhotoLightbox.svelte';
 	import SummaryList from './SummaryList.svelte';
 	import VehicleDetailsFieldset from './VehicleDetailsFieldset.svelte';
 	import VehiclePreviewDialog from './VehiclePreviewDialog.svelte';
@@ -110,6 +111,13 @@
 		if (!isComplete && !open) open = true;
 	});
 
+	let lightboxPhoto = $state<LightboxPhoto | null>(null);
+
+	/** Zeigt ein Foto vergrößert in der Lightbox. */
+	const openLightbox = (blob: Blob, alt: string) => {
+		lightboxPhoto = { blob, alt };
+	};
+
 	/** Nimmt ein Foto in die Auswahl dieses Fahrzeugs auf oder entfernt es wieder. */
 	const togglePhoto = (photoId: string) => {
 		if (vehicle.photoIds.includes(photoId)) {
@@ -172,13 +180,21 @@
 								{#each vehicle.photoIds as photoId, photoIndex (photoId)}
 									{@const photo = pool.find((p) => p.id === photoId)}
 									{#if photo}
-										<img
-											{@attach blobSrc(photo.blob)}
-											alt="Beweisfoto {photoIndex + 1} von {vehicle.photoIds.length}"
-											width="56"
-											height="56"
-											class="size-14 rounded-control border border-border object-cover"
-										/>
+										{@const alt = `Beweisfoto ${photoIndex + 1} von ${vehicle.photoIds.length}`}
+										<button
+											type="button"
+											onclick={() => openLightbox(photo.blob, alt)}
+											aria-label="{alt} vergrößern"
+											class="size-14 overflow-hidden rounded-control border border-border"
+										>
+											<img
+												{@attach blobSrc(photo.blob)}
+												alt=""
+												width="56"
+												height="56"
+												class="size-full object-cover"
+											/>
+										</button>
 									{/if}
 								{/each}
 							</dd>
@@ -207,38 +223,55 @@
 				{#if pool.length === 0}
 					<p class="mt-1 text-lg text-ink-muted">Zuerst oben ein Foto hinzufügen.</p>
 				{:else}
-					<div class="mt-1 grid grid-cols-4 gap-2 sm:grid-cols-6 sm:gap-3">
+					<p class="mt-1 text-base text-ink-muted">
+						Haken setzen zum Auswählen, Foto antippen zum Vergrößern.
+					</p>
+					<div class="mt-2 grid grid-cols-3 gap-2 sm:grid-cols-5 sm:gap-3">
 						{#each pool as photo (photo.id)}
 							{@const selected = vehicle.photoIds.includes(photo.id)}
 							{@const blocked = isPhotoSelectionFull && !selected}
-							<button
-								type="button"
-								onclick={() => togglePhoto(photo.id)}
+							<div
 								class="relative aspect-square overflow-hidden rounded-control border border-border"
 								class:ring-2={selected}
 								class:ring-primary-500={selected}
-								class:opacity-40={blocked}
-								class:cursor-not-allowed={blocked}
-								aria-pressed={selected}
-								aria-disabled={blocked ? 'true' : undefined}
-								aria-describedby={blocked ? photoLimitHintId : undefined}
 							>
-								<img
-									{@attach blobSrc(photo.blob)}
-									alt="Foto {photo.fileName} auswählen"
-									width="96"
-									height="96"
-									class="size-full object-cover"
-								/>
-								{#if selected}
+								<button
+									type="button"
+									onclick={() => openLightbox(photo.blob, `Foto ${photo.fileName}`)}
+									aria-label="Foto {photo.fileName} vergrößern"
+									class="block size-full"
+									class:opacity-40={blocked}
+								>
+									<img
+										{@attach blobSrc(photo.blob)}
+										alt=""
+										width="120"
+										height="120"
+										class="size-full object-cover"
+									/>
+								</button>
+								<!-- Eigene 44-px-Trefferfläche in der Ecke: Das Bild selbst öffnet die Vorschau. -->
+								<button
+									type="button"
+									onclick={() => togglePhoto(photo.id)}
+									aria-label="Foto {photo.fileName} auswählen"
+									aria-pressed={selected}
+									aria-disabled={blocked ? 'true' : undefined}
+									aria-describedby={blocked ? photoLimitHintId : undefined}
+									class="absolute top-0 right-0 flex size-11 items-start justify-end p-1.5"
+									class:cursor-not-allowed={blocked}
+								>
 									<span
 										aria-hidden="true"
-										class="absolute inset-0 flex items-center justify-center bg-primary-600/40 text-on-primary"
+										class="flex size-7 items-center justify-center rounded-full border-2 text-base font-semibold shadow-card {selected
+											? 'border-surface bg-primary-600 text-on-primary'
+											: 'border-surface bg-ink/40 text-transparent'}"
+										class:opacity-40={blocked}
 									>
 										✓
 									</span>
-								{/if}
-							</button>
+								</button>
+							</div>
 						{/each}
 					</div>
 				{/if}
@@ -449,3 +482,5 @@
 	{recipientEmail}
 	{missingFieldMessages}
 />
+
+<PhotoLightbox photo={lightboxPhoto} onClose={() => (lightboxPhoto = null)} />
