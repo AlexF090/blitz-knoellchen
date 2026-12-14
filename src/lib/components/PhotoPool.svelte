@@ -7,6 +7,7 @@
 	import type { PhotoQueueProgress } from '#lib/photo/processPhotoQueue.ts';
 	import type { PhotoEntry } from '#lib/validation/formSchema.ts';
 	import PhotoLightbox from './PhotoLightbox.svelte';
+	import { X } from '@lucide/svelte';
 
 	interface Props {
 		photos: PhotoEntry[];
@@ -79,7 +80,8 @@
 	};
 </script>
 
-<div
+<section
+	aria-labelledby="photo-pool-heading"
 	class="rounded-card bg-surface p-4 shadow-card sm:p-6"
 	class:border-2={error}
 	class:border-error-fg={error}
@@ -144,9 +146,14 @@
 					type="button"
 					onclick={() => onRemove(photo.id)}
 					aria-label="Foto {photo.fileName} entfernen"
-					class="absolute -top-1 -right-1 flex size-11 items-center justify-center rounded-full bg-surface text-ink shadow-card"
+					class="absolute top-0 right-0 flex size-11 items-start justify-end p-1.5 focus-visible:outline-offset-[-3px]"
 				>
-					×
+					<span
+						aria-hidden="true"
+						class="flex size-7 items-center justify-center rounded-full bg-photo-scrim text-on-primary ring-1 ring-on-primary/40 backdrop-blur-sm"
+					>
+						<X class="size-4" strokeWidth={2.5} />
+					</span>
 				</button>
 			</div>
 		{/each}
@@ -205,6 +212,6 @@
 			{processingError}
 		</p>{/if}
 	{#if error}<p role="alert" class="mt-2 text-lg text-error-fg">{error}</p>{/if}
-</div>
+</section>
 
 <PhotoLightbox photo={lightboxPhoto} onClose={() => (lightboxPhoto = null)} />

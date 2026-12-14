@@ -50,6 +50,9 @@
 	/* Textfarbe auf den *-button-Hintergründen/Install-Bannern oben — in beiden Farbmodi
 	   dunkel, kein Dark-Mode-Override nötig. */
 	--color-on-primary: oklch(100% 0 0);
+	/* Abdunkelnder Grund für Bedienelemente auf Fotos — Fotos sind in beiden Farbmodi gleich,
+	   daher kein Dark-Mode-Override. */
+	--color-photo-scrim: oklch(20% 0 0 / 0.6);
 
 	/* Fahrzeug-Akzentfarben — zur visuellen Unterscheidung mehrerer Karten */
 	--color-vehicle-1: oklch(47.22% 0.0874 247.81);

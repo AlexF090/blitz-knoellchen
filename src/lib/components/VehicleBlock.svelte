@@ -23,7 +23,7 @@
 		VehicleErrors
 	} from '#lib/validation/formSchema.ts';
 	import { MAX_FREE_TEXT_LENGTH, validateVehicle } from '#lib/validation/formSchema.ts';
-	import { Eye, RotateCcw, Trash2 } from '@lucide/svelte';
+	import { Check, Eye, RotateCcw, Trash2 } from '@lucide/svelte';
 	import { fade } from 'svelte/transition';
 	import CheckboxGroupFieldset from './CheckboxGroupFieldset.svelte';
 	import ConfirmDialog from './ConfirmDialog.svelte';
@@ -231,8 +231,8 @@
 							{@const blocked = isPhotoSelectionFull && !selected}
 							<div
 								class="relative aspect-square overflow-hidden rounded-control border border-border"
-								class:ring-2={selected}
-								class:ring-primary-500={selected}
+								class:ring-3={selected}
+								class:ring-primary-button={selected}
 							>
 								<button
 									type="button"
@@ -262,12 +262,12 @@
 								>
 									<span
 										aria-hidden="true"
-										class="flex size-7 items-center justify-center rounded-full border-2 text-base font-semibold shadow-card {selected
-											? 'border-surface bg-primary-600 text-on-primary'
-											: 'border-ink bg-surface text-transparent'}"
+										class="flex size-7 items-center justify-center rounded-full border-2 border-on-primary backdrop-blur-sm transition-colors motion-reduce:transition-none {selected
+											? 'bg-primary-button text-on-primary'
+											: 'bg-photo-scrim text-transparent'}"
 										class:opacity-40={blocked}
 									>
-										✓
+										<Check class="size-4" strokeWidth={3} />
 									</span>
 								</button>
 							</div>
