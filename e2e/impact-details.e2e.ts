@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url';
 import type { Page } from '@playwright/test';
 import { expect, getBrevoMockRequestsSince, test } from './fixtures';
 import { chooseAppMode } from './helpers/appMode';
+import { submitReport } from './helpers/submitReport';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const FIXTURE = path.join(__dirname, 'fixtures/photo-with-gps.jpg');
@@ -57,7 +58,7 @@ test('Ausmaß und gefährdete Personen landen im Haltevorwurf der E-Mail', async
 		.getByLabel('Weitere Angaben zu gefährdeten Personen')
 		.fill('Grundschule direkt gegenüber');
 
-	await page.getByRole('button', { name: 'Absenden' }).click();
+	await submitReport(page);
 	await expect(page.getByRole('dialog', { name: /erfolgreich versendet/ })).toContainText(
 		'erfolgreich versendet'
 	);
@@ -79,7 +80,7 @@ test('Ein Parkverstoß auf dem Gehweg wird als "parkte" formuliert', async ({ pa
 	await vehicleBlock.locator('[id^="time-"]').fill('14:00');
 	await vehicleBlock.locator('[id^="endTime-"]').fill('14:10');
 
-	await page.getByRole('button', { name: 'Absenden' }).click();
+	await submitReport(page);
 	await expect(page.getByRole('dialog', { name: /erfolgreich versendet/ })).toContainText(
 		'erfolgreich versendet'
 	);

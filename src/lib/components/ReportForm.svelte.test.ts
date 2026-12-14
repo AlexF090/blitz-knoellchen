@@ -159,6 +159,18 @@ afterEach(async () => {
 	vi.clearAllMocks();
 });
 
+/**
+ * Klickt „Absenden“ und bestätigt die Rückfrage, falls sie erscheint. Bei Validierungsfehlern
+ * öffnet sie sich nicht; die Prüfung läuft synchron vor `showModal()`.
+ */
+const submitForm = async () => {
+	await userEvent.click(page.getByRole('button', { name: 'Absenden' }));
+	const confirmDialog = document.getElementById('submit-confirm-dialog-title')?.closest('dialog');
+	if (confirmDialog?.open) {
+		await userEvent.click(page.getByRole('button', { name: 'Jetzt senden' }));
+	}
+};
+
 describe('ReportForm', () => {
 	it('befüllt das Formular beim Laden mit gespeichertem Profil und Entwurf', async () => {
 		setDefaultMocks();
@@ -394,7 +406,7 @@ describe('ReportForm', () => {
 		await resumeDraft();
 		await expect.element(page.getByLabelText('Kennzeichen')).toHaveValue('K-AA1111');
 
-		await userEvent.click(page.getByRole('button', { name: 'Absenden' }));
+		await submitForm();
 
 		await expect
 			.element(page.getByRole('dialog', { name: 'Anzeige erfolgreich versendet' }))
@@ -404,6 +416,64 @@ describe('ReportForm', () => {
 		expect(body.get('licensePlate')).toBe('K-AA1111');
 		expect(body.get('firstName')).toBe(validProfile.firstName);
 		expect(mockedAddEntry).toHaveBeenCalledTimes(1);
+	});
+
+	it('zeigt vor dem Versand eine Zusammenfassung und sendet erst nach „Jetzt senden“', async () => {
+		setDefaultMocks();
+		mockedGetProfile.mockResolvedValue(validProfile);
+		mockDraft({
+			vehicles: [makeVehicle({ id: 'veh-1' })],
+			photos: [makePhoto('photo-1')]
+		});
+		mockedSendVehicleReport.mockResolvedValue(true);
+
+		await renderForm();
+		await resumeDraft();
+		await expect.element(page.getByLabelText('Kennzeichen')).toHaveValue('K-AA1111');
+
+		await userEvent.click(page.getByRole('button', { name: 'Absenden' }));
+
+		const confirmDialog = page.getByRole('dialog', { name: 'Anzeige absenden?' });
+		await expect.element(confirmDialog).toBeVisible();
+		await expect.element(confirmDialog).toMatchTextContent('K-AA1111');
+		await expect.element(confirmDialog).toMatchTextContent('1 Foto');
+		await expect
+			.element(confirmDialog.getByRole('button', { name: 'Zurück', exact: true }))
+			.toHaveFocus();
+		expect(mockedSendVehicleReport).not.toHaveBeenCalled();
+
+		await userEvent.click(confirmDialog.getByRole('button', { name: 'Jetzt senden' }));
+
+		await expect
+			.element(page.getByRole('dialog', { name: 'Anzeige erfolgreich versendet' }))
+			.toBeInTheDocument();
+		expect(mockedSendVehicleReport).toHaveBeenCalledTimes(1);
+	});
+
+	it('sendet nicht, wenn die Zusammenfassung mit „Zurück“ geschlossen wird', async () => {
+		setDefaultMocks();
+		mockedGetProfile.mockResolvedValue(validProfile);
+		mockDraft({
+			vehicles: [makeVehicle({ id: 'veh-1' })],
+			photos: [makePhoto('photo-1')]
+		});
+
+		await renderForm();
+		await resumeDraft();
+		await expect.element(page.getByLabelText('Kennzeichen')).toHaveValue('K-AA1111');
+
+		await userEvent.click(page.getByRole('button', { name: 'Absenden' }));
+		await userEvent.click(
+			page
+				.getByRole('dialog', { name: 'Anzeige absenden?' })
+				.getByRole('button', { name: 'Zurück', exact: true })
+		);
+
+		await expect
+			.element(page.getByRole('dialog', { name: 'Anzeige absenden?' }))
+			.not.toBeInTheDocument();
+		expect(mockedSendVehicleReport).not.toHaveBeenCalled();
+		await expect.element(page.getByLabelText('Kennzeichen')).toHaveValue('K-AA1111');
 	});
 
 	it('verhindert das Absenden bei Validierungsfehlern und fokussiert das erste fehlerhafte Feld', async () => {
@@ -418,7 +488,7 @@ describe('ReportForm', () => {
 		await resumeDraft();
 		await expect.element(page.getByLabelText('Kennzeichen')).toBeInTheDocument();
 
-		await userEvent.click(page.getByRole('button', { name: 'Absenden' }));
+		await submitForm();
 
 		expect(mockedSendVehicleReport).not.toHaveBeenCalled();
 		await expect
@@ -439,7 +509,7 @@ describe('ReportForm', () => {
 		await resumeDraft();
 		await expect.element(page.getByLabelText('Kennzeichen')).toBeInTheDocument();
 
-		await userEvent.click(page.getByRole('button', { name: 'Absenden' }));
+		await submitForm();
 
 		expect(mockedSendVehicleReport).not.toHaveBeenCalled();
 		await expect.poll(() => document.activeElement?.id).toBe('incidentTypeIds-veh-1');
@@ -459,7 +529,7 @@ describe('ReportForm', () => {
 		const block = document.getElementById('vehicle-block-veh-1') as HTMLElement;
 		const scrollIntoViewSpy = vi.spyOn(block, 'scrollIntoView');
 
-		await userEvent.click(page.getByRole('button', { name: 'Absenden' }));
+		await submitForm();
 
 		await expect.poll(() => scrollIntoViewSpy).toHaveBeenCalled();
 	});
@@ -480,7 +550,7 @@ describe('ReportForm', () => {
 		await resumeDraft();
 		await expect.element(page.getByRole('heading', { name: 'Vorfall 2' })).toBeInTheDocument();
 
-		await userEvent.click(page.getByRole('button', { name: 'Absenden' }));
+		await submitForm();
 
 		await expect
 			.element(page.getByText(/1 von 2 Anzeigen erfolgreich versendet/))
@@ -503,7 +573,7 @@ describe('ReportForm', () => {
 		await resumeDraft();
 		await expect.element(page.getByLabelText('Kennzeichen')).toHaveValue('K-AA1111');
 
-		await userEvent.click(page.getByRole('button', { name: 'Absenden' }));
+		await submitForm();
 
 		await expect
 			.element(
@@ -554,7 +624,7 @@ describe('ReportForm', () => {
 		// (externe, aus errors.vehicles gespeiste) Fehler-<p> ist von der lokalen
 		// missingFieldMessages-Liste getrennt (role="alert" mit stabiler id="licensePlate-veh-b-error"
 		// vs. role="status") — genau dieses externe Feld-Fehler-Element ist vom Bug betroffen.
-		await userEvent.click(page.getByRole('button', { name: 'Absenden' }));
+		await submitForm();
 		expect(mockedSendVehicleReport).not.toHaveBeenCalled();
 		await expect
 			.poll(() => document.getElementById('licensePlate-veh-b-error')?.textContent)
@@ -841,7 +911,7 @@ describe('ReportForm', () => {
 		await resumeDraft();
 		await expect.element(page.getByLabelText('Kennzeichen')).toBeInTheDocument();
 
-		await userEvent.click(page.getByRole('button', { name: 'Absenden' }));
+		await submitForm();
 		await expect
 			.poll(() => document.getElementById('licensePlate-veh-1-error')?.textContent)
 			.toBe('Bitte Kennzeichen angeben.');
@@ -883,7 +953,7 @@ describe('ReportForm', () => {
 		await resumeDraft();
 		await expect.element(page.getByLabelText('Kennzeichen')).toHaveValue('K-AA1111');
 
-		await userEvent.click(page.getByRole('button', { name: 'Absenden' }));
+		await submitForm();
 		const successDialog = document
 			.getElementById('success-dialog-title')
 			?.closest('dialog') as HTMLDialogElement;
@@ -902,7 +972,7 @@ describe('ReportForm', () => {
 		await resumeDraft();
 		await expect.element(page.getByRole('button', { name: 'Absenden' })).toBeInTheDocument();
 
-		await userEvent.click(page.getByRole('button', { name: 'Absenden' }));
+		await submitForm();
 
 		await expect
 			.element(page.getByText('Mindestens ein Foto ist erforderlich.', { exact: true }))
@@ -922,7 +992,7 @@ describe('ReportForm', () => {
 		await resumeDraft();
 		await expect.element(page.getByLabelText('Kennzeichen')).toHaveValue('K-AA1111');
 
-		await userEvent.click(page.getByRole('button', { name: 'Absenden' }));
+		await submitForm();
 
 		expect(mockedSendVehicleReport).not.toHaveBeenCalled();
 		await expect.poll(() => document.activeElement?.id).toBe('firstName');
@@ -940,7 +1010,7 @@ describe('ReportForm', () => {
 		await resumeDraft();
 		await expect.element(page.getByLabelText('Kennzeichen')).toHaveValue('K-AA1111');
 
-		await userEvent.click(page.getByRole('button', { name: 'Absenden' }));
+		await submitForm();
 
 		expect(mockedSendVehicleReport).not.toHaveBeenCalled();
 		// incidentTypeIds hat kein eigenes fokussierbares Eingabeelement (Checkbox-Gruppe) — die
@@ -1356,7 +1426,7 @@ describe('ReportForm', () => {
 			await expect.element(page.getByLabelText('Kennzeichen')).toHaveValue('K-AA1111');
 
 			await userEvent.fill(page.getByLabelText('Kennzeichen'), 'K-AA2222');
-			await userEvent.click(page.getByRole('button', { name: 'Absenden' }));
+			await submitForm();
 			await expect.poll(() => mockedAddEntry.mock.calls.length).toBe(1);
 
 			await new Promise((resolve) => setTimeout(resolve, 1000));

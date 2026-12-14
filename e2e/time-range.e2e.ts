@@ -2,6 +2,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chooseAppMode } from './helpers/appMode';
 import { test, expect } from './fixtures';
+import { submitReport } from './helpers/submitReport';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const FIXTURE = path.join(__dirname, 'fixtures/photo-with-gps.jpg');
@@ -64,7 +65,7 @@ test('Zeitraum von mindestens 4 Minuten sendet erfolgreich', async ({ page }) =>
 	await page.getByLabel('Fahrzeugart').selectOption('PKW');
 	await page.getByLabel('Farbe').fill('Rot');
 
-	await page.getByRole('button', { name: 'Absenden' }).click();
+	await submitReport(page);
 
 	// Namentlich scopen, nicht bloß page.getByRole('dialog'): der (geschlossene, aber wegen
 	// CSS-Exit-Animation kurz noch im A11y-Baum sichtbare) AppModeDialog würde sonst ebenfalls

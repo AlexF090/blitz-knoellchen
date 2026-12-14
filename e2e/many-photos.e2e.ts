@@ -3,6 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, getBrevoMockRequestsSince, test } from './fixtures';
 import { chooseAppMode } from './helpers/appMode';
+import { submitReport } from './helpers/submitReport';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const FIXTURE = path.join(__dirname, 'fixtures/photo-with-gps.jpg');
@@ -77,7 +78,7 @@ test('Viele Fotos auf einmal: höchstens drei pro Fahrzeug, nur diese werden ges
 	await vehicleBlock.getByLabel('Farbe').fill('Blau');
 	await vehicleBlock.getByLabel('Halten/Parken auf dem Gehweg').check();
 
-	await page.getByRole('button', { name: 'Absenden' }).click();
+	await submitReport(page);
 
 	await expect(page.getByRole('dialog', { name: /erfolgreich versendet/ })).toBeVisible();
 

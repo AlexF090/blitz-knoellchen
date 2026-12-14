@@ -49,6 +49,7 @@
 	import { tick } from 'svelte';
 	import { fly } from 'svelte/transition';
 	import ConfirmDialog from './ConfirmDialog.svelte';
+	import SubmitConfirmDialog from './SubmitConfirmDialog.svelte';
 	import DraftResumeBanner from './DraftResumeBanner.svelte';
 	import PhotoPool from './PhotoPool.svelte';
 	import ProfileCard from './ProfileCard.svelte';
@@ -103,6 +104,7 @@
 	let discardDialog = $state<HTMLDialogElement | undefined>(undefined);
 	let resetDialog = $state<HTMLDialogElement | undefined>(undefined);
 	let successDialog = $state<HTMLDialogElement | undefined>(undefined);
+	let submitConfirmDialog = $state<HTMLDialogElement | undefined>(undefined);
 	let successCount = $state(0);
 
 	/** Kurzer Grund, warum „Absenden“ und „Zurücksetzen“ gerade gesperrt sind; sonst `null`. */
@@ -555,8 +557,9 @@
 	};
 
 	/**
-	 * Validiert und versendet eine eigene Anzeige pro Fahrzeug. Erfolgreiche Fahrzeuge fallen aus
-	 * dem Formular, fehlgeschlagene bleiben für einen erneuten Versuch stehen.
+	 * Validiert das Formular und öffnet die Rückfrage vor dem Versand. Erfolgreiche Fahrzeuge
+	 * fallen nach dem Versand aus dem Formular, fehlgeschlagene bleiben für einen erneuten
+	 * Versuch stehen.
 	 */
 	const onSubmit = async (event: SubmitEvent) => {
 		event.preventDefault();
@@ -565,7 +568,11 @@
 			await focusFirstError(errors);
 			return;
 		}
+		submitConfirmDialog?.showModal();
+	};
 
+	/** Versendet nach bestätigter Rückfrage eine eigene Anzeige pro Fahrzeug. */
+	const sendReports = async () => {
 		submitting = true;
 		sendError = null;
 		sendResults = [];
@@ -764,6 +771,15 @@
 		</div>
 	</div>
 </form>
+
+<SubmitConfirmDialog
+	bind:dialog={submitConfirmDialog}
+	vehicles={form.vehicles}
+	incidentTypes={city.incidentTypes}
+	{recipientEmail}
+	mode={appMode.current}
+	onConfirm={sendReports}
+/>
 
 <ConfirmDialog
 	bind:dialog={resetDialog}

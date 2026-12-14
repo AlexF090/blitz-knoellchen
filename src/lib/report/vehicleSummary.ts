@@ -82,3 +82,20 @@ export const buildVehicleSummaryRows = (
 
 	return rows;
 };
+
+// Nur was man vor dem Absenden gegenprüfen muss, damit die Rückfrage kurz bleibt.
+const SUBMIT_SUMMARY_LABELS = ['Kennzeichen', 'Tatort', 'Datum / Uhrzeit', 'Art des Verstoßes'];
+
+/** Kurzfassung eines Fahrzeugs für die Rückfrage vor dem Absenden. */
+export const buildSubmitSummaryRows = (
+	vehicle: VehicleEntry,
+	incidentTypes: IncidentType[]
+): SummaryRow[] => [
+	...buildVehicleSummaryRows(vehicle, incidentTypes, { includeEmpty: false }).filter((row) =>
+		SUBMIT_SUMMARY_LABELS.includes(row.label)
+	),
+	{
+		label: 'Fotos',
+		value: vehicle.photoIds.length === 1 ? '1 Foto' : `${vehicle.photoIds.length} Fotos`
+	}
+];

@@ -2,6 +2,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, getBrevoMockRequestsSince, test } from './fixtures';
 import { chooseAppMode } from './helpers/appMode';
+import { submitReport } from './helpers/submitReport';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const FIXTURE = path.join(__dirname, 'fixtures/photo-with-gps.jpg');
@@ -55,7 +56,7 @@ test('Mehrere Fahrzeuge: ein Foto wird für zwei getrennte Anzeigen verwendet', 
 	await secondVehicle.getByLabel('Farbe').fill('Grün');
 	await secondVehicle.getByLabel('Halten/Parken im Halteverbot').check();
 
-	await page.getByRole('button', { name: 'Absenden' }).click();
+	await submitReport(page);
 
 	// Namentlich scopen, nicht bloß page.getByRole('dialog'): der (geschlossene, aber wegen
 	// CSS-Exit-Animation kurz noch im A11y-Baum sichtbare) AppModeDialog würde sonst ebenfalls

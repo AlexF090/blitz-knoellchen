@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildVehicleSummaryRows } from './vehicleSummary';
+import { buildSubmitSummaryRows, buildVehicleSummaryRows } from './vehicleSummary';
 import type { IncidentType } from '#lib/config/cities.ts';
 import type { VehicleEntry } from '#lib/validation/formSchema.ts';
 
@@ -179,5 +179,30 @@ describe('buildVehicleSummaryRows: Bug-Fixes für Teilangaben (includeEmpty: fal
 		const vehicle = makeVehicle({ date: '', time: '14:30' });
 		const rows = buildVehicleSummaryRows(vehicle, incidentTypes, { includeEmpty: false });
 		expect(findRow(rows, 'Datum / Uhrzeit')?.value).toBe('14:30 Uhr');
+	});
+});
+
+describe('buildSubmitSummaryRows', () => {
+	it('zeigt nur Kennzeichen, Tatort, Zeit, Verstoß und die Fotoanzahl', () => {
+		const rows = buildSubmitSummaryRows(
+			makeVehicle({ notes: 'Notiz', impairmentIds: ['sicht-verdeckt'] }),
+			incidentTypes
+		);
+		expect(rows.map((row) => row.label)).toEqual([
+			'Kennzeichen',
+			'Tatort',
+			'Datum / Uhrzeit',
+			'Art des Verstoßes',
+			'Fotos'
+		]);
+	});
+
+	it('zählt die Fotos in Einzahl und Mehrzahl', () => {
+		expect(
+			buildSubmitSummaryRows(makeVehicle({ photoIds: ['a'] }), incidentTypes).at(-1)?.value
+		).toBe('1 Foto');
+		expect(
+			buildSubmitSummaryRows(makeVehicle({ photoIds: ['a', 'b'] }), incidentTypes).at(-1)?.value
+		).toBe('2 Fotos');
 	});
 });

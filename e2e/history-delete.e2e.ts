@@ -3,6 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chooseAppMode } from './helpers/appMode';
 import { test, expect } from './fixtures';
+import { submitReport } from './helpers/submitReport';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const FIXTURE = path.join(__dirname, 'fixtures/photo-with-gps.jpg');
@@ -42,7 +43,7 @@ const submitReport = async (page: Page, licensePlate: string) => {
 	await page.getByLabel('Fahrzeugart').selectOption('PKW');
 	await page.getByLabel('Farbe').fill('Rot');
 
-	await page.getByRole('button', { name: 'Absenden' }).click();
+	await submitReport(page);
 
 	const successDialog = page.getByRole('dialog', { name: 'Anzeige erfolgreich versendet' });
 	await expect(successDialog).toContainText('Anzeige erfolgreich versendet');
