@@ -20,6 +20,7 @@ const VEHICLE_FIELD_ORDER: (keyof NonNullable<FormErrors['vehicles']>[number])[]
 	'locationStreet',
 	'locationPostcode',
 	'locationCity',
+	'licensePlateCountry',
 	'licensePlate',
 	'make',
 	'color',

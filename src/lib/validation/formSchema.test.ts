@@ -415,6 +415,20 @@ describe('validateVehicle: Freitexte', () => {
 	);
 });
 
+describe('validateVehicle: Länderkennzeichen', () => {
+	it.each(['D', 'NL', 'CH', 'GBM', 'de', ''])('akzeptiert „%s“', (country) => {
+		const vehicle = makeVehicle({ licensePlateCountry: country }, []);
+		expect(validateVehicle(vehicle, []).licensePlateCountry).toBeUndefined();
+	});
+
+	it.each(['ABCD', 'D1', 'N-L', 'Ö'])('lehnt „%s“ ab', (country) => {
+		const vehicle = makeVehicle({ licensePlateCountry: country, licensePlate: 'AB 123' }, []);
+		expect(validateVehicle(vehicle, []).licensePlateCountry).toBe(
+			'Länderkennzeichen: 1 bis 3 Buchstaben (z. B. D, NL, CH).'
+		);
+	});
+});
+
 describe('normalizeLicensePlate', () => {
 	it.each([
 		['K-AB 1234', 'K-AB1234'],

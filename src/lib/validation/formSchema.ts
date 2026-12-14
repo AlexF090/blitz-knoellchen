@@ -3,6 +3,7 @@ import { findParkingOnlyIncidentTypes } from '#lib/config/cities.ts';
 import { ENDANGERED_PERSON_OPTIONS, IMPAIRMENT_OPTIONS } from '#lib/config/impactOptions.ts';
 import { VEHICLE_TYPES } from '#lib/config/vehicleTypes.ts';
 import { joinGermanList } from '#lib/format/joinGermanList.ts';
+import { LICENSE_PLATE_COUNTRY_PATTERN } from '#lib/config/licensePlateCountries.ts';
 
 /** Ein verarbeitetes Beweisfoto samt der aus ihm gelesenen Aufnahmedaten. */
 export interface PhotoEntry {
@@ -57,6 +58,7 @@ export interface VehicleEntry {
 /** Fehlermeldungen je Feld eines Fahrzeugs; fehlende Schlüssel bedeuten „gültig". */
 export type VehicleErrors = Partial<
 	Record<
+		| 'licensePlateCountry'
 		| 'licensePlate'
 		| 'vehicleType'
 		| 'make'
@@ -161,6 +163,11 @@ export const normalizeLicensePlate = (value: string, country: string): string =>
 export const validateVehicle = (vehicle: VehicleEntry, photos: PhotoEntry[]): VehicleErrors => {
 	const errors: VehicleErrors = {};
 
+	const country = vehicle.licensePlateCountry.trim().toUpperCase();
+	// Leer bedeutet Deutschland (Fallback „D“ in der E-Mail).
+	if (country && !LICENSE_PLATE_COUNTRY_PATTERN.test(country)) {
+		errors.licensePlateCountry = 'Länderkennzeichen: 1 bis 3 Buchstaben (z. B. D, NL, CH).';
+	}
 	if (!vehicle.licensePlate.trim()) {
 		errors.licensePlate = 'Bitte Kennzeichen angeben.';
 	} else if (

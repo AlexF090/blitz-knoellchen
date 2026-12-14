@@ -66,7 +66,7 @@ describe('VehicleDetailsFieldset', () => {
 		const vehicle = makeVehicle('v-5');
 		await render(VehicleDetailsFieldset, { vehicle });
 
-		await userEvent.fill(page.getByLabelText('Länderkennz.'), 'NL');
+		await userEvent.fill(page.getByLabelText('Land', { exact: true }), 'NL');
 		await userEvent.fill(page.getByLabelText('Marke'), 'VW');
 		await userEvent.fill(page.getByLabelText('Farbe'), 'Rot');
 
