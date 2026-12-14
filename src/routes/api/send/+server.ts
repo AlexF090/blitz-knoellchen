@@ -5,6 +5,7 @@ import {
 	buildEmailTemplateInput,
 	resolveVehicleIncidentTypes
 } from '#lib/email/buildEmailTemplateInput.ts';
+import { withAttachmentSpacing } from '#lib/email/attachmentSpacing.ts';
 import { readBrevoErrorCode } from '#lib/email/readBrevoErrorCode.ts';
 import { hasJpegSignature } from '#lib/image/hasJpegSignature.ts';
 import { parseSendFormData } from '#lib/report/sendFormData.ts';
@@ -122,7 +123,7 @@ export const POST: RequestHandler = async ({ request, getClientAddress }) => {
 				replyTo: { email: data.email },
 				bcc: [{ email: data.email }],
 				subject,
-				textContent: body,
+				textContent: withAttachmentSpacing(body),
 				attachment
 			})
 		});

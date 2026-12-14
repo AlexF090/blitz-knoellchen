@@ -170,6 +170,7 @@ describe('POST /api/send', () => {
 			'Gefährdete Personen: Durch das Fahrzeug wurden insbesondere Kinder auf dem Schulweg und Radfahrende gefährdet bzw. behindert.\nSchule in der Nähe'
 		);
 		expect(text).toContain('Das Fahrzeug hielt auf dem Gehweg.');
+		expect(text.endsWith('\n\n\n')).toBe(true);
 	});
 
 	it('liefert 400, wenn ein Foto kein JPEG ist', async () => {
