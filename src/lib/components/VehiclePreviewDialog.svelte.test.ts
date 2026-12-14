@@ -162,9 +162,21 @@ describe('VehiclePreviewDialog', () => {
 			vehicle: makeCompleteVehicle({ photoIds: ['photo-1'] })
 		});
 
-		await expect.element(page.getByText('Anhang')).toBeInTheDocument();
-		await expect.element(page.getByAltText('Beweisfoto 1 von 1')).toBeInTheDocument();
-		await expect.element(page.getByAltText('Beweisfoto 2 von 2')).not.toBeInTheDocument();
+		await expect.element(page.getByRole('list', { name: 'Anhänge' })).toBeInTheDocument();
+		await expect
+			.element(page.getByRole('button', { name: 'Beweisfoto 1 von 1 vergrößern' }))
+			.toBeInTheDocument();
+		await expect
+			.element(page.getByRole('button', { name: 'Beweisfoto 2 von 2 vergrößern' }))
+			.not.toBeInTheDocument();
+	});
+
+	it('öffnet ein Foto der Vorschau per Klick in der Lightbox', async () => {
+		await renderOpened({ ...baseProps(), vehicle: makeCompleteVehicle() });
+
+		await userEvent.click(page.getByRole('button', { name: 'Beweisfoto 1 von 1 vergrößern' }));
+
+		await expect.element(page.getByRole('img', { name: 'Beweisfoto 1 von 1' })).toBeVisible();
 	});
 
 	it('zeigt keine Anhang-Vorschau, wenn dem Fahrzeug kein Foto zugeordnet ist', async () => {
@@ -173,7 +185,7 @@ describe('VehiclePreviewDialog', () => {
 			vehicle: makeCompleteVehicle({ photoIds: [] })
 		});
 
-		await expect.element(page.getByText('Anhang')).not.toBeInTheDocument();
+		await expect.element(page.getByRole('list', { name: 'Anhänge' })).not.toBeInTheDocument();
 	});
 
 	it('schließt den Dialog über den Schließen-Button', async () => {

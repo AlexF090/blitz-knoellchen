@@ -12,6 +12,7 @@
 	import { buttonSecondary } from '#lib/ui/buttonStyles.ts';
 	import type { PhotoEntry, ProfileFields, VehicleEntry } from '#lib/validation/formSchema.ts';
 	import ConfirmDialog from './ConfirmDialog.svelte';
+	import PhotoLightbox, { type LightboxPhoto } from './PhotoLightbox.svelte';
 
 	interface Props {
 		/** Wird per `bind:this` gesetzt; darüber öffnet der Aufrufer den Dialog. */
@@ -48,6 +49,8 @@
 			.map((id) => pool.find((p) => p.id === id))
 			.filter((photo): photo is PhotoEntry => photo !== undefined)
 	);
+
+	let lightboxPhoto = $state<LightboxPhoto | null>(null);
 
 	const email = $derived.by(() => {
 		if (missingFieldMessages.length > 0) return null;
@@ -94,24 +97,39 @@
 			</div>
 			<div>
 				<p class="text-base font-medium text-ink-muted">Nachricht</p>
-				<pre
-					class="mt-1 max-h-64 overflow-y-auto rounded-control border border-border bg-surface-sunken p-2 text-base whitespace-pre-wrap text-ink">{email.body}</pre>
-			</div>
-			{#if photos.length > 0}
-				<div>
-					<p class="text-base font-medium text-ink-muted">Anhang</p>
-					<div class="mt-1 flex flex-wrap gap-2">
-						{#each photos as photo, photoIndex (photo.id)}
-							<img
-								{@attach blobSrc(photo.blob)}
-								alt="Beweisfoto {photoIndex + 1} von {photos.length}"
-								loading="lazy"
-								class="max-h-48 w-auto max-w-full rounded-control border border-border object-contain"
-							/>
-						{/each}
-					</div>
+				<!-- Text und Fotos in einem Rahmen mit dem Abstand aus withAttachmentSpacing, so wie
+				     Apple Mail die Anhänge unter dem Text zeigt. -->
+				<div
+					class="mt-1 max-h-[50vh] overflow-y-auto rounded-control border border-border bg-surface-sunken p-2"
+				>
+					<pre class="text-base whitespace-pre-wrap text-ink">{email.body}</pre>
+					{#if photos.length > 0}
+						<ul class="mt-12 grid grid-cols-2 gap-2" aria-label="Anhänge">
+							{#each photos as photo, photoIndex (photo.id)}
+								<li>
+									<button
+										type="button"
+										onclick={() =>
+											(lightboxPhoto = {
+												blob: photo.blob,
+												alt: `Beweisfoto ${photoIndex + 1} von ${photos.length}`
+											})}
+										aria-label="Beweisfoto {photoIndex + 1} von {photos.length} vergrößern"
+										class="block w-full overflow-hidden rounded-control border border-border"
+									>
+										<img
+											{@attach blobSrc(photo.blob)}
+											alt=""
+											loading="lazy"
+											class="aspect-4/3 w-full object-cover"
+										/>
+									</button>
+								</li>
+							{/each}
+						</ul>
+					{/if}
 				</div>
-			{/if}
+			</div>
 		</div>
 	{/if}
 	{#snippet actions()}
@@ -120,3 +138,5 @@
 		</button>
 	{/snippet}
 </ConfirmDialog>
+
+<PhotoLightbox photo={lightboxPhoto} onClose={() => (lightboxPhoto = null)} />
