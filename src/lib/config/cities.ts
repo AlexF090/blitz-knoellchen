@@ -63,12 +63,6 @@ export interface City {
 
 const KOELN_INCIDENT_TYPES: IncidentType[] = [
 	{
-		id: 'gehweg',
-		label: 'Halten/Parken auf dem Gehweg',
-		emailLabel: '{noun} auf dem Gehweg',
-		description: 'Das Fahrzeug {verb} auf dem Gehweg.'
-	},
-	{
 		id: 'halteverbot',
 		label: 'Halten/Parken im Halteverbot',
 		emailLabel: '{noun} im Halteverbot',
@@ -79,6 +73,18 @@ const KOELN_INCIDENT_TYPES: IncidentType[] = [
 		label: 'Parken im Parkverbot',
 		parkingOnly: true,
 		description: 'Das Fahrzeug parkte in einem durch Verkehrszeichen ausgewiesenen Parkverbot.'
+	},
+	{
+		id: 'gehweg',
+		label: 'Halten/Parken auf dem Gehweg',
+		emailLabel: '{noun} auf dem Gehweg',
+		description: 'Das Fahrzeug {verb} auf dem Gehweg.'
+	},
+	{
+		id: 'entgegen-fahrtrichtung',
+		label: 'Halten/Parken entgegen der Fahrtrichtung',
+		emailLabel: '{noun} entgegen der Fahrtrichtung',
+		description: 'Das Fahrzeug {verb} entgegen der Fahrtrichtung am linken Fahrbahnrand.'
 	},
 	{
 		id: 'zweite-reihe',
@@ -106,12 +112,6 @@ const KOELN_INCIDENT_TYPES: IncidentType[] = [
 		description: 'Das Fahrzeug {verb} auf dem Radweg und behinderte den Radverkehr.'
 	},
 	{
-		id: 'entgegen-fahrtrichtung',
-		label: 'Halten/Parken entgegen der Fahrtrichtung',
-		emailLabel: '{noun} entgegen der Fahrtrichtung',
-		description: 'Das Fahrzeug {verb} entgegen der Fahrtrichtung am linken Fahrbahnrand.'
-	},
-	{
 		id: 'fussgaengerueberweg',
 		label: 'Halten/Parken auf oder vor einem Fußgängerüberweg (Mindestabstand 5 m)',
 		emailLabel: '{noun} auf oder vor einem Fußgängerüberweg',
@@ -123,6 +123,13 @@ const KOELN_INCIDENT_TYPES: IncidentType[] = [
 		parkingOnly: true,
 		description:
 			'Das Fahrzeug parkte im Kreuzungsbereich und beeinträchtigte die Sicht bzw. den Verkehrsfluss.'
+	},
+	{
+		id: 'einfahrt',
+		label: 'Parken vor einer Grundstücksein- oder -ausfahrt',
+		parkingOnly: true,
+		description:
+			'Das Fahrzeug parkte vor einer Grundstücksein- oder -ausfahrt und versperrte deren Nutzung.'
 	}
 ];
 

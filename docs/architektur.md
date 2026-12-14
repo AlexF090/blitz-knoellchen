@@ -290,7 +290,8 @@ E-Mail-Satz zur Auswahl „Halteverstoß“ bzw. „Parkverstoß“ stimmig.
 
 Die Platzhalter tragen alle Verstoßarten, bei denen schon das Halten verboten ist (Gehweg,
 Halteverbot, zweite Reihe, Feuerwehrzufahrt, Radweg, entgegen der Fahrtrichtung, Fußgängerüberweg); ihr Formular-Label lautet „Halten/Parken
-…“. Parkverbot, Schwerbehinderten-Parkplatz und Kreuzungsbereich verbieten nur das Parken und
+…“. Parkverbot, Schwerbehinderten-Parkplatz, Kreuzungsbereich und Grundstücksein-/-ausfahrt
+(§ 12 Abs. 3 Nr. 3 StVO) verbieten nur das Parken und
 bleiben beim festen „parkte“. Sie tragen in der Konfiguration `parkingOnly: true`;
 `validateVehicle` lehnt sie zusammen mit „Halteverstoß“ ab (Fehler am Zeitmodus, auch
 serverseitig mit 400), weil kurzes Halten dort erlaubt ist und die Anzeige sonst keine Grundlage
