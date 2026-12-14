@@ -75,6 +75,7 @@ test('Viele Fotos auf einmal: höchstens drei pro Fahrzeug, nur diese werden ges
 
 	await vehicleBlock.getByLabel('Kennzeichen').fill(plate.replace(/(\d)/, ' $1'));
 	await vehicleBlock.getByLabel('Fahrzeugart').selectOption('PKW');
+	await vehicleBlock.getByRole('button', { name: 'Unbekannt', exact: true }).click();
 	await vehicleBlock.getByLabel('Farbe').fill('Blau');
 	await vehicleBlock.getByLabel('Halten/Parken auf dem Gehweg').check();
 

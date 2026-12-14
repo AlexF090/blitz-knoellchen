@@ -54,12 +54,16 @@ describe('VehicleDetailsFieldset', () => {
 		expect(vehicle.vehicleType).toBe('Motorrad');
 	});
 
-	it('bietet alle Marken aus VEHICLE_MAKES als Datalist-Vorschläge an', async () => {
+	it('bietet die Marke als Combobox mit Vorschlägen aus VEHICLE_MAKES an', async () => {
 		await render(VehicleDetailsFieldset, { vehicle: makeVehicle('v-4') });
 
-		const datalist = document.getElementById('vehicle-makes-v-4') as HTMLDataListElement;
-		const values = Array.from(datalist.options).map((option) => option.value);
-		expect(values).toEqual([...VEHICLE_MAKES]);
+		const input = page.getByRole('combobox', { name: /Marke/ });
+		await userEvent.click(input);
+
+		const options = document.querySelectorAll('#make-v-4-listbox [role="option"]');
+		expect(Array.from(options).map((option) => option.textContent?.trim())).toEqual([
+			...VEHICLE_MAKES
+		]);
 	});
 
 	it('übernimmt Länderkennzeichen, Marke und Farbe in das Fahrzeug', async () => {
@@ -67,7 +71,7 @@ describe('VehicleDetailsFieldset', () => {
 		await render(VehicleDetailsFieldset, { vehicle });
 
 		await userEvent.fill(page.getByLabelText('Land', { exact: true }), 'NL');
-		await userEvent.fill(page.getByLabelText('Marke'), 'VW');
+		await userEvent.fill(page.getByRole('combobox', { name: /Marke/ }), 'VW');
 		await userEvent.fill(page.getByLabelText('Farbe'), 'Rot');
 
 		expect(vehicle).toMatchObject({ licensePlateCountry: 'NL', make: 'VW', color: 'Rot' });

@@ -3,7 +3,6 @@
 	 * Die Fahrzeugangaben einer Fahrzeug-Karte: Kennzeichen, Fahrzeugart, Marke und Farbe.
 	 */
 	import { COMMON_LICENSE_PLATE_COUNTRIES } from '#lib/config/licensePlateCountries.ts';
-	import { VEHICLE_MAKES } from '#lib/config/vehicleMakes.ts';
 	import { VEHICLE_TYPES } from '#lib/config/vehicleTypes.ts';
 	import { inputBase } from '#lib/ui/inputStyles.ts';
 	import { ariaFieldProps } from '#lib/validation/ariaField.ts';
@@ -12,6 +11,7 @@
 	import { buildVehicleDetailsSummaryRows } from '#lib/report/vehicleSummary.ts';
 	import CollapsibleFieldset from './CollapsibleFieldset.svelte';
 	import FormField from './FormField.svelte';
+	import MakeCombobox from './MakeCombobox.svelte';
 	import SummaryList from './SummaryList.svelte';
 
 	interface Props {
@@ -141,25 +141,15 @@
 	</div>
 
 	<div class="mt-2 grid grid-cols-2 gap-3">
-		<FormField
-			id="make-{vehicle.id}"
-			label="Marke"
-			required
-			error={errors?.make}
-			list="vehicle-makes-{vehicle.id}"
-			bind:value={vehicle.make}
-		>
-			{#snippet after()}
-				<datalist id="vehicle-makes-{vehicle.id}">
-					{#each VEHICLE_MAKES as make (make)}<option value={make}></option>{/each}
-				</datalist>
-			{/snippet}
-		</FormField>
+		<div class="col-span-2">
+			<MakeCombobox id="make-{vehicle.id}" bind:value={vehicle.make} error={errors?.make} />
+		</div>
 		<FormField
 			id="color-{vehicle.id}"
 			label="Farbe"
 			required
 			error={errors?.color}
+			wrapperClass="col-span-2 min-w-0"
 			placeholder="z. B. Rot, hell, dunkel"
 			bind:value={vehicle.color}
 		/>

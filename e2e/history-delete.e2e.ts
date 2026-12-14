@@ -41,6 +41,7 @@ const submitReport = async (page: Page, licensePlate: string) => {
 	await page.getByLabel('Halten/Parken auf dem Gehweg').check();
 	await page.getByLabel('Kennzeichen').fill(licensePlate);
 	await page.getByLabel('Fahrzeugart').selectOption('PKW');
+	await page.getByRole('button', { name: 'Unbekannt', exact: true }).click();
 	await page.getByLabel('Farbe').fill('Rot');
 
 	await submitReport(page);

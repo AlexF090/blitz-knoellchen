@@ -38,6 +38,7 @@ test('Happy Path: Foto -> Auto-Fill -> Absenden -> Historie', async ({ page }) =
 	await page.getByLabel('Halten/Parken im Halteverbot').check();
 	await page.getByLabel('Kennzeichen').fill('K AB 1234');
 	await page.getByLabel('Fahrzeugart').selectOption('PKW');
+	await page.getByRole('button', { name: 'Unbekannt', exact: true }).click();
 	await page.getByLabel('Farbe').fill('Rot');
 
 	await submitReport(page);

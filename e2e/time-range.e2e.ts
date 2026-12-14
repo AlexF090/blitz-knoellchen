@@ -45,6 +45,7 @@ test('Zeitraum unter 4 Minuten blockiert das Absenden mit Fehlermeldung', async 
 	await page.getByLabel('Halten/Parken auf dem Gehweg').check();
 	await page.getByLabel('Kennzeichen').fill('K-AB 1234');
 	await page.getByLabel('Fahrzeugart').selectOption('PKW');
+	await page.getByRole('button', { name: 'Unbekannt', exact: true }).click();
 	await page.getByLabel('Farbe').fill('Rot');
 
 	await page.getByRole('button', { name: 'Absenden' }).click();
@@ -63,6 +64,7 @@ test('Zeitraum von mindestens 4 Minuten sendet erfolgreich', async ({ page }) =>
 	await page.getByLabel('Halten/Parken auf dem Gehweg').check();
 	await page.getByLabel('Kennzeichen').fill('K-AB 1234');
 	await page.getByLabel('Fahrzeugart').selectOption('PKW');
+	await page.getByRole('button', { name: 'Unbekannt', exact: true }).click();
 	await page.getByLabel('Farbe').fill('Rot');
 
 	await submitReport(page);

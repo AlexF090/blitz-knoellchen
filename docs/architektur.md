@@ -406,13 +406,15 @@ erneut mit der Stadt Köln abgleichen**:
   Formatzwang beim Tippen selbst.
 - **Marke und Farbe:** "Bitte geben Sie die Farbe an. Hilfsweise gehen auch Beschreibungen wie
   hell, dunkel et cetera." Beide Angaben sind Pflichtfelder (`VehicleEntry.make`/`.color`);
-  Marke hat "Unbekannt" als vorausgewählten Default (`<datalist>`-Vorschlagsliste in
-  `src/lib/config/vehicleMakes.ts`, Freitext bleibt trotzdem möglich), Farbe ist reiner
-  Freitext ohne Formatvorgabe.
+  Die Marke startet leer und wird bewusst gewählt: `MakeCombobox.svelte` (ARIA-Combobox nach
+  APG, ersetzt die `<datalist>`, die auf iOS Safari unzuverlässig ist) bietet Chips für die
+  häufigsten Marken und „Unbekannt“ sowie eine per `filterVehicleMakes()` gefilterte
+  Vorschlagsliste aus `src/lib/config/vehicleMakes.ts`; Freitext bleibt möglich. Farbe ist
+  reiner Freitext ohne Formatvorgabe.
 - **Fahrzeugart:** Das Original-Formular erwartet eine geschlossene Auswahl statt Freitext.
   Umgesetzt als feste Liste (`VEHICLE_TYPES` in `src/lib/config/vehicleTypes.ts`: PKW, LKW, LKW
   mit Anhänger, Motorrad, Bus, Anhänger ohne Zugfahrzeug, Sonstiges) — anders als bei Marke
-  bewusst kein Freitext/keine `<datalist>`, da hier keine offene Auswahl erwartet wird.
+  bewusst kein Freitext/keine Vorschlagsliste, da hier keine offene Auswahl erwartet wird.
 - **Länderkennzeichen:** Pflichtfeld, Default `"D"` (weit überwiegender Regelfall bei in Köln
   gemeldeten Verstößen, bleibt aber editierbar für ausländische Kennzeichen).
 
@@ -518,7 +520,9 @@ und ließ jeden Commit `package.json` berühren. Der Hook führt jetzt nur noch 
 | `src/lib/config/cities.server.ts`                    | Serverseitige, modusabhängige Empfänger-Zuordnung (`$app/env/private`), getrennt von `cities.ts`                                                                |
 | `src/lib/appMode.svelte.ts`                          | Client-Runen-Modul für die Demo-/Live-Modus-Wahl, s. ADR "Live-Modus als Standard" oben                                                                         |
 | `src/lib/components/AppModeDialog.svelte`            | Live-/Demo-Auswahldialog, öffnet sich über das Header-Badge, global in `+layout.svelte`                                                                         |
-| `src/lib/config/vehicleMakes.ts`                     | Kuratierte Marken-Liste für die Marke-`<datalist>` (Fahrzeugbeschreibung), Freitext bleibt möglich                                                              |
+| `src/lib/config/vehicleMakes.ts`                     | Kuratierte Marken (alphabetisch), häufige Marken (KBA) und „Unbekannt“ für die Marke-Combobox                                                                   |
+| `src/lib/vehicle/filterVehicleMakes.ts`              | Filtert Marken akzent- und groß-/kleinschreibungsunabhängig, Präfix-Treffer zuerst                                                                              |
+| `src/lib/components/MakeCombobox.svelte`             | Marke-Feld: Chips plus ARIA-Combobox mit Vorschlagsliste, Freitext erlaubt                                                                                      |
 | `src/lib/config/vehicleTypes.ts`                     | Feste Fahrzeugart-Liste (`VEHICLE_TYPES`), geschlossene Auswahl statt Freitext                                                                                  |
 | `src/lib/email/buildEmailBody.ts`                    | Reine Funktion: Formulardaten → E-Mail-Betreff/-Text                                                                                                            |
 | `src/lib/exif/parseExif.ts`                          | Wrapper um `exifreader`, robust gegen fehlende/korrupte EXIF-Tags                                                                                               |

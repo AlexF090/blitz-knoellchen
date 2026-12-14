@@ -111,6 +111,7 @@ test('Verstecken des Tabs speichert den Entwurf sofort, ohne die Entprellzeit ab
 	await expect(page.locator('[id^="locationCity-"]')).toHaveValue('Köln');
 	await page.getByLabel('Halten/Parken auf dem Gehweg').check();
 	await page.getByLabel('Fahrzeugart').selectOption('PKW');
+	await page.getByRole('button', { name: 'Unbekannt', exact: true }).click();
 	await page.getByLabel('Farbe').fill('Rot');
 	await page.getByLabel('Kennzeichen').fill('K-ZZ 9999');
 	await page.getByRole('button', { name: 'Fertig' }).click();

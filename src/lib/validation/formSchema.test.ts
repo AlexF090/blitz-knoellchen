@@ -277,7 +277,7 @@ describe('validateReportForm', () => {
 		const data = makeValidData();
 		data.vehicles[0].make = '';
 		const errors = validateReportForm(data);
-		expect(errors.vehicles?.[0].make).toBeDefined();
+		expect(errors.vehicles?.[0].make).toBe('Bitte Marke wählen (oder „Unbekannt“).');
 	});
 
 	it('akzeptiert "Unbekannt" als Marke', () => {

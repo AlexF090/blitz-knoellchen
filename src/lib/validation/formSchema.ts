@@ -182,7 +182,7 @@ export const validateVehicle = (vehicle: VehicleEntry, photos: PhotoEntry[]): Ve
 	) {
 		errors.vehicleType = 'Bitte Fahrzeugart auswählen.';
 	}
-	if (!vehicle.make.trim()) errors.make = 'Marke ist erforderlich (ggf. „Unbekannt").';
+	if (!vehicle.make.trim()) errors.make = 'Bitte Marke wählen (oder „Unbekannt“).';
 	if (!vehicle.color.trim())
 		errors.color = 'Farbe ist erforderlich (z. B. „hell"/„dunkel", falls unbekannt).';
 	if (vehicle.incidentTypeIds.length === 0)

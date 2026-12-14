@@ -43,6 +43,7 @@ test('Mehrere Fahrzeuge: ein Foto wird für zwei getrennte Anzeigen verwendet', 
 	await expect(vehicleBlocks).toHaveCount(1);
 	await vehicleBlocks.first().getByLabel('Kennzeichen').fill(plateA.replace(/(\d)/, ' $1'));
 	await vehicleBlocks.first().getByLabel('Fahrzeugart').selectOption('PKW');
+	await vehicleBlocks.first().getByRole('button', { name: 'Unbekannt', exact: true }).click();
 	await vehicleBlocks.first().getByLabel('Farbe').fill('Blau');
 	await vehicleBlocks.first().getByLabel('Halten/Parken auf dem Gehweg').check();
 
@@ -53,6 +54,7 @@ test('Mehrere Fahrzeuge: ein Foto wird für zwei getrennte Anzeigen verwendet', 
 	await secondVehicle.getByRole('button', { name: /auswählen/ }).click();
 	await secondVehicle.getByLabel('Kennzeichen').fill(plateB.replace(/(\d)/, ' $1'));
 	await secondVehicle.getByLabel('Fahrzeugart').selectOption('PKW');
+	await secondVehicle.getByRole('button', { name: 'Unbekannt', exact: true }).click();
 	await secondVehicle.getByLabel('Farbe').fill('Grün');
 	await secondVehicle.getByLabel('Halten/Parken im Halteverbot').check();
 
