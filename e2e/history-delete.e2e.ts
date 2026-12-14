@@ -11,7 +11,7 @@ const FIXTURE = path.join(__dirname, 'fixtures/photo-with-gps.jpg');
 // Erzeugt einen vollständigen, versendeten Historie-Eintrag über den normalen Formular-Flow —
 // es gibt keinen Server-Persistenz-Layer für Historie-Einträge (rein lokale IndexedDB), daher
 // lässt sich kein Fixture-Eintrag direkt "einschießen".
-const submitReport = async (page: Page, licensePlate: string) => {
+const createHistoryEntry = async (page: Page, licensePlate: string) => {
 	await page.route('**/api/geocode**', (route) =>
 		route.fulfill({
 			json: {
@@ -54,7 +54,7 @@ const submitReport = async (page: Page, licensePlate: string) => {
 test('Löschen eines einzelnen Eintrags fragt vorher nach und entfernt nur diesen', async ({
 	page
 }) => {
-	await submitReport(page, 'K AB 1234');
+	await createHistoryEntry(page, 'K AB 1234');
 
 	await expect(page.getByText('K-AB1234 · Unbekannt · Rot')).toBeVisible();
 
@@ -78,8 +78,8 @@ test('Löschen eines einzelnen Eintrags fragt vorher nach und entfernt nur diese
 });
 
 test('Alle löschen fragt vorher nach und leert die gesamte Historie', async ({ page }) => {
-	await submitReport(page, 'K AB 1111');
-	await submitReport(page, 'K AB 2222');
+	await createHistoryEntry(page, 'K AB 1111');
+	await createHistoryEntry(page, 'K AB 2222');
 
 	await expect(page.getByText('K-AB1111 · Unbekannt · Rot')).toBeVisible();
 	await expect(page.getByText('K-AB2222 · Unbekannt · Rot')).toBeVisible();

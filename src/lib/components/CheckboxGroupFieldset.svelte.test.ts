@@ -1,5 +1,5 @@
 import { Bike } from '@lucide/svelte';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 import type { ImpactOption } from '#lib/config/impactOptions.ts';
@@ -19,6 +19,10 @@ const baseProps = () => ({
 });
 
 describe('CheckboxGroupFieldset', () => {
+	afterEach(() => {
+		vi.unstubAllGlobals();
+	});
+
 	it('rendert eine Gruppe mit Legende und beschrifteten Checkboxen', async () => {
 		await render(CheckboxGroupFieldset, baseProps());
 
@@ -135,5 +139,47 @@ describe('CheckboxGroupFieldset', () => {
 
 		await expect.element(page.getByLabelText('Option A')).toBeInTheDocument();
 		await expect.element(page.getByText('Bitte auswählen.')).toBeInTheDocument();
+	});
+
+	it('animiert das Auf- und Zuklappen', async () => {
+		await render(CheckboxGroupFieldset, baseProps());
+		const content = document.getElementById(
+			page
+				.getByRole('button', { name: /^Auswahl/ })
+				.element()
+				.getAttribute('aria-controls') ?? ''
+		);
+
+		await userEvent.click(page.getByRole('button', { name: /^Auswahl/ }));
+
+		expect(content?.getAnimations()).toHaveLength(1);
+	});
+
+	it('klappt bei reduzierter Bewegung ohne Animation', async () => {
+		vi.stubGlobal(
+			'matchMedia',
+			vi.fn((query: string) => ({
+				matches: query.includes('prefers-reduced-motion'),
+				media: query,
+				onchange: null,
+				addListener: vi.fn(),
+				removeListener: vi.fn(),
+				addEventListener: vi.fn(),
+				removeEventListener: vi.fn(),
+				dispatchEvent: vi.fn()
+			}))
+		);
+		await render(CheckboxGroupFieldset, baseProps());
+		const content = document.getElementById(
+			page
+				.getByRole('button', { name: /^Auswahl/ })
+				.element()
+				.getAttribute('aria-controls') ?? ''
+		);
+
+		await userEvent.click(page.getByRole('button', { name: /^Auswahl/ }));
+
+		await expect.element(page.getByText('Keine Auswahl')).toBeVisible();
+		expect(content?.getAnimations()).toHaveLength(0);
 	});
 });

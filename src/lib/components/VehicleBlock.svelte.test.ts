@@ -206,6 +206,41 @@ describe('VehicleBlock', () => {
 		await expect.element(page.getByRole('img', { name: 'Beweisfoto 1 von 1' })).toBeVisible();
 	});
 
+	it('schließt die Lightbox über den Schließen-Button', async () => {
+		const vehicle = $state(makeCompleteVehicle());
+		await render(VehicleBlock, { ...baseProps(), vehicle });
+
+		await userEvent.click(page.getByRole('button', { name: 'Foto photo-1.jpg vergrößern' }));
+		await userEvent.click(page.getByRole('button', { name: 'Vorschau schließen' }));
+
+		await expect
+			.element(page.getByRole('img', { name: 'Foto photo-1.jpg' }))
+			.not.toBeInTheDocument();
+	});
+
+	it('schreibt Behinderung, Gefährdung und Freitexte zurück ins Fahrzeug', async () => {
+		const vehicle = $state(makeCompleteVehicle());
+		await render(VehicleBlock, { ...baseProps(), vehicle });
+
+		await userEvent.click(page.getByRole('checkbox', { name: 'Gehweg stark eingeengt' }));
+		await userEvent.click(page.getByRole('checkbox', { name: 'Kinder auf dem Schulweg' }));
+		await userEvent.click(page.getByText('Weitere Angaben zu gefährdeten Personen (optional)'));
+		await userEvent.click(page.getByText('Weitere Angaben zum Vorfall (optional)'));
+		await userEvent.fill(
+			page.getByLabelText('Weitere Angaben zu gefährdeten Personen (optional)'),
+			'Schulbeginn'
+		);
+		await userEvent.fill(
+			page.getByLabelText('Weitere Angaben zum Vorfall (optional)'),
+			'Anwohnerparkzone'
+		);
+
+		expect(vehicle.impairmentIds).toEqual(['gehweg-eingeengt']);
+		expect(vehicle.endangeredPersonIds).toHaveLength(1);
+		expect(vehicle.endangeredPersonsNote).toBe('Schulbeginn');
+		expect(vehicle.notes).toBe('Anwohnerparkzone');
+	});
+
 	it('gibt die Auswahl wieder frei, sobald ein Foto abgewählt wird', async () => {
 		const pool = ['p1', 'p2', 'p3', 'p4'].map((id) => makePhoto(id));
 		const vehicle = $state({ ...createEmptyVehicle('v-swap'), photoIds: ['p1', 'p2', 'p3'] });
@@ -675,6 +710,13 @@ describe('VehicleBlock', () => {
 			});
 
 			await expect.poll(readOpen).toBe(true);
+		});
+
+		it('klappt eine zugeklappte Karte ohne Fotos wieder auf', async () => {
+			const vehicle = $state(makeCompleteVehicle({ photoIds: [] }));
+			await render(VehicleBlock, { ...baseProps(), vehicle, open: false });
+
+			await expect.element(page.getByRole('button', { name: 'Fertig' })).toBeInTheDocument();
 		});
 	});
 });

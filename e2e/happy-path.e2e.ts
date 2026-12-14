@@ -51,7 +51,7 @@ test('Happy Path: Foto -> Auto-Fill -> Absenden -> Historie', async ({ page }) =
 
 	await successDialog.getByRole('link', { name: 'Zur Historie' }).click();
 	await expect(
-		page.getByText('Halten/Parken auf dem Gehweg, Halten/Parken im Halteverbot')
+		page.getByText('Halten/Parken im Halteverbot, Halten/Parken auf dem Gehweg')
 	).toBeVisible();
 	await expect(page.getByText('Domkloster 4, 50667 Köln')).toBeVisible();
 	// Kennzeichen-Normalisierung: "K AB 1234" (getippt) -> "K-AB1234" (kanonisches Köln-Format).

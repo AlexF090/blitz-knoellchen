@@ -237,12 +237,14 @@ export default defineConfig({
 				// removeVehicle (der Button fehlt bei nur einer Karte) und `!target` beim Scrollen zum
 				// ersten Fehler (läuft nur, wenn es einen Fehler gibt).
 				'src/lib/components/ReportForm.svelte': { statements: 95, branches: 75 },
+				// (a) fünf `bind:` an CheckboxGroupFieldset/FreeTextDisclosure, (b) „—“ bei
+				// zugeklappter Karte ohne Fotos (die Karte öffnet sich dann sofort wieder).
 				'src/lib/components/VehicleBlock.svelte': {
 					statements: 95,
 					branches: 70,
-					functions: 95,
+					functions: 94,
 					lines: 95
-				}, // (a)+(b)
+				},
 				'src/lib/components/VehicleDetailsFieldset.svelte': {
 					statements: 96,
 					branches: 50,

@@ -3,6 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, getBrevoMockRequestsSince, test } from './fixtures';
 import { chooseAppMode } from './helpers/appMode';
+import { photoPool } from './helpers/photoPool';
 import { submitReport } from './helpers/submitReport';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -47,9 +48,12 @@ test('Viele Fotos auf einmal: höchstens drei pro Fahrzeug, nur diese werden ges
 		}))
 	);
 
-	await expect(page.getByRole('button', { name: /vergrößern/ })).toHaveCount(PHOTO_COUNT, {
-		timeout: 90_000
-	});
+	await expect(photoPool(page).getByRole('button', { name: /vergrößern/ })).toHaveCount(
+		PHOTO_COUNT,
+		{
+			timeout: 90_000
+		}
+	);
 	await expect(page.getByText(/wird verarbeitet/)).toHaveCount(0);
 	await expect(page.getByRole('status').filter({ hasText: 'Fotos verarbeitet' })).toHaveText(
 		`${PHOTO_COUNT} Fotos verarbeitet`
