@@ -494,6 +494,26 @@ describe('ReportForm', () => {
 		await expect.element(page.getByLabelText('Kennzeichen')).toHaveFocus();
 	});
 
+	it('summiert bei mehreren Vorfällen das geschätzte Bußgeld über dem Absenden-Button', async () => {
+		setDefaultMocks();
+		mockedGetProfile.mockResolvedValue(validProfile);
+		mockDraft({
+			vehicles: [
+				makeVehicle({ id: 'veh-1' }),
+				makeVehicle({ id: 'veh-2', incidentTypeIds: ['gehweg'] })
+			],
+			photos: [makePhoto('photo-1')]
+		});
+
+		await renderForm();
+		await resumeDraft();
+
+		// Halten im Halteverbot 20 € + Halten auf dem Gehweg 50 €.
+		await expect
+			.element(page.getByText('Geschätztes Bußgeld aller Vorfälle:'))
+			.toMatchTextContent('ca. 70 €');
+	});
+
 	it('verhindert das Absenden bei Validierungsfehlern und fokussiert das erste fehlerhafte Feld', async () => {
 		setDefaultMocks();
 		mockedGetProfile.mockResolvedValue(validProfile);

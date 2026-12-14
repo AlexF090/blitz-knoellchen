@@ -322,8 +322,6 @@
 				optionHints={fineHints.endangeredPersons}
 			/>
 
-			<FineEstimateNote estimate={fineEstimate} />
-
 			<FreeTextDisclosure
 				id="endangeredPersonsNote-{vehicle.id}"
 				label="Weitere Angaben zu gefährdeten Personen (optional)"
@@ -341,6 +339,8 @@
 			/>
 		</div>
 	{/if}
+
+	<FineEstimateNote estimate={fineEstimate} />
 
 	<div class="mt-4">
 		<div class="flex items-center gap-6">

@@ -5,6 +5,8 @@
 	 */
 	import { resolve } from '$app/paths';
 	import { appMode } from '#lib/appMode.svelte.ts';
+	import { formatFineRange, sumFineRanges } from '#lib/fines/estimateFine.ts';
+	import { estimateVehicleFine } from '#lib/fines/estimateVehicleFine.ts';
 	import { CITIES } from '#lib/config/cities.ts';
 	import { appendCoordinatesNote } from '#lib/geocode/appendCoordinatesNote.ts';
 	import { applyAddressSuggestion } from '#lib/geocode/applyAddressSuggestion.ts';
@@ -68,9 +70,14 @@
 	);
 
 	const city = CITIES.koeln;
+
 	const profileStore = createProfileStore();
 
 	let form = $state<ReportFormData>(createEmptyForm());
+	// Jedes Fahrzeug ist eine eigene Anzeige: Hier werden die Schätzungen addiert.
+	const vehicleFineEstimates = $derived(
+		form.vehicles.map((vehicle) => estimateVehicleFine(vehicle, city.incidentTypes))
+	);
 	let errors = $state<FormErrors>({});
 	let photosCardElement = $state<HTMLDivElement | undefined>(undefined);
 	let photoProgress = $state<PhotoQueueProgress | null>(null);
@@ -742,6 +749,17 @@
 	{/if}
 
 	<div class="mt-4 border-t border-border pt-4">
+		{#if form.vehicles.length > 1 && vehicleFineEstimates.some(Boolean)}
+			<p class="mx-auto mb-3 max-w-md text-lg text-ink lg:max-w-5xl">
+				Geschätztes Bußgeld aller Vorfälle:
+				<strong class="font-semibold">
+					{formatFineRange(sumFineRanges(vehicleFineEstimates))}
+				</strong>
+				<a href="{resolve('/faq')}#bussgeld" class="text-base text-ink-muted underline">
+					(ohne Gewähr)
+				</a>
+			</p>
+		{/if}
 		{#if actionsDisabledReason}
 			<p
 				id="form-actions-disabled-reason"

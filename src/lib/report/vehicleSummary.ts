@@ -10,7 +10,13 @@ import { formatFineRange } from '#lib/fines/estimateFine.ts';
 import { estimateVehicleFine } from '#lib/fines/estimateVehicleFine.ts';
 import type { VehicleEntry } from '#lib/validation/formSchema.ts';
 
-const FINE_ROW_LABEL = 'Geschätztes Bußgeld';
+/** Zeile mit dem geschätzten Bußgeld; leer ohne gewählten Verstoß. */
+const buildFineRows = (vehicle: VehicleEntry, incidentTypes: IncidentType[]): SummaryRow[] => {
+	const fineEstimate = estimateVehicleFine(vehicle, incidentTypes);
+	return fineEstimate
+		? [{ label: 'Geschätztes Bußgeld', value: `${formatFineRange(fineEstimate)} (ohne Gewähr)` }]
+		: [];
+};
 
 /** Eine Beschriftung/Wert-Zeile der Fahrzeug-Zusammenfassung. */
 export interface SummaryRow {
@@ -83,9 +89,6 @@ export const buildVehicleSummaryRows = (
 		.join(' – ');
 	if (endangeredPersons) rows.push({ label: 'Gefährdete Personen', value: endangeredPersons });
 	if (vehicle.notes) rows.push({ label: 'Weitere Angaben', value: vehicle.notes });
-	const fineEstimate = estimateVehicleFine(vehicle, incidentTypes);
-	if (fineEstimate)
-		rows.push({ label: FINE_ROW_LABEL, value: `${formatFineRange(fineEstimate)} (ohne Gewähr)` });
 
 	return rows;
 };
@@ -106,9 +109,9 @@ export const buildSubmitSummaryRows = (
 		'Kennzeichen',
 		'Tatort',
 		'Datum / Uhrzeit',
-		'Art des Verstoßes',
-		FINE_ROW_LABEL
+		'Art des Verstoßes'
 	]),
+	...buildFineRows(vehicle, incidentTypes),
 	{ label: 'Fotos', value: formatPhotoCount(vehicle.photoIds.length) }
 ];
 

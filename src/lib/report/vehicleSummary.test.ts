@@ -253,20 +253,22 @@ describe('Abschnitts-Zusammenfassungen', () => {
 });
 
 describe('Bußgeld-Zeile', () => {
-	it('zeigt das geschätzte Bußgeld nur bei gewähltem Verstoß', () => {
-		const withIncident = buildVehicleSummaryRows(
-			makeVehicle({ incidentTypeIds: ['gehweg'], timeMode: 'parkverstoss' }),
-			incidentTypes,
-			{ includeEmpty: true }
-		);
-		expect(withIncident.find((row) => row.label === 'Geschätztes Bußgeld')?.value).toBe(
-			'ca. 25 € (ohne Gewähr)'
-		);
-		const withoutIncident = buildVehicleSummaryRows(
-			makeVehicle({ incidentTypeIds: [] }),
-			incidentTypes,
-			{ includeEmpty: true }
-		);
-		expect(withoutIncident.find((row) => row.label === 'Geschätztes Bußgeld')).toBeUndefined();
+	it('steht nur in der Zusammenfassung vor dem Absenden und nur bei gewähltem Verstoß', () => {
+		const vehicle = makeVehicle({ incidentTypeIds: ['gehweg'], timeMode: 'parkverstoss' });
+		expect(
+			buildSubmitSummaryRows(vehicle, incidentTypes).find(
+				(row) => row.label === 'Geschätztes Bußgeld'
+			)?.value
+		).toBe('ca. 25 € (ohne Gewähr)');
+		expect(
+			buildVehicleSummaryRows(vehicle, incidentTypes, { includeEmpty: true }).find(
+				(row) => row.label === 'Geschätztes Bußgeld'
+			)
+		).toBeUndefined();
+		expect(
+			buildSubmitSummaryRows(makeVehicle({ incidentTypeIds: [] }), incidentTypes).find(
+				(row) => row.label === 'Geschätztes Bußgeld'
+			)
+		).toBeUndefined();
 	});
 });
