@@ -8,7 +8,10 @@
 	import { ariaFieldProps } from '#lib/validation/ariaField.ts';
 	import type { VehicleEntry, VehicleErrors } from '#lib/validation/formSchema.ts';
 	import { normalizeLicensePlate } from '#lib/validation/formSchema.ts';
+	import { buildVehicleDetailsSummaryRows } from '#lib/report/vehicleSummary.ts';
+	import CollapsibleFieldset from './CollapsibleFieldset.svelte';
 	import FormField from './FormField.svelte';
+	import SummaryList from './SummaryList.svelte';
 
 	interface Props {
 		vehicle: VehicleEntry;
@@ -16,6 +19,8 @@
 	}
 
 	let { vehicle = $bindable(), errors }: Props = $props();
+
+	const VEHICLE_DETAIL_ERROR_FIELDS = ['licensePlate', 'vehicleType', 'make', 'color'] as const;
 
 	/** Schreibt die Eingabe live groß — Kennzeichen bestehen international nur aus Großbuchstaben. */
 	const onLicensePlateInput = (event: Event & { currentTarget: HTMLInputElement }) => {
@@ -39,9 +44,11 @@
 	};
 </script>
 
-<fieldset class="mt-3 rounded-control border border-border p-3">
-	<legend class="px-1 text-lg font-medium text-ink">Fahrzeug</legend>
-
+<CollapsibleFieldset
+	legend="Fahrzeug"
+	required
+	hasError={VEHICLE_DETAIL_ERROR_FIELDS.some((field) => errors?.[field])}
+>
 	<div class="mt-2 grid grid-cols-[1fr_2fr] gap-3">
 		<FormField
 			id="licensePlateCountry-{vehicle.id}"
@@ -124,4 +131,11 @@
 	<p class="mt-1 text-base text-ink-muted">
 		Genaue Farbe unbekannt? Auch Beschreibungen wie „hell" oder „dunkel" reichen aus.
 	</p>
-</fieldset>
+
+	{#snippet summary()}
+		<SummaryList
+			rows={buildVehicleDetailsSummaryRows(vehicle)}
+			class="flex flex-col gap-2 py-1 text-lg"
+		/>
+	{/snippet}
+</CollapsibleFieldset>

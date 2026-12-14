@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { buildSubmitSummaryRows, buildVehicleSummaryRows } from './vehicleSummary';
+import {
+	buildLocationSummaryRows,
+	buildSubmitSummaryRows,
+	buildVehicleDetailsSummaryRows,
+	buildVehicleSummaryRows
+} from './vehicleSummary';
 import type { IncidentType } from '#lib/config/cities.ts';
 import type { VehicleEntry } from '#lib/validation/formSchema.ts';
 
@@ -204,5 +209,34 @@ describe('buildSubmitSummaryRows', () => {
 		expect(
 			buildSubmitSummaryRows(makeVehicle({ photoIds: ['a', 'b'] }), incidentTypes).at(-1)?.value
 		).toBe('2 Fotos');
+	});
+});
+
+describe('Abschnitts-Zusammenfassungen', () => {
+	it('fasst den Tatort mit Zeit und Adresse zusammen', () => {
+		expect(buildLocationSummaryRows(makeVehicle()).map((row) => row.label)).toEqual([
+			'Datum / Uhrzeit',
+			'Tatort'
+		]);
+	});
+
+	it('fasst das Fahrzeug mit Kennzeichen und Beschreibung zusammen', () => {
+		expect(buildVehicleDetailsSummaryRows(makeVehicle()).map((row) => row.label)).toEqual([
+			'Kennzeichen',
+			'Fahrzeug'
+		]);
+	});
+
+	it('zeigt leere Abschnitte mit Platzhalter', () => {
+		const rows = buildLocationSummaryRows(
+			makeVehicle({
+				date: '',
+				time: '',
+				locationStreet: '',
+				locationPostcode: '',
+				locationCity: ''
+			})
+		);
+		expect(rows.map((row) => row.value)).toEqual(['—', '—']);
 	});
 });

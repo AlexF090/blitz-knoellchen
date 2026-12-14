@@ -98,4 +98,42 @@ describe('CheckboxGroupFieldset', () => {
 		expect(labels[0].querySelector('[aria-hidden="true"] svg')).not.toBeNull();
 		expect(labels[1].querySelector('svg')).toBeNull();
 	});
+
+	it('zeigt zugeklappt die Auswahl schreibgeschützt und klappt per Legende wieder auf', async () => {
+		await render(CheckboxGroupFieldset, { ...baseProps(), selectedIds: ['b'] });
+		const toggle = page.getByRole('button', { name: 'Auswahl' });
+		await expect.element(toggle).toHaveAttribute('aria-expanded', 'true');
+
+		await userEvent.click(toggle);
+
+		await expect.element(toggle).toHaveAttribute('aria-expanded', 'false');
+		await expect.element(page.getByRole('checkbox')).not.toBeInTheDocument();
+		await expect
+			.element(page.getByRole('list', { name: 'Ausgewählt' }))
+			.toHaveTextContent('Option B');
+
+		await userEvent.click(toggle);
+
+		await expect.element(page.getByLabelText('Option B')).toBeChecked();
+	});
+
+	it('nennt zugeklappt ohne Auswahl „Keine Auswahl“', async () => {
+		await render(CheckboxGroupFieldset, baseProps());
+
+		await userEvent.click(page.getByRole('button', { name: 'Auswahl' }));
+
+		await expect.element(page.getByText('Keine Auswahl')).toBeInTheDocument();
+	});
+
+	it('klappt bei einem Fehler auf', async () => {
+		const props = $state({ ...baseProps(), error: undefined as string | undefined });
+		await render(CheckboxGroupFieldset, props);
+		await userEvent.click(page.getByRole('button', { name: 'Auswahl' }));
+		await expect.element(page.getByRole('checkbox')).not.toBeInTheDocument();
+
+		props.error = 'Bitte auswählen.';
+
+		await expect.element(page.getByLabelText('Option A')).toBeInTheDocument();
+		await expect.element(page.getByText('Bitte auswählen.')).toBeInTheDocument();
+	});
 });

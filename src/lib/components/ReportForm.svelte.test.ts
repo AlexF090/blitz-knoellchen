@@ -476,6 +476,24 @@ describe('ReportForm', () => {
 		await expect.element(page.getByLabelText('Kennzeichen')).toHaveValue('K-AA1111');
 	});
 
+	it('klappt einen zugeklappten Abschnitt mit Fehler auf und fokussiert das Feld', async () => {
+		setDefaultMocks();
+		mockedGetProfile.mockResolvedValue(validProfile);
+		mockDraft({
+			vehicles: [makeVehicle({ id: 'veh-1', licensePlate: '' })],
+			photos: [makePhoto('photo-1')]
+		});
+
+		await renderForm();
+		await resumeDraft();
+		await userEvent.click(page.getByRole('button', { name: /^Fahrzeug\s*\*$/ }));
+		await expect.element(page.getByLabelText('Kennzeichen')).not.toBeInTheDocument();
+
+		await submitForm();
+
+		await expect.element(page.getByLabelText('Kennzeichen')).toHaveFocus();
+	});
+
 	it('verhindert das Absenden bei Validierungsfehlern und fokussiert das erste fehlerhafte Feld', async () => {
 		setDefaultMocks();
 		mockedGetProfile.mockResolvedValue(validProfile);

@@ -21,14 +21,12 @@
 		VehicleErrors
 	} from '#lib/validation/formSchema.ts';
 	import { MAX_FREE_TEXT_LENGTH, validateVehicle } from '#lib/validation/formSchema.ts';
-	import { toggleId } from '#lib/validation/toggleId.ts';
 	import { Eye, RotateCcw, Trash2 } from '@lucide/svelte';
 	import { fade } from 'svelte/transition';
 	import CheckboxGroupFieldset from './CheckboxGroupFieldset.svelte';
 	import ConfirmDialog from './ConfirmDialog.svelte';
 	import FreeTextDisclosure from './FreeTextDisclosure.svelte';
 	import IncidentLocationFieldset from './IncidentLocationFieldset.svelte';
-	import OptionIcon from './OptionIcon.svelte';
 	import PhotoLightbox, { type LightboxPhoto } from './PhotoLightbox.svelte';
 	import SummaryList from './SummaryList.svelte';
 	import VehicleDetailsFieldset from './VehicleDetailsFieldset.svelte';
@@ -125,11 +123,6 @@
 			vehicle.photoIds = [...vehicle.photoIds, photoId];
 			onPhotoToggled?.(photoId, true);
 		}
-	};
-
-	/** Setzt oder entfernt eine Verstoßart in der Mehrfachauswahl. */
-	const toggleIncidentType = (id: string, checked: boolean) => {
-		vehicle.incidentTypeIds = toggleId(vehicle.incidentTypeIds, id, checked);
 	};
 
 	/**
@@ -289,43 +282,16 @@
 
 			<VehicleDetailsFieldset bind:vehicle {errors} />
 
-			<fieldset
-				id="incidentTypeIds-{vehicle.id}"
-				tabindex="-1"
-				aria-describedby={errors?.incidentTypeIds
-					? `incidentTypeIds-${vehicle.id}-hint incidentTypeIds-${vehicle.id}-error`
-					: `incidentTypeIds-${vehicle.id}-hint`}
-				class="mt-3 rounded-control border border-border p-3"
-			>
-				<legend class="px-1 text-lg font-medium text-ink">
-					Verstöße <span class="text-error-fg">*</span>
-				</legend>
-				<p id="incidentTypeIds-{vehicle.id}-hint" class="text-base text-ink-muted">
-					Art des Verstoßes (Mehrfachauswahl möglich)
-				</p>
-				<div class="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-2">
-					{#each incidentTypes as type (type.id)}
-						{@const icon = INCIDENT_TYPE_ICONS[type.id]}
-						<label class="flex cursor-pointer items-center gap-2 py-2.5 text-lg text-ink">
-							<input
-								type="checkbox"
-								checked={vehicle.incidentTypeIds.includes(type.id)}
-								onchange={(e) => toggleIncidentType(type.id, e.currentTarget.checked)}
-								class="size-4 shrink-0 rounded border-border"
-							/>
-							{#if icon}<OptionIcon {icon} />{/if}
-							{type.label}
-						</label>
-					{/each}
-				</div>
-				{#if errors?.incidentTypeIds}<p
-						id="incidentTypeIds-{vehicle.id}-error"
-						role="alert"
-						class="mt-1 text-lg text-error-fg"
-					>
-						{errors.incidentTypeIds}
-					</p>{/if}
-			</fieldset>
+			<CheckboxGroupFieldset
+				legend="Verstöße"
+				hint="Art des Verstoßes (Mehrfachauswahl möglich)"
+				required
+				options={incidentTypes}
+				icons={INCIDENT_TYPE_ICONS}
+				bind:selectedIds={vehicle.incidentTypeIds}
+				idPrefix="incidentTypeIds-{vehicle.id}"
+				error={errors?.incidentTypeIds}
+			/>
 
 			<CheckboxGroupFieldset
 				legend="Ausmaß der Behinderung"

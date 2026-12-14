@@ -1,18 +1,26 @@
 <script lang="ts">
 	/**
-	 * Eine Mehrfachauswahl als Checkbox-Gruppe mit Legende, Hinweis und Fehlermeldung. Die
-	 * Fieldset-Id ist fokussierbar, damit nach einem Validierungsfehler dorthin gesprungen wird.
+	 * Eine Mehrfachauswahl als auf- und zuklappbare Checkbox-Gruppe mit Legende, Hinweis und
+	 * Fehlermeldung. Zugeklappt zeigt sie die gewählten Optionen schreibgeschützt. Die Fieldset-Id
+	 * ist fokussierbar, damit nach einem Validierungsfehler dorthin gesprungen wird.
 	 */
-	import type { ImpactOption } from '#lib/config/impactOptions.ts';
 	import type { OptionIconMap } from '#lib/config/optionIcon.ts';
-	import OptionIcon from './OptionIcon.svelte';
 	import { fieldErrorBase } from '#lib/ui/inputStyles.ts';
 	import { toggleId } from '#lib/validation/toggleId.ts';
+	import CollapsibleFieldset from './CollapsibleFieldset.svelte';
+	import OptionIcon from './OptionIcon.svelte';
+
+	/** Eine auswählbare Option; Verstoßarten und Behinderungs-Optionen erfüllen beide die Form. */
+	interface CheckboxOption {
+		id: string;
+		label: string;
+	}
 
 	interface Props {
 		legend: string;
 		hint?: string;
-		options: ImpactOption[];
+		required?: boolean;
+		options: CheckboxOption[];
 		selectedIds: string[];
 		/** Basis für Fieldset-Id und Fehler-Id; muss zum Schlüssel in `fieldOrder.ts` passen. */
 		idPrefix: string;
@@ -24,6 +32,7 @@
 	let {
 		legend,
 		hint,
+		required = false,
 		options,
 		selectedIds = $bindable(),
 		idPrefix,
@@ -36,15 +45,11 @@
 			.filter(Boolean)
 			.join(' ') || undefined
 	);
+
+	const selectedOptions = $derived(options.filter((option) => selectedIds.includes(option.id)));
 </script>
 
-<fieldset
-	id={idPrefix}
-	tabindex="-1"
-	aria-describedby={describedBy}
-	class="mt-3 rounded-control border border-border p-3"
->
-	<legend class="px-1 text-lg font-medium text-ink">{legend}</legend>
+<CollapsibleFieldset {legend} {required} id={idPrefix} {describedBy} hasError={Boolean(error)}>
 	{#if hint}<p id="{idPrefix}-hint" class="text-base text-ink-muted">{hint}</p>{/if}
 	<div class="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-2">
 		{#each options as option (option.id)}
@@ -63,4 +68,20 @@
 		{/each}
 	</div>
 	{#if error}<p id="{idPrefix}-error" role="alert" class={fieldErrorBase}>{error}</p>{/if}
-</fieldset>
+
+	{#snippet summary()}
+		{#if selectedOptions.length > 0}
+			<ul class="flex flex-col gap-2 py-1 text-lg text-ink" aria-label="Ausgewählt">
+				{#each selectedOptions as option (option.id)}
+					{@const icon = icons[option.id]}
+					<li class="flex items-center gap-2">
+						{#if icon}<OptionIcon {icon} />{/if}
+						{option.label}
+					</li>
+				{/each}
+			</ul>
+		{:else}
+			<p class="py-1 text-lg text-ink-muted">Keine Auswahl</p>
+		{/if}
+	{/snippet}
+</CollapsibleFieldset>

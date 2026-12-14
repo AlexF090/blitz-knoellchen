@@ -7,9 +7,12 @@
 	import { triggerHaptic } from '#lib/haptics/vibrate.ts';
 	import { fieldErrorBase } from '#lib/ui/inputStyles.ts';
 	import type { VehicleEntry, VehicleErrors } from '#lib/validation/formSchema.ts';
+	import { buildLocationSummaryRows } from '#lib/report/vehicleSummary.ts';
 	import AddressAutocomplete from './AddressAutocomplete.svelte';
+	import CollapsibleFieldset from './CollapsibleFieldset.svelte';
 	import FormField from './FormField.svelte';
 	import SegmentedControl from './SegmentedControl.svelte';
+	import SummaryList from './SummaryList.svelte';
 
 	interface Props {
 		vehicle: VehicleEntry;
@@ -19,6 +22,16 @@
 	}
 
 	let { vehicle = $bindable(), errors, geocodeWarning }: Props = $props();
+
+	const LOCATION_ERROR_FIELDS = [
+		'timeMode',
+		'date',
+		'time',
+		'endTime',
+		'locationStreet',
+		'locationPostcode',
+		'locationCity'
+	] as const;
 
 	/** Schaltet zwischen Zeitraum (Parkverstoß) und Einzelzeitpunkt (Halteverstoß) um. */
 	const selectTimeMode = (mode: VehicleEntry['timeMode']) => {
@@ -30,9 +43,11 @@
 	};
 </script>
 
-<fieldset class="mt-3 rounded-control border border-border p-3">
-	<legend class="px-1 text-lg font-medium text-ink">Tatort</legend>
-
+<CollapsibleFieldset
+	legend="Tatort"
+	required
+	hasError={LOCATION_ERROR_FIELDS.some((field) => errors?.[field]) || Boolean(geocodeWarning)}
+>
 	<!-- Fokussierbar, damit ein Validierungsfehler am Zeitmodus hierher springt. -->
 	<fieldset
 		id="timeMode-{vehicle.id}"
@@ -134,4 +149,11 @@
 			bind:value={vehicle.locationCity}
 		/>
 	</div>
-</fieldset>
+
+	{#snippet summary()}
+		<SummaryList
+			rows={buildLocationSummaryRows(vehicle)}
+			class="flex flex-col gap-2 py-1 text-lg"
+		/>
+	{/snippet}
+</CollapsibleFieldset>

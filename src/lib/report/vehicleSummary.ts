@@ -83,19 +83,37 @@ export const buildVehicleSummaryRows = (
 	return rows;
 };
 
-// Nur was man vor dem Absenden gegenprüfen muss, damit die Rückfrage kurz bleibt.
-const SUBMIT_SUMMARY_LABELS = ['Kennzeichen', 'Tatort', 'Datum / Uhrzeit', 'Art des Verstoßes'];
+/** Wählt Zeilen der Fahrzeug-Zusammenfassung in der Reihenfolge von `labels` aus. */
+const pickSummaryRows = (rows: SummaryRow[], labels: string[]): SummaryRow[] =>
+	labels.flatMap((label) => rows.filter((row) => row.label === label));
+
+const formatPhotoCount = (count: number): string => (count === 1 ? '1 Foto' : `${count} Fotos`);
 
 /** Kurzfassung eines Fahrzeugs für die Rückfrage vor dem Absenden. */
+// Nur was man vor dem Absenden gegenprüfen muss, damit die Rückfrage kurz bleibt.
 export const buildSubmitSummaryRows = (
 	vehicle: VehicleEntry,
 	incidentTypes: IncidentType[]
 ): SummaryRow[] => [
-	...buildVehicleSummaryRows(vehicle, incidentTypes, { includeEmpty: false }).filter((row) =>
-		SUBMIT_SUMMARY_LABELS.includes(row.label)
-	),
-	{
-		label: 'Fotos',
-		value: vehicle.photoIds.length === 1 ? '1 Foto' : `${vehicle.photoIds.length} Fotos`
-	}
+	...pickSummaryRows(buildVehicleSummaryRows(vehicle, incidentTypes, { includeEmpty: false }), [
+		'Kennzeichen',
+		'Tatort',
+		'Datum / Uhrzeit',
+		'Art des Verstoßes'
+	]),
+	{ label: 'Fotos', value: formatPhotoCount(vehicle.photoIds.length) }
 ];
+
+/** Zeilen für den zugeklappten Abschnitt „Tatort“. */
+export const buildLocationSummaryRows = (vehicle: VehicleEntry): SummaryRow[] =>
+	pickSummaryRows(buildVehicleSummaryRows(vehicle, [], { includeEmpty: true }), [
+		'Datum / Uhrzeit',
+		'Tatort'
+	]);
+
+/** Zeilen für den zugeklappten Abschnitt „Fahrzeug“. */
+export const buildVehicleDetailsSummaryRows = (vehicle: VehicleEntry): SummaryRow[] =>
+	pickSummaryRows(buildVehicleSummaryRows(vehicle, [], { includeEmpty: true }), [
+		'Kennzeichen',
+		'Fahrzeug'
+	]);
