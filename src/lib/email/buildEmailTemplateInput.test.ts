@@ -39,12 +39,14 @@ const incidentTypes: IncidentType[] = [
 	{
 		id: 'gehweg',
 		label: 'Parken auf dem Gehweg',
-		description: 'Das Fahrzeug parkte auf dem Gehweg.'
+		description: 'Das Fahrzeug parkte auf dem Gehweg.',
+		fines: { parking: { base: 25 } }
 	},
 	{
 		id: 'halteverbot',
 		label: 'Parken im Halteverbot',
-		description: 'Das Fahrzeug parkte im Halteverbot.'
+		description: 'Das Fahrzeug parkte im Halteverbot.',
+		fines: { parking: { base: 25 } }
 	}
 ];
 
@@ -109,7 +111,8 @@ describe('buildEmailTemplateInput Halte-/Parkwortlaut', () => {
 		id: 'gehweg',
 		label: 'Halten/Parken auf dem Gehweg',
 		emailLabel: '{noun} auf dem Gehweg',
-		description: 'Das Fahrzeug {verb} auf dem Gehweg.'
+		description: 'Das Fahrzeug {verb} auf dem Gehweg.',
+		fines: { parking: { base: 25 } }
 	};
 	const build = (timeMode: VehicleEntry['timeMode']) =>
 		buildEmailTemplateInput({

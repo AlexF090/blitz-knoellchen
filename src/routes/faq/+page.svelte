@@ -7,6 +7,7 @@
 	import type { AccordionItem } from '#lib/components/Accordion.svelte';
 	import Accordion from '#lib/components/Accordion.svelte';
 	import PageHeader from '#lib/components/PageHeader.svelte';
+	import { FINE_CATALOG_DATE } from '#lib/fines/fineCatalog.ts';
 
 	const generalItems: AccordionItem[] = [
 		{
@@ -23,6 +24,11 @@
 			id: 'nach-dem-absenden',
 			question: 'Was passiert, nachdem ich die Anzeige abgeschickt habe?',
 			answer: nachDemAbsendenSnippet
+		},
+		{
+			id: 'bussgeld',
+			question: 'Woher kommen die Bußgeldbeträge, und sind sie verbindlich?',
+			answer: bussgeldSnippet
 		},
 		{
 			id: 'eingangsbestaetigung',
@@ -102,6 +108,21 @@
 		Deine E-Mail-Adresse wird als Antwort- und Kopie-Empfänger (Bcc) hinterlegt, du bekommst also
 		automatisch eine Kopie der Anzeige. Zusätzlich findest du sie in der Historie der App wieder,
 		mit Vorschaubild und Eckdaten – gespeichert lokal auf deinem Gerät, nicht auf einem Server.
+	</p>
+{/snippet}
+
+{#snippet bussgeldSnippet()}
+	<p>
+		Die Beträge sind unverbindliche Schätzungen ohne Gewähr. Sie beruhen auf den Regelsätzen des
+		bundeseinheitlichen Bußgeldkatalogs (Stand {FINE_CATALOG_DATE}). Ob und in welcher Höhe ein
+		Bußgeld verhängt wird, entscheidet allein die zuständige Behörde; Gebühren und Auslagen kommen
+		gegebenenfalls hinzu.
+	</p>
+	<p class="mt-2">
+		Mehrere Verstöße eines Fahrzeugs zur selben Zeit werden nicht addiert: Es gilt der höchste
+		Einzelbetrag (Tateinheit, § 19 OWiG). Angaben zu Behinderung oder gefährdeten Personen können
+		den Betrag erhöhen, wenn die Behörde sie anerkennt; darum zeigt die App eine Spanne. Die Summe
+		in der Historie ist nur eine grobe Orientierung.
 	</p>
 {/snippet}
 

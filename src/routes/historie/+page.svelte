@@ -8,7 +8,10 @@
 	import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
 	import PageHeader from '#lib/components/PageHeader.svelte';
 	import PhotoLightbox, { type LightboxPhoto } from '#lib/components/PhotoLightbox.svelte';
+	import { CITIES } from '#lib/config/cities.ts';
+	import { formatFineRange, sumFineRanges } from '#lib/fines/estimateFine.ts';
 	import { clearEntries, deleteEntry, listEntries, type HistoryEntry } from '#lib/history/db.ts';
+	import { estimateHistoryEntryFine } from '#lib/history/historyFine.ts';
 	import {
 		buttonDestructive,
 		buttonDestructiveSecondary,
@@ -44,6 +47,19 @@
 			for (const url of urls) URL.revokeObjectURL(url);
 		}
 	});
+
+	const fineEstimates = $derived(
+		new Map(
+			entries.map((entry) => [
+				entry.id,
+				estimateHistoryEntryFine(entry, CITIES.koeln.incidentTypes)
+			])
+		)
+	);
+	const fineTotal = $derived(sumFineRanges([...fineEstimates.values()]));
+	const entriesWithoutEstimate = $derived(
+		[...fineEstimates.values()].filter((estimate) => !estimate).length
+	);
 
 	/** Das aktuell in der Lightbox angezeigte Foto samt beschreibendem Alternativtext. */
 	const lightboxPhoto = $derived.by((): LightboxPhoto | null => {
@@ -122,6 +138,7 @@
 
 	<ul class="flex flex-col gap-3">
 		{#each entries as entry (entry.id)}
+			{@const estimate = fineEstimates.get(entry.id)}
 			<li class="rounded-card bg-surface p-3 shadow-card">
 				<div class="flex items-start justify-between gap-2">
 					<h2 class="text-lg font-medium text-ink">{entry.incidentTypeLabels.join(', ')}</h2>
@@ -156,6 +173,11 @@
 						Weitere Angaben zu gefährdeten Personen: {entry.endangeredPersonsNote.trim()}
 					</p>
 				{/if}
+				{#if estimate}
+					<p class="text-base text-ink">
+						Geschätztes Bußgeld: {formatFineRange(estimate)} (ohne Gewähr)
+					</p>
+				{/if}
 				<p class="text-base text-ink-muted">{new Date(entry.timestamp).toLocaleString('de-DE')}</p>
 
 				{#if entry.thumbnails.length > 0}
@@ -182,6 +204,33 @@
 			</li>
 		{/each}
 	</ul>
+
+	{#if entries.length > 0}
+		<section
+			aria-labelledby="fine-total-heading"
+			class="rounded-card border-2 border-primary-500 bg-surface p-3"
+		>
+			<h2 id="fine-total-heading" class="text-lg font-semibold text-ink">Summe aller Meldungen</h2>
+			<p class="text-lg text-ink">
+				{entries.length}
+				{entries.length === 1 ? 'Meldung' : 'Meldungen'}, geschätztes Bußgeld insgesamt
+				<strong class="font-semibold">{formatFineRange(fineTotal)}</strong>
+			</p>
+			{#if entriesWithoutEstimate > 0}
+				<p class="text-base text-ink-muted">
+					Davon {entriesWithoutEstimate} ohne Schätzung (ältere Einträge).
+				</p>
+			{/if}
+			<p class="text-base text-ink-muted">
+				Unverbindliche Schätzung ohne Gewähr, <a
+					href="{resolve('/faq')}#bussgeld"
+					class="underline"
+				>
+					wie die Beträge entstehen
+				</a>.
+			</p>
+		</section>
+	{/if}
 </main>
 
 <PhotoLightbox photo={lightboxPhoto} onClose={() => (lightboxTarget = null)} />

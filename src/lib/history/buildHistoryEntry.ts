@@ -4,6 +4,7 @@ import {
 	IMPAIRMENT_OPTIONS,
 	resolveImpactOptions
 } from '#lib/config/impactOptions.ts';
+import { estimateVehicleFine } from '#lib/fines/estimateVehicleFine.ts';
 import { formatAddress } from '#lib/geocode/formatAddress.ts';
 import { normalizeLicensePlate } from '#lib/validation/formSchema.ts';
 import type { PhotoEntry, VehicleEntry } from '#lib/validation/formSchema.ts';
@@ -31,31 +32,35 @@ export const buildHistoryEntry = ({
 	vehicle,
 	incidentTypes,
 	photos
-}: BuildHistoryEntryInput): HistoryEntry => ({
-	id,
-	timestamp,
-	firstName,
-	lastName,
-	locationAddress: formatAddress({
-		street: vehicle.locationStreet,
-		houseNumber: vehicle.locationHouseNumber,
-		postcode: vehicle.locationPostcode,
-		city: vehicle.locationCity
-	}),
-	incidentTypeLabels: incidentTypes.map((type) => type.label),
-	licensePlate: normalizeLicensePlate(vehicle.licensePlate, vehicle.licensePlateCountry),
-	licensePlateCountry: vehicle.licensePlateCountry,
-	vehicleType: vehicle.vehicleType,
-	make: vehicle.make,
-	color: vehicle.color,
-	notes: vehicle.notes,
-	impairmentLabels: resolveImpactOptions(IMPAIRMENT_OPTIONS, vehicle.impairmentIds).map(
-		(option) => option.label
-	),
-	endangeredPersonLabels: resolveImpactOptions(
-		ENDANGERED_PERSON_OPTIONS,
-		vehicle.endangeredPersonIds
-	).map((option) => option.label),
-	endangeredPersonsNote: vehicle.endangeredPersonsNote,
-	thumbnails: photos.map((photo) => photo.blob)
-});
+}: BuildHistoryEntryInput): HistoryEntry => {
+	const fineEstimate = estimateVehicleFine(vehicle, incidentTypes);
+	return {
+		id,
+		timestamp,
+		firstName,
+		lastName,
+		locationAddress: formatAddress({
+			street: vehicle.locationStreet,
+			houseNumber: vehicle.locationHouseNumber,
+			postcode: vehicle.locationPostcode,
+			city: vehicle.locationCity
+		}),
+		incidentTypeLabels: incidentTypes.map((type) => type.label),
+		licensePlate: normalizeLicensePlate(vehicle.licensePlate, vehicle.licensePlateCountry),
+		licensePlateCountry: vehicle.licensePlateCountry,
+		vehicleType: vehicle.vehicleType,
+		make: vehicle.make,
+		color: vehicle.color,
+		notes: vehicle.notes,
+		impairmentLabels: resolveImpactOptions(IMPAIRMENT_OPTIONS, vehicle.impairmentIds).map(
+			(option) => option.label
+		),
+		endangeredPersonLabels: resolveImpactOptions(
+			ENDANGERED_PERSON_OPTIONS,
+			vehicle.endangeredPersonIds
+		).map((option) => option.label),
+		endangeredPersonsNote: vehicle.endangeredPersonsNote,
+		...(fineEstimate ? { fineEstimate } : {}),
+		thumbnails: photos.map((photo) => photo.blob)
+	};
+};

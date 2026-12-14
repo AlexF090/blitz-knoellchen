@@ -27,6 +27,8 @@
 		error?: string;
 		/** Optionales Orientierungs-Icon je Options-id. */
 		icons?: OptionIconMap;
+		/** Optionaler Zusatz je Options-id, rechts neben dem Label (z. B. ungefähres Bußgeld). */
+		optionHints?: Record<string, string>;
 	}
 
 	let {
@@ -37,7 +39,8 @@
 		selectedIds = $bindable(),
 		idPrefix,
 		error,
-		icons = {}
+		icons = {},
+		optionHints = {}
 	}: Props = $props();
 
 	const describedBy = $derived(
@@ -63,7 +66,12 @@
 					class="size-4 shrink-0 rounded border-border"
 				/>
 				{#if icon}<OptionIcon {icon} />{/if}
-				{option.label}
+				<span class="flex flex-col">
+					{option.label}
+					{#if optionHints[option.id]}
+						<span class="text-base text-ink-muted">{optionHints[option.id]}</span>
+					{/if}
+				</span>
 			</label>
 		{/each}
 	</div>

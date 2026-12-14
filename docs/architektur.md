@@ -455,6 +455,33 @@ Bußgeldstelle Köln für Fremdanzeigen ist laut
 **`bussgeldstelle@stadt-koeln.de`** (Stand 2026-09-13, vor Produktivbetrieb erneut
 gegenprüfen, s. auch FAQ-Rohtext-Abschnitt oben).
 
+### Bußgeld-Schätzung aus der Konfiguration, ohne Gewähr
+
+Jede Verstoßart trägt in `src/lib/config/cities.ts` ihre Regelsätze nach Bußgeldkatalog
+(`fines`: Halten und Parken, je Grundbetrag, „mit Behinderung“ und „mit Gefährdung“). Die
+reinen Funktionen in `src/lib/fines/` rechnen daraus die Schätzung je Fahrzeug:
+
+- Mehrere Verstöße eines Fahrzeugs sind Tateinheit (§ 19 OWiG): Es zählt der höchste
+  Einzelbetrag, nicht die Summe.
+- Angaben zu Behinderung bzw. gefährdeten Personen heben das Maximum auf die nächste Stufe. Das
+  Minimum bleibt der Grundbetrag, weil offen ist, ob die Behörde die Folge anerkennt.
+- Der Katalog staffelt nicht nach Art der Behinderung oder Personengruppe; die Hinweise an den
+  Checkboxen zeigen darum für alle Optionen dieselbe Aufschlag-Spanne.
+
+Die Historie speichert die Schätzung beim Versand (`HistoryEntry.fineEstimate`). Ältere Einträge
+ohne Feld werden über die gespeicherten Labels rekonstruiert (ohne Zeitmodus mit dem Park-Satz)
+oder bleiben ohne Schätzung. In die E-Mail an die Behörde fließt kein Betrag ein. Der Hinweis
+„ohne Gewähr“ steht in der FAQ (`/faq#bussgeld`); das Impressum ist eine externe Seite.
+
+### Formularabschnitte auf- und zuklappbar
+
+Tatort, Fahrzeug, Verstöße, Ausmaß der Behinderung und Gefährdete Personen nutzen
+`CollapsibleFieldset` (Disclosure-Muster nach WAI-ARIA APG: Button in der Legende mit
+`aria-expanded`/`aria-controls`). Zugeklappt zeigt ein Abschnitt seine Angaben schreibgeschützt,
+die Eingabefelder sind dann nicht im DOM. Ein Validierungsfehler klappt den Abschnitt auf, damit
+die Fokussierung des ersten Fehlers (`fieldOrder.ts`) ein Ziel hat. Die Freitextfelder klappen nur
+auf Mobile (`FreeTextDisclosure`); ab `sm` sind sie immer offen.
+
 ### Versionsnummer: einzige Quelle der Wahrheit ist `package.json`
 
 Die in der App angezeigte Versionsnummer (site-weiter Footer, `src/lib/components/

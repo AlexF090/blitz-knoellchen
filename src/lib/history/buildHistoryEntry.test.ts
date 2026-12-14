@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { CITIES } from '#lib/config/cities.ts';
 import { createEmptyVehicle } from '#lib/validation/emptyForm.ts';
 import { buildHistoryEntry } from './buildHistoryEntry';
 
@@ -25,7 +26,14 @@ describe('buildHistoryEntry', () => {
 			firstName: 'Max',
 			lastName: 'Mustermann',
 			vehicle,
-			incidentTypes: [{ id: 'gehweg', label: 'Gehweg', description: 'Auf dem Gehweg geparkt' }],
+			incidentTypes: [
+				{
+					id: 'gehweg',
+					label: 'Gehweg',
+					description: 'Auf dem Gehweg geparkt',
+					fines: { parking: { base: 25 } }
+				}
+			],
 			photos: [{ id: 'p1', blob: photoBlob, fileName: 'a.jpg', gps: null, date: null, time: null }]
 		});
 
@@ -58,5 +66,37 @@ describe('buildHistoryEntry', () => {
 		expect(entry.impairmentLabels).toEqual(['Gehweg vollständig blockiert']);
 		expect(entry.endangeredPersonLabels).toEqual(['Kinder auf dem Schulweg']);
 		expect(entry.endangeredPersonsNote).toBe('Grundschule');
+	});
+
+	it('speichert das geschätzte Bußgeld der gewählten Verstöße', () => {
+		const entry = buildHistoryEntry({
+			id: 'entry-3',
+			timestamp: 1700000000000,
+			firstName: 'Max',
+			lastName: 'Mustermann',
+			vehicle: {
+				...createEmptyVehicle('vehicle-1'),
+				incidentTypeIds: ['gehweg'],
+				timeMode: 'parkverstoss'
+			},
+			incidentTypes: CITIES.koeln.incidentTypes.filter((type) => type.id === 'gehweg'),
+			photos: []
+		});
+
+		expect(entry.fineEstimate).toEqual({ min: 55, max: 55 });
+	});
+
+	it('lässt die Schätzung ohne Verstoß weg', () => {
+		const entry = buildHistoryEntry({
+			id: 'entry-4',
+			timestamp: 1700000000000,
+			firstName: 'Max',
+			lastName: 'Mustermann',
+			vehicle: createEmptyVehicle('vehicle-1'),
+			incidentTypes: [],
+			photos: []
+		});
+
+		expect(entry).not.toHaveProperty('fineEstimate');
 	});
 });

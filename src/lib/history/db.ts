@@ -1,5 +1,6 @@
 import { openDB, type DBSchema, type IDBPDatabase } from 'idb';
 import { joinPhotoBlobs, parseStoredDraft } from './draftSchema';
+import type { FineRange } from '#lib/fines/estimateFine.ts';
 import type { PhotoEntry, VehicleEntry } from '#lib/validation/formSchema.ts';
 
 /** Eine abgesendete Anzeige, wie sie in der lokalen Historie gespeichert wird. */
@@ -21,6 +22,8 @@ export interface HistoryEntry {
 	/** Gefährdete Personen; fehlt bei Einträgen aus älteren App-Versionen. */
 	endangeredPersonLabels?: string[];
 	endangeredPersonsNote?: string;
+	/** Geschätztes Bußgeld zum Zeitpunkt des Versands; fehlt bei Einträgen älterer Versionen. */
+	fineEstimate?: FineRange;
 	thumbnails: Blob[];
 }
 

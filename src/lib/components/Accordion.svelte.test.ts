@@ -15,6 +15,20 @@ const items: AccordionItem[] = [
 ];
 
 describe('Accordion', () => {
+	it('öffnet die Frage, auf die der URL-Anker zeigt', async () => {
+		history.replaceState(null, '', '#b');
+		try {
+			await render(Accordion, { items });
+
+			await expect
+				.element(page.getByRole('button', { name: 'Frage B' }))
+				.toHaveAttribute('aria-expanded', 'true');
+			await expect.element(page.getByText('Antwort B')).toBeInTheDocument();
+		} finally {
+			history.replaceState(null, '', location.pathname + location.search);
+		}
+	});
+
 	it('öffnet eine Frage und schließt die zuvor geöffnete automatisch', async () => {
 		await render(Accordion, { items });
 

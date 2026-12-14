@@ -10,6 +10,8 @@
 	import { getVehicleAccentClass } from '#lib/config/vehicleColors.ts';
 	import { triggerHaptic } from '#lib/haptics/vibrate.ts';
 	import { transitionDuration } from '#lib/motion/reducedMotion.ts';
+	import { estimateVehicleFine } from '#lib/fines/estimateVehicleFine.ts';
+	import { buildFineHints } from '#lib/fines/fineHints.ts';
 	import { blobSrc } from '#lib/photo/blobSrc.ts';
 	import { buildVehicleSummaryRows } from '#lib/report/vehicleSummary.ts';
 	import { buttonDestructive, buttonPrimary, buttonSecondary } from '#lib/ui/buttonStyles.ts';
@@ -25,6 +27,7 @@
 	import { fade } from 'svelte/transition';
 	import CheckboxGroupFieldset from './CheckboxGroupFieldset.svelte';
 	import ConfirmDialog from './ConfirmDialog.svelte';
+	import FineEstimateNote from './FineEstimateNote.svelte';
 	import FreeTextDisclosure from './FreeTextDisclosure.svelte';
 	import IncidentLocationFieldset from './IncidentLocationFieldset.svelte';
 	import PhotoLightbox, { type LightboxPhoto } from './PhotoLightbox.svelte';
@@ -88,6 +91,9 @@
 		if (total > 1) onRemove();
 		else onReset();
 	};
+
+	const fineHints = $derived(buildFineHints(incidentTypes));
+	const fineEstimate = $derived(estimateVehicleFine(vehicle, incidentTypes));
 
 	const missingFieldMessages = $derived(Object.values(validateVehicle(vehicle, pool)));
 
@@ -291,6 +297,7 @@
 				bind:selectedIds={vehicle.incidentTypeIds}
 				idPrefix="incidentTypeIds-{vehicle.id}"
 				error={errors?.incidentTypeIds}
+				optionHints={fineHints.incidentTypes}
 			/>
 
 			<CheckboxGroupFieldset
@@ -301,6 +308,7 @@
 				bind:selectedIds={vehicle.impairmentIds}
 				idPrefix="impairmentIds-{vehicle.id}"
 				error={errors?.impairmentIds}
+				optionHints={fineHints.impairments}
 			/>
 
 			<CheckboxGroupFieldset
@@ -311,7 +319,10 @@
 				bind:selectedIds={vehicle.endangeredPersonIds}
 				idPrefix="endangeredPersonIds-{vehicle.id}"
 				error={errors?.endangeredPersonIds}
+				optionHints={fineHints.endangeredPersons}
 			/>
+
+			<FineEstimateNote estimate={fineEstimate} />
 
 			<FreeTextDisclosure
 				id="endangeredPersonsNote-{vehicle.id}"

@@ -9,8 +9,18 @@ import type { IncidentType } from '#lib/config/cities.ts';
 import type { VehicleEntry } from '#lib/validation/formSchema.ts';
 
 const incidentTypes: IncidentType[] = [
-	{ id: 'gehweg', label: 'Parken auf dem Gehweg', description: 'x' },
-	{ id: 'halteverbot', label: 'Parken im Halteverbot', description: 'y' }
+	{
+		id: 'gehweg',
+		label: 'Parken auf dem Gehweg',
+		description: 'x',
+		fines: { parking: { base: 25 } }
+	},
+	{
+		id: 'halteverbot',
+		label: 'Parken im Halteverbot',
+		description: 'y',
+		fines: { parking: { base: 25 } }
+	}
 ];
 
 const makeVehicle = (overrides: Partial<VehicleEntry> = {}): VehicleEntry => ({
@@ -188,7 +198,7 @@ describe('buildVehicleSummaryRows: Bug-Fixes für Teilangaben (includeEmpty: fal
 });
 
 describe('buildSubmitSummaryRows', () => {
-	it('zeigt nur Kennzeichen, Tatort, Zeit, Verstoß und die Fotoanzahl', () => {
+	it('zeigt nur Kennzeichen, Tatort, Zeit, Verstoß, Bußgeld und die Fotoanzahl', () => {
 		const rows = buildSubmitSummaryRows(
 			makeVehicle({ notes: 'Notiz', impairmentIds: ['sicht-verdeckt'] }),
 			incidentTypes
@@ -198,6 +208,7 @@ describe('buildSubmitSummaryRows', () => {
 			'Tatort',
 			'Datum / Uhrzeit',
 			'Art des Verstoßes',
+			'Geschätztes Bußgeld',
 			'Fotos'
 		]);
 	});
@@ -238,5 +249,24 @@ describe('Abschnitts-Zusammenfassungen', () => {
 			})
 		);
 		expect(rows.map((row) => row.value)).toEqual(['—', '—']);
+	});
+});
+
+describe('Bußgeld-Zeile', () => {
+	it('zeigt das geschätzte Bußgeld nur bei gewähltem Verstoß', () => {
+		const withIncident = buildVehicleSummaryRows(
+			makeVehicle({ incidentTypeIds: ['gehweg'], timeMode: 'parkverstoss' }),
+			incidentTypes,
+			{ includeEmpty: true }
+		);
+		expect(withIncident.find((row) => row.label === 'Geschätztes Bußgeld')?.value).toBe(
+			'ca. 25 € (ohne Gewähr)'
+		);
+		const withoutIncident = buildVehicleSummaryRows(
+			makeVehicle({ incidentTypeIds: [] }),
+			incidentTypes,
+			{ includeEmpty: true }
+		);
+		expect(withoutIncident.find((row) => row.label === 'Geschätztes Bußgeld')).toBeUndefined();
 	});
 });

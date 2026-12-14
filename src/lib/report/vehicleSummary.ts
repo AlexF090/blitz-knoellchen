@@ -6,7 +6,11 @@ import {
 } from '#lib/config/impactOptions.ts';
 import { formatIsoDateDMY, formatTimeRange } from '#lib/format/germanDate.ts';
 import { formatAddress } from '#lib/geocode/formatAddress.ts';
+import { formatFineRange } from '#lib/fines/estimateFine.ts';
+import { estimateVehicleFine } from '#lib/fines/estimateVehicleFine.ts';
 import type { VehicleEntry } from '#lib/validation/formSchema.ts';
+
+const FINE_ROW_LABEL = 'Geschätztes Bußgeld';
 
 /** Eine Beschriftung/Wert-Zeile der Fahrzeug-Zusammenfassung. */
 export interface SummaryRow {
@@ -79,6 +83,9 @@ export const buildVehicleSummaryRows = (
 		.join(' – ');
 	if (endangeredPersons) rows.push({ label: 'Gefährdete Personen', value: endangeredPersons });
 	if (vehicle.notes) rows.push({ label: 'Weitere Angaben', value: vehicle.notes });
+	const fineEstimate = estimateVehicleFine(vehicle, incidentTypes);
+	if (fineEstimate)
+		rows.push({ label: FINE_ROW_LABEL, value: `${formatFineRange(fineEstimate)} (ohne Gewähr)` });
 
 	return rows;
 };
@@ -99,7 +106,8 @@ export const buildSubmitSummaryRows = (
 		'Kennzeichen',
 		'Tatort',
 		'Datum / Uhrzeit',
-		'Art des Verstoßes'
+		'Art des Verstoßes',
+		FINE_ROW_LABEL
 	]),
 	{ label: 'Fotos', value: formatPhotoCount(vehicle.photoIds.length) }
 ];
