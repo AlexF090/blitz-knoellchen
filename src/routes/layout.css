@@ -1,6 +1,11 @@
 @import 'tailwindcss';
 
 @theme {
+	/* Abstand unter fixierten Bedienelementen am unteren Rand: eigener Abstand plus Safe-Area-Inset
+	   (Home-Indicator). Ohne Inset (Desktop, Geräte mit Home-Button) bleibt der eigene Abstand. */
+	--spacing-sheet-bottom: calc(1.5rem + env(safe-area-inset-bottom, 0px));
+	--spacing-banner-bottom: calc(0.75rem + env(safe-area-inset-bottom, 0px));
+
 	/* Marke / Akzent — Petrol statt Tailwind-Blue */
 	--color-primary-50: oklch(96.46% 0.0075 186.89);
 	--color-primary-100: oklch(91.68% 0.0195 184.89);
@@ -134,6 +139,9 @@ html {
 }
 
 body {
+	/* viewport-fit=cover lässt die Seite im Querformat unter Notch und Kamera laufen; die seitlichen
+	   Insets halten den Inhalt davon frei. */
+	padding-inline: env(safe-area-inset-left, 0px) env(safe-area-inset-right, 0px);
 	background-color: var(--color-surface-sunken);
 	color: var(--color-ink);
 	font-family: var(--font-sans);
