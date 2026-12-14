@@ -58,10 +58,16 @@
 			class="flex min-h-11 w-full items-center justify-between gap-2 text-left text-lg font-medium text-ink"
 		>
 			<span>
-				{legend}{#if required}&nbsp;<span class={requiredMark}>*</span>{/if}
+				{legend}{#if required}&nbsp;<span class={requiredMark} aria-hidden="true">*</span><span
+						class="sr-only"
+					>
+						(Pflichtfeld)
+					</span>{/if}
 			</span>
 			<ChevronDown
-				class="size-5 shrink-0 text-ink-muted transition-transform {open ? 'rotate-180' : ''}"
+				class="size-5 shrink-0 text-ink-muted transition-transform motion-reduce:transition-none {open
+					? 'rotate-180'
+					: ''}"
 				aria-hidden="true"
 			/>
 		</button>

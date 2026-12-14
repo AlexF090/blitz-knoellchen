@@ -486,7 +486,7 @@ describe('ReportForm', () => {
 
 		await renderForm();
 		await resumeDraft();
-		await userEvent.click(page.getByRole('button', { name: /^Fahrzeug\s*\*$/ }));
+		await userEvent.click(page.getByRole('button', { name: /^Fahrzeug\s*\(Pflichtfeld\)$/ }));
 		await expect.element(page.getByLabelText('Kennzeichen')).not.toBeInTheDocument();
 
 		await submitForm();

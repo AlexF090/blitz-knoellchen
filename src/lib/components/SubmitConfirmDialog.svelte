@@ -55,11 +55,13 @@
 		</p>
 		{#each vehicles as vehicle, index (vehicle.id)}
 			<section
-				aria-label={vehicles.length > 1 ? `Fahrzeug ${index + 1}` : 'Fahrzeug'}
+				aria-labelledby={vehicles.length > 1 ? `submit-summary-vehicle-${vehicle.id}` : undefined}
 				class="rounded-control border-2 border-l-8 {getVehicleAccentClass(index)} p-3"
 			>
 				{#if vehicles.length > 1}
-					<h4 class="text-lg font-semibold text-ink">Fahrzeug {index + 1}</h4>
+					<h4 id="submit-summary-vehicle-{vehicle.id}" class="text-lg font-semibold text-ink">
+						Fahrzeug {index + 1}
+					</h4>
 				{/if}
 				<SummaryList
 					rows={buildSubmitSummaryRows(vehicle, incidentTypes)}

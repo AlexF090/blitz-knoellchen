@@ -178,7 +178,7 @@
 											type="button"
 											onclick={() => openLightbox(photo.blob, alt)}
 											aria-label="{alt} vergrößern"
-											class="size-14 overflow-hidden rounded-control border border-border"
+											class="size-14 overflow-hidden rounded-control border border-border focus-visible:outline-offset-[-3px]"
 										>
 											<img
 												{@attach blobSrc(photo.blob)}
@@ -232,7 +232,7 @@
 									type="button"
 									onclick={() => openLightbox(photo.blob, `Foto ${photo.fileName}`)}
 									aria-label="Foto {photo.fileName} vergrößern"
-									class="block size-full"
+									class="block size-full focus-visible:outline-offset-[-3px]"
 									class:opacity-40={blocked}
 								>
 									<img
@@ -251,14 +251,14 @@
 									aria-pressed={selected}
 									aria-disabled={blocked ? 'true' : undefined}
 									aria-describedby={blocked ? photoLimitHintId : undefined}
-									class="absolute top-0 right-0 flex size-11 items-start justify-end p-1.5"
+									class="absolute top-0 right-0 flex size-11 items-start justify-end p-1.5 focus-visible:outline-offset-[-3px]"
 									class:cursor-not-allowed={blocked}
 								>
 									<span
 										aria-hidden="true"
 										class="flex size-7 items-center justify-center rounded-full border-2 text-base font-semibold shadow-card {selected
 											? 'border-surface bg-primary-600 text-on-primary'
-											: 'border-surface bg-ink/40 text-transparent'}"
+											: 'border-ink bg-surface text-transparent'}"
 										class:opacity-40={blocked}
 									>
 										✓
