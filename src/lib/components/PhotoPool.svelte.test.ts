@@ -255,12 +255,9 @@ describe('PhotoPool', () => {
 		await expect
 			.element(page.getByRole('button', { name: 'Foto zugeordnet.jpg vergrößern', exact: true }))
 			.toBeInTheDocument();
-		await expect
-			.element(page.getByText('Nicht zugeordnete Fotos werden nicht mitgesendet.'))
-			.toBeInTheDocument();
 	});
 
-	it('zeigt keinen Hinweis, wenn alle Fotos zugeordnet sind', async () => {
+	it('zeigt kein Badge „nicht zugeordnet“, wenn alle Fotos zugeordnet sind', async () => {
 		const photo = makePhoto();
 		await render(PhotoPool, {
 			photos: [photo],
@@ -271,7 +268,6 @@ describe('PhotoPool', () => {
 		});
 
 		await expect.element(page.getByText('nicht zugeordnet')).not.toBeInTheDocument();
-		await expect.element(page.getByText('Nicht zugeordnete Fotos')).not.toBeInTheDocument();
 	});
 
 	it('ruft onRemove mit der korrekten photoId auf', async () => {

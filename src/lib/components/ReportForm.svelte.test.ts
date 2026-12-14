@@ -310,9 +310,6 @@ describe('ReportForm', () => {
 		await expect
 			.poll(() => document.querySelectorAll('button[aria-pressed="true"]').length)
 			.toBe(3);
-		await expect
-			.element(page.getByText('Nicht zugeordnete Fotos werden nicht mitgesendet.'))
-			.toBeInTheDocument();
 	});
 
 	it('übernimmt die übrigen Fotos, wenn eine Datei scheitert, und nennt die gescheiterte', async () => {

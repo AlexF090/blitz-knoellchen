@@ -67,8 +67,6 @@
 		announcedTotal = 0;
 	});
 
-	const hasUnassignedPhotos = $derived(photos.some((photo) => !usageCounts[photo.id]));
-
 	/** Gibt alle ausgewählten Dateien gesammelt weiter. */
 	const onFileSelected = async (event: Event & { currentTarget: HTMLInputElement }) => {
 		const input = event.currentTarget;
@@ -204,9 +202,6 @@
 	<p role="status" class="sr-only">{announcement}</p>
 	{#if progress}
 		<p aria-hidden="true" class="mt-2 text-lg text-ink-muted">{progressText}</p>
-	{/if}
-	{#if hasUnassignedPhotos}
-		<p class="mt-2 text-lg text-ink-muted">Nicht zugeordnete Fotos werden nicht mitgesendet.</p>
 	{/if}
 	{#if processingError}<p role="alert" class="mt-2 text-lg text-error-fg">
 			{processingError}

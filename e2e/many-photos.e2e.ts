@@ -67,7 +67,6 @@ test('Viele Fotos auf einmal: höchstens drei pro Fahrzeug, nur diese werden ges
 	await expect(
 		page.getByText('Maximal 3 Fotos pro Fahrzeug – zum Tauschen zuerst eins abwählen.')
 	).toBeVisible();
-	await expect(page.getByText('Nicht zugeordnete Fotos werden nicht mitgesendet.')).toBeVisible();
 
 	// Tauschen: erst abwählen, dann ein anderes wählen.
 	await selectionButtons.nth(0).click();
