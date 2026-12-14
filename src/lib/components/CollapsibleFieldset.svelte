@@ -5,7 +5,6 @@
 	 * ausgewählt bzw. eingetragen ist.
 	 */
 	import type { Snippet } from 'svelte';
-	import { slide } from 'svelte/transition';
 	import { transitionDuration } from '#lib/motion/reducedMotion.ts';
 	import { requiredMark } from '#lib/ui/inputStyles.ts';
 	import { ChevronDown } from '@lucide/svelte';
@@ -41,6 +40,49 @@
 	$effect(() => {
 		if (hasError) open = true;
 	});
+
+	const enterDuration = 240;
+	const exitDuration = 180;
+	const easeOut = 'cubic-bezier(0.22, 1, 0.36, 1)';
+
+	let contentElement = $state<HTMLDivElement>();
+	let heightBefore = 0;
+	let isFirstRun = true;
+
+	// Läuft vor dem DOM-Update: Hier steht noch der alte Zustand, auch mitten in einer
+	// laufenden Animation (dann die aktuell sichtbare Höhe), sodass ein Umschalten nahtlos anschließt.
+	$effect.pre(() => {
+		void open;
+		heightBefore = contentElement?.offsetHeight ?? 0;
+	});
+
+	// Läuft nach dem DOM-Update: Ein einziger Container fährt von der alten auf die neue Höhe,
+	// der neue Inhalt blendet dabei ein. Der alte Inhalt ist schon ersetzt, liegt aber unter der
+	// noch kleinen Höhe und unsichtbarer Deckkraft, sodass nie zwei Zustände übereinander stehen.
+	$effect(() => {
+		const isOpen = open;
+		const element = contentElement;
+		if (!element) return;
+		if (isFirstRun) {
+			isFirstRun = false;
+			return;
+		}
+		const duration = transitionDuration(isOpen ? enterDuration : exitDuration);
+		if (duration === 0) return;
+		const heightAfter = element.scrollHeight;
+		if (heightAfter === heightBefore) return;
+		element.getAnimations().forEach((animation) => animation.cancel());
+		element.style.overflow = 'hidden';
+		const animation = element.animate(
+			[
+				{ height: `${heightBefore}px`, opacity: 0 },
+				{ opacity: 1, offset: 0.5 },
+				{ height: `${heightAfter}px`, opacity: 1 }
+			],
+			{ duration, easing: easeOut }
+		);
+		animation.onfinish = () => (element.style.overflow = '');
+	});
 </script>
 
 <fieldset
@@ -72,12 +114,11 @@
 			/>
 		</button>
 	</legend>
-	<div id={contentId}>
-		<!-- Nur Einblenden animiert: Mit Ausblenden stünden kurz beide Zustände übereinander. -->
+	<div id={contentId} bind:this={contentElement}>
 		{#if open}
-			<div in:slide={{ duration: transitionDuration(200) }}>{@render children()}</div>
+			{@render children()}
 		{:else}
-			<div in:slide={{ duration: transitionDuration(200) }}>{@render summary()}</div>
+			{@render summary()}
 		{/if}
 	</div>
 </fieldset>
