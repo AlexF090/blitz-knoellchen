@@ -14,6 +14,14 @@ describe('Auswahllisten', () => {
 		expect(new Set(ids).size).toBe(ids.length);
 	});
 
+	it('zeigt Sicht, eingeengten und blockierten Gehweg zuerst', () => {
+		expect(IMPAIRMENT_OPTIONS.slice(0, 3).map((option) => option.id)).toEqual([
+			'sicht-verdeckt',
+			'gehweg-eingeengt',
+			'gehweg-blockiert'
+		]);
+	});
+
 	it('Behinderungs-Sätze enden mit einem Punkt', () => {
 		for (const option of IMPAIRMENT_OPTIONS) expect(option.emailText.endsWith('.')).toBe(true);
 	});
@@ -22,7 +30,7 @@ describe('Auswahllisten', () => {
 describe('resolveImpactOptions', () => {
 	it('behält die Reihenfolge der Konfiguration', () => {
 		const result = resolveImpactOptions(IMPAIRMENT_OPTIONS, ['sicht-verdeckt', 'gehweg-blockiert']);
-		expect(result.map((option) => option.id)).toEqual(['gehweg-blockiert', 'sicht-verdeckt']);
+		expect(result.map((option) => option.id)).toEqual(['sicht-verdeckt', 'gehweg-blockiert']);
 	});
 
 	it('verwirft unbekannte ids', () => {

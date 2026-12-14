@@ -152,7 +152,7 @@ describe('buildEmailTemplateInput Auswirkungen', () => {
 			profile,
 			vehicle: {
 				...vehicle,
-				impairmentIds: ['sicht-verdeckt', 'gehweg-blockiert', 'unbekannt'],
+				impairmentIds: ['gehweg-blockiert', 'sicht-verdeckt', 'unbekannt'],
 				endangeredPersonIds: ['radfahrende', 'kinder-schulweg'],
 				endangeredPersonsNote: 'Schule in der Nähe'
 			},
@@ -162,8 +162,8 @@ describe('buildEmailTemplateInput Auswirkungen', () => {
 			vehicleTotal: 1
 		});
 		expect(input.impairments).toEqual([
-			'Der Gehweg war vollständig blockiert.',
-			'Das Fahrzeug schränkte die Sicht für Personen ein, die die Fahrbahn queren wollten.'
+			'Das Fahrzeug schränkte die Sicht für Personen ein, die die Fahrbahn queren wollten.',
+			'Der Gehweg war vollständig blockiert.'
 		]);
 		expect(input.endangeredPersons).toEqual(['Kinder auf dem Schulweg', 'Radfahrende']);
 		expect(input.endangeredPersonsNote).toBe('Schule in der Nähe');

@@ -10,15 +10,20 @@ export interface ImpactOption {
 /** Ausmaß der Behinderung; `emailText` ist jeweils ein vollständiger Satz. */
 export const IMPAIRMENT_OPTIONS: ImpactOption[] = [
 	{
-		id: 'gehweg-blockiert',
-		label: 'Gehweg vollständig blockiert',
-		emailText: 'Der Gehweg war vollständig blockiert.'
+		id: 'sicht-verdeckt',
+		label: 'Sicht beim Queren der Fahrbahn eingeschränkt',
+		emailText: 'Das Fahrzeug schränkte die Sicht für Personen ein, die die Fahrbahn queren wollten.'
 	},
 	{
 		id: 'gehweg-eingeengt',
 		label: 'Gehweg stark eingeengt',
 		emailText:
 			'Der Gehweg war so stark eingeengt, dass ein Passieren nur eingeschränkt möglich war.'
+	},
+	{
+		id: 'gehweg-blockiert',
+		label: 'Gehweg vollständig blockiert',
+		emailText: 'Der Gehweg war vollständig blockiert.'
 	},
 	{
 		id: 'ausweichen-fahrbahn',
@@ -34,11 +39,6 @@ export const IMPAIRMENT_OPTIONS: ImpactOption[] = [
 		id: 'fahrbahn-blockiert',
 		label: 'Fahrbahn blockiert, kein Durchkommen für Fahrzeuge',
 		emailText: 'Die Fahrbahn war blockiert, Fahrzeuge kamen nicht mehr durch.'
-	},
-	{
-		id: 'sicht-verdeckt',
-		label: 'Sicht beim Queren der Fahrbahn eingeschränkt',
-		emailText: 'Das Fahrzeug schränkte die Sicht für Personen ein, die die Fahrbahn queren wollten.'
 	},
 	{
 		id: 'rettungsweg-blockiert',
