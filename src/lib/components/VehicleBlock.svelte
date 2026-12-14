@@ -13,7 +13,6 @@
 	import { blobSrc } from '#lib/photo/blobSrc.ts';
 	import { buildVehicleSummaryRows } from '#lib/report/vehicleSummary.ts';
 	import { buttonDestructive, buttonPrimary, buttonSecondary } from '#lib/ui/buttonStyles.ts';
-	import { inputBase } from '#lib/ui/inputStyles.ts';
 	import { onEnterKey } from '#lib/ui/onEnterKey.ts';
 	import type {
 		PhotoEntry,
@@ -21,14 +20,13 @@
 		VehicleEntry,
 		VehicleErrors
 	} from '#lib/validation/formSchema.ts';
-	import { ariaFieldProps } from '#lib/validation/ariaField.ts';
 	import { MAX_FREE_TEXT_LENGTH, validateVehicle } from '#lib/validation/formSchema.ts';
 	import { toggleId } from '#lib/validation/toggleId.ts';
 	import { Eye, RotateCcw, Trash2 } from '@lucide/svelte';
 	import { fade } from 'svelte/transition';
 	import CheckboxGroupFieldset from './CheckboxGroupFieldset.svelte';
 	import ConfirmDialog from './ConfirmDialog.svelte';
-	import FormField from './FormField.svelte';
+	import FreeTextDisclosure from './FreeTextDisclosure.svelte';
 	import IncidentLocationFieldset from './IncidentLocationFieldset.svelte';
 	import OptionIcon from './OptionIcon.svelte';
 	import PhotoLightbox, { type LightboxPhoto } from './PhotoLightbox.svelte';
@@ -347,46 +345,21 @@
 				error={errors?.endangeredPersonIds}
 			/>
 
-			<div class="mt-3">
-				<FormField
-					id="endangeredPersonsNote-{vehicle.id}"
-					label="Weitere Angaben zu gefährdeten Personen (optional)"
-					wrapperClass=""
-					error={errors?.endangeredPersonsNote}
-				>
-					{#snippet control()}
-						<textarea
-							id="endangeredPersonsNote-{vehicle.id}"
-							name="endangeredPersonsNote-{vehicle.id}"
-							maxlength={MAX_FREE_TEXT_LENGTH}
-							{...ariaFieldProps(
-								`endangeredPersonsNote-${vehicle.id}`,
-								errors?.endangeredPersonsNote
-							)}
-							bind:value={vehicle.endangeredPersonsNote}
-							class={inputBase}></textarea>
-					{/snippet}
-				</FormField>
-			</div>
+			<FreeTextDisclosure
+				id="endangeredPersonsNote-{vehicle.id}"
+				label="Weitere Angaben zu gefährdeten Personen (optional)"
+				maxlength={MAX_FREE_TEXT_LENGTH}
+				bind:value={vehicle.endangeredPersonsNote}
+				error={errors?.endangeredPersonsNote}
+			/>
 
-			<div class="mt-3">
-				<FormField
-					id="notes-{vehicle.id}"
-					label="Weitere Angaben zum Vorfall (optional)"
-					wrapperClass=""
-					error={errors?.notes}
-				>
-					{#snippet control()}
-						<textarea
-							id="notes-{vehicle.id}"
-							name="notes-{vehicle.id}"
-							maxlength={MAX_FREE_TEXT_LENGTH}
-							{...ariaFieldProps(`notes-${vehicle.id}`, errors?.notes)}
-							bind:value={vehicle.notes}
-							class={inputBase}></textarea>
-					{/snippet}
-				</FormField>
-			</div>
+			<FreeTextDisclosure
+				id="notes-{vehicle.id}"
+				label="Weitere Angaben zum Vorfall (optional)"
+				maxlength={MAX_FREE_TEXT_LENGTH}
+				bind:value={vehicle.notes}
+				error={errors?.notes}
+			/>
 		</div>
 	{/if}
 

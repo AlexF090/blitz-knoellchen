@@ -52,6 +52,7 @@ test('Ausmaß und gefährdete Personen landen im Haltevorwurf der E-Mail', async
 
 	await vehicleBlock.getByLabel('Gehweg vollständig blockiert').check();
 	await vehicleBlock.getByLabel('Kinder auf dem Schulweg').check();
+	await vehicleBlock.getByText('Weitere Angaben zu gefährdeten Personen').click();
 	await vehicleBlock
 		.getByLabel('Weitere Angaben zu gefährdeten Personen')
 		.fill('Grundschule direkt gegenüber');
