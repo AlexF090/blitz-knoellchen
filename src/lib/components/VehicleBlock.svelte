@@ -143,7 +143,9 @@
 </script>
 
 <div
-	class="rounded-card border-l-4 {getVehicleAccentClass(index)} bg-surface p-4 shadow-card sm:p-6"
+	class="rounded-card border-2 border-l-8 {getVehicleAccentClass(
+		index
+	)} bg-surface p-4 shadow-card sm:p-6"
 >
 	<div class="flex items-center justify-between gap-2">
 		<div>
