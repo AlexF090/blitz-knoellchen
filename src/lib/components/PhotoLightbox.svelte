@@ -669,7 +669,7 @@
 				</div>
 			</div>
 			{#if footer}
-				<div class="shrink-0 bg-surface-sunken px-3 pt-2 pb-sheet-bottom">
+				<div class="shrink-0 bg-surface-sunken px-3 pt-2 pb-3">
 					{@render footer(photo)}
 				</div>
 			{/if}
