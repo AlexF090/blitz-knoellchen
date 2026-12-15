@@ -76,6 +76,11 @@
 				Zeit auch direkt am versendeten Beweisfoto nachvollziehen lassen. Dieser gesamte Vorgang
 				läuft ausschließlich auf deinem Gerät; das Originalfoto verlässt es an dieser Stelle nicht.
 			</p>
+			<p class="mt-2">
+				Wenn du „Aus Foto lesen“ nutzt, liest eine Texterkennung das Kennzeichen ebenfalls
+				ausschließlich in deinem Browser aus dem sichtbaren Bildausschnitt; das Foto wird dafür
+				nicht hochgeladen und nicht an Dritte übertragen.
+			</p>
 		</section>
 
 		<section>

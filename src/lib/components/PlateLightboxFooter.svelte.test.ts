@@ -1,0 +1,307 @@
+import { describe, expect, it, vi } from 'vitest';
+import { page, userEvent } from 'vitest/browser';
+import { render } from 'vitest-browser-svelte';
+import type { PlateRecognizer } from '#lib/ocr/plateRecognizer.ts';
+import type { VisibleRegion } from '#lib/ocr/visibleImageRegion.ts';
+import PlateLightboxFooter from './PlateLightboxFooter.svelte';
+
+const makePhoto = (): Promise<Blob> => {
+	const canvas = document.createElement('canvas');
+	canvas.width = 200;
+	canvas.height = 100;
+	canvas.getContext('2d')!.fillRect(0, 0, 200, 100);
+	return new Promise((resolve) => canvas.toBlob((blob) => resolve(blob!), 'image/png'));
+};
+
+const makeRecognizer = (text: string) => {
+	const readText = vi.fn<PlateRecognizer['readText']>().mockResolvedValue(text);
+	const terminate = vi.fn<PlateRecognizer['terminate']>().mockResolvedValue(undefined);
+	return { recognizer: { readText, terminate } satisfies PlateRecognizer, readText, terminate };
+};
+
+interface FooterOptions {
+	licensePlate?: string;
+	error?: string;
+	getVisibleRegion?: () => VisibleRegion | null;
+}
+
+/** Das Kennzeichen ist wie in VehicleBlock gebunden; `state` spiegelt, was die Leiste schreibt. */
+const renderFooter = async (
+	createRecognizer: () => Promise<PlateRecognizer>,
+	options: FooterOptions = {}
+) => {
+	const state = $state({ licensePlate: options.licensePlate ?? '' });
+	const view = await render(PlateLightboxFooter, {
+		photo: await makePhoto(),
+		fieldId: 'plate-test',
+		licensePlateCountry: 'D',
+		error: options.error,
+		getVisibleRegion: options.getVisibleRegion,
+		createRecognizer,
+		get licensePlate() {
+			return state.licensePlate;
+		},
+		set licensePlate(value: string) {
+			state.licensePlate = value;
+		}
+	});
+	return { state, ...view };
+};
+
+const readButton = () => page.getByRole('button', { name: /Aus Foto lesen|Liest/ });
+
+describe('PlateLightboxFooter', () => {
+	it('zeigt das Kennzeichenfeld mit sichtbarer Beschriftung und dem aktuellen Wert', async () => {
+		const { recognizer } = makeRecognizer('');
+		await renderFooter(async () => recognizer, { licensePlate: 'K-AB1234' });
+
+		await expect.element(page.getByLabelText('Kennzeichen')).toHaveValue('K-AB1234');
+	});
+
+	it('liest mit einem Klick genau einmal den sichtbaren Ausschnitt', async () => {
+		const { recognizer, readText } = makeRecognizer('D K-AB 1234');
+		const region: VisibleRegion = {
+			rectangle: { x: 20, y: 10, width: 80, height: 30 },
+			coverage: 0.12
+		};
+		const { state } = await renderFooter(async () => recognizer, {
+			getVisibleRegion: () => region
+		});
+
+		await userEvent.click(readButton());
+
+		await expect.element(page.getByLabelText('Kennzeichen')).toHaveValue('K-AB1234');
+		expect(state.licensePlate).toBe('K-AB1234');
+		expect(readText).toHaveBeenCalledTimes(1);
+		const [image, layout] = readText.mock.calls[0];
+		expect(layout).toBe('line');
+		const bitmap = await createImageBitmap(image);
+		expect([bitmap.width, bitmap.height]).toEqual([80, 30]);
+	});
+
+	it('liest das ganze Foto, wenn keine Ansicht geliefert wird', async () => {
+		const { recognizer, readText } = makeRecognizer('K-AB 1234');
+		await renderFooter(async () => recognizer, { getVisibleRegion: () => null });
+
+		await userEvent.click(readButton());
+
+		await expect.element(page.getByLabelText('Kennzeichen')).toHaveValue('K-AB1234');
+		expect(readText.mock.calls[0][1]).toBe('scattered');
+	});
+
+	it('markiert nach dem Treffer den Text im Feld und meldet das Ergebnis', async () => {
+		const { recognizer } = makeRecognizer('K-AB 1234');
+		await renderFooter(async () => recognizer);
+
+		await userEvent.click(readButton());
+
+		await expect
+			.element(page.getByRole('status'))
+			.toMatchTextContent('Kennzeichen erkannt, bitte prüfen');
+		const input = page.getByLabelText('Kennzeichen').element() as HTMLInputElement;
+		expect(document.activeElement).toBe(input);
+		expect([input.selectionStart, input.selectionEnd]).toEqual([0, 'K-AB1234'.length]);
+	});
+
+	it('zeigt während des Ladens „Liest …“ und sperrt den Button', async () => {
+		const { recognizer } = makeRecognizer('K-AB 1234');
+		let finishLoading: (value: PlateRecognizer) => void = () => {};
+		const { unmount } = await renderFooter(
+			() =>
+				new Promise<PlateRecognizer>((resolve) => {
+					finishLoading = resolve;
+				})
+		);
+
+		await userEvent.click(readButton());
+
+		const busy = page.getByRole('button', { name: 'Liest …' });
+		await expect.element(busy).toBeDisabled();
+		await expect.element(busy).toHaveAttribute('aria-busy', 'true');
+		await expect.element(page.getByRole('status')).toMatchTextContent('Texterkennung wird geladen');
+
+		finishLoading(recognizer);
+		await expect.element(page.getByLabelText('Kennzeichen')).toHaveValue('K-AB1234');
+		await expect.element(page.getByRole('button', { name: 'Aus Foto lesen' })).toBeEnabled();
+		await unmount();
+	});
+
+	it('lässt das Feld unverändert und rät zum Heranzoomen, wenn nichts erkannt wurde', async () => {
+		const { recognizer } = makeRecognizer('Hallo');
+		const { state } = await renderFooter(async () => recognizer, { licensePlate: 'M-XY77' });
+
+		await userEvent.click(readButton());
+
+		await expect
+			.element(page.getByRole('status'))
+			.toMatchTextContent('Kein Kennzeichen erkannt – näher heranzoomen und erneut versuchen');
+		expect(state.licensePlate).toBe('M-XY77');
+	});
+
+	it('lädt die Texterkennung nur einmal für mehrere Versuche', async () => {
+		const { recognizer, readText } = makeRecognizer('K-AB 1234');
+		const createRecognizer = vi.fn(async () => recognizer);
+		await renderFooter(createRecognizer);
+
+		await userEvent.click(readButton());
+		await expect.element(page.getByRole('button', { name: 'Aus Foto lesen' })).toBeEnabled();
+		await userEvent.click(readButton());
+
+		await expect.poll(() => readText.mock.calls.length).toBe(2);
+		expect(createRecognizer).toHaveBeenCalledTimes(1);
+	});
+
+	it('meldet einen Ladefehler, lässt das Feld nutzbar und versucht es erneut', async () => {
+		const { recognizer } = makeRecognizer('K-AB 1234');
+		const createRecognizer = vi
+			.fn<() => Promise<PlateRecognizer>>()
+			.mockRejectedValueOnce(new Error('offline'))
+			.mockResolvedValueOnce(recognizer);
+		const { state } = await renderFooter(createRecognizer);
+
+		await userEvent.click(readButton());
+		await expect
+			.element(page.getByRole('status'))
+			.toMatchTextContent('Die Texterkennung hat nicht funktioniert');
+		await userEvent.fill(page.getByLabelText('Kennzeichen'), 'b xy 12');
+		expect(state.licensePlate).toBe('B XY 12');
+
+		await userEvent.click(readButton());
+		await expect.element(page.getByLabelText('Kennzeichen')).toHaveValue('K-AB1234');
+	});
+
+	it('meldet einen Lesefehler und beendet den Worker', async () => {
+		const { recognizer, readText, terminate } = makeRecognizer('');
+		readText.mockRejectedValueOnce(new Error('kaputt'));
+		await renderFooter(async () => recognizer);
+
+		await userEvent.click(readButton());
+
+		await expect
+			.element(page.getByRole('status'))
+			.toMatchTextContent('Die Texterkennung hat nicht funktioniert');
+		expect(terminate).toHaveBeenCalledTimes(1);
+	});
+
+	it('beendet den Worker beim Entfernen der Leiste', async () => {
+		const { recognizer, terminate } = makeRecognizer('K-AB 1234');
+		const { unmount } = await renderFooter(async () => recognizer);
+		await userEvent.click(readButton());
+		await expect.element(page.getByLabelText('Kennzeichen')).toHaveValue('K-AB1234');
+
+		await unmount();
+
+		expect(terminate).toHaveBeenCalledTimes(1);
+	});
+
+	it('beendet einen Worker, der erst nach dem Entfernen der Leiste fertig wird', async () => {
+		const { recognizer, terminate } = makeRecognizer('K-AB 1234');
+		let finishLoading: (value: PlateRecognizer) => void = () => {};
+		const { unmount } = await renderFooter(
+			() =>
+				new Promise<PlateRecognizer>((resolve) => {
+					finishLoading = resolve;
+				})
+		);
+		await userEvent.click(readButton());
+		await expect.element(page.getByRole('status')).toMatchTextContent('Texterkennung wird geladen');
+
+		await unmount();
+		finishLoading(recognizer);
+
+		await expect.poll(() => terminate.mock.calls.length).toBe(1);
+	});
+
+	it('verwirft ein Ergebnis, das nach dem Entfernen der Leiste eintrifft', async () => {
+		const { recognizer, readText } = makeRecognizer('K-AB 1234');
+		let finishReading: (text: string) => void = () => {};
+		readText.mockImplementationOnce(
+			() =>
+				new Promise<string>((resolve) => {
+					finishReading = resolve;
+				})
+		);
+		const { state, unmount } = await renderFooter(async () => recognizer);
+		await userEvent.click(readButton());
+		await expect.element(page.getByRole('status')).toMatchTextContent('wird gelesen');
+
+		await unmount();
+		finishReading('K-AB 1234');
+		await Promise.resolve();
+
+		expect(state.licensePlate).toBe('');
+	});
+
+	it('übersteht, dass das Beenden des Workers beim Entfernen der Leiste fehlschlägt', async () => {
+		const { recognizer, terminate } = makeRecognizer('K-AB 1234');
+		terminate.mockRejectedValue(new Error('schon weg'));
+		const { unmount } = await renderFooter(async () => recognizer);
+		await userEvent.click(readButton());
+		await expect.element(page.getByLabelText('Kennzeichen')).toHaveValue('K-AB1234');
+
+		await unmount();
+
+		await expect.poll(() => terminate.mock.calls.length).toBe(1);
+	});
+
+	it('übersteht, dass das Beenden nach einem Lesefehler fehlschlägt', async () => {
+		const { recognizer, readText, terminate } = makeRecognizer('');
+		readText.mockRejectedValueOnce(new Error('kaputt'));
+		terminate.mockRejectedValue(new Error('schon weg'));
+		await renderFooter(async () => recognizer);
+
+		await userEvent.click(readButton());
+
+		await expect
+			.element(page.getByRole('status'))
+			.toMatchTextContent('Die Texterkennung hat nicht funktioniert');
+		expect(terminate).toHaveBeenCalledTimes(1);
+	});
+
+	it('ignoriert einen Lesefehler, der nach dem Entfernen der Leiste eintrifft', async () => {
+		const { recognizer, readText, terminate } = makeRecognizer('');
+		let failReading: (error: Error) => void = () => {};
+		readText.mockImplementationOnce(
+			() =>
+				new Promise<string>((_, reject) => {
+					failReading = reject;
+				})
+		);
+		const { unmount } = await renderFooter(async () => recognizer);
+		await userEvent.click(readButton());
+		await expect.element(page.getByRole('status')).toMatchTextContent('wird gelesen');
+
+		await unmount();
+		terminate.mockClear();
+		failReading(new Error('kaputt'));
+		await Promise.resolve();
+
+		expect(terminate).not.toHaveBeenCalled();
+	});
+
+	it('beendet einen verspäteten Worker auch dann ohne Fehler, wenn das Beenden scheitert', async () => {
+		const { recognizer, terminate } = makeRecognizer('K-AB 1234');
+		terminate.mockRejectedValue(new Error('schon weg'));
+		let finishLoading: (value: PlateRecognizer) => void = () => {};
+		const { unmount } = await renderFooter(
+			() =>
+				new Promise<PlateRecognizer>((resolve) => {
+					finishLoading = resolve;
+				})
+		);
+		await userEvent.click(readButton());
+		await expect.element(page.getByRole('status')).toMatchTextContent('Texterkennung wird geladen');
+
+		await unmount();
+		finishLoading(recognizer);
+
+		await expect.poll(() => terminate.mock.calls.length).toBe(1);
+	});
+
+	it('zeigt den Formularfehler am Feld', async () => {
+		const { recognizer } = makeRecognizer('');
+		await renderFooter(async () => recognizer, { error: 'Bitte Kennzeichen angeben.' });
+
+		await expect.element(page.getByRole('alert')).toHaveTextContent('Bitte Kennzeichen angeben.');
+	});
+});

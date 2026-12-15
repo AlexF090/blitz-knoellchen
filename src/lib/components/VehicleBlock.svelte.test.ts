@@ -19,6 +19,17 @@ vi.mock('#lib/geocode/autocompleteClient.ts', () => ({
 
 const mockedFetchAddressSuggestions = vi.mocked(fetchAddressSuggestions);
 
+// Die echte Texterkennung lädt mehrere MB WASM; hier zählt nur, dass das Ergebnis im Fahrzeug landet.
+vi.mock('#lib/ocr/plateRecognizer.ts', () => ({
+	createPlateRecognizer: vi.fn().mockResolvedValue({
+		readText: vi.fn(),
+		terminate: vi.fn().mockResolvedValue(undefined)
+	})
+}));
+vi.mock('#lib/ocr/readPlateFromPhoto.ts', () => ({
+	readPlateFromPhoto: vi.fn().mockResolvedValue('K-XY123')
+}));
+
 const city = CITIES.koeln;
 
 const profile: ProfileFields = {
@@ -239,6 +250,20 @@ describe('VehicleBlock', () => {
 		expect(vehicle.endangeredPersonIds).toHaveLength(1);
 		expect(vehicle.endangeredPersonsNote).toBe('Schulbeginn');
 		expect(vehicle.notes).toBe('Anwohnerparkzone');
+	});
+
+	it('übernimmt das in der Foto-Vorschau gelesene Kennzeichen ins Fahrzeug', async () => {
+		const vehicle = $state(makeCompleteVehicle({ licensePlate: '' }));
+		await render(VehicleBlock, { ...baseProps(), vehicle });
+
+		await userEvent.click(page.getByRole('button', { name: 'Foto photo-1.jpg vergrößern' }));
+		await userEvent.click(
+			page
+				.getByRole('dialog', { name: 'Foto-Vorschau' })
+				.getByRole('button', { name: 'Aus Foto lesen' })
+		);
+
+		await expect.poll(() => vehicle.licensePlate).toBe('K-XY123');
 	});
 
 	it('gibt die Auswahl wieder frei, sobald ein Foto abgewählt wird', async () => {
@@ -717,6 +742,52 @@ describe('VehicleBlock', () => {
 			await render(VehicleBlock, { ...baseProps(), vehicle, open: false });
 
 			await expect.element(page.getByRole('button', { name: 'Fertig' })).toBeInTheDocument();
+		});
+	});
+	describe('Kennzeichen in der Foto-Vorschau', () => {
+		it('zeigt in der Vorschau ein Kennzeichenfeld mit dem aktuellen Wert', async () => {
+			const vehicle = $state(makeCompleteVehicle({ licensePlate: 'K-AB1234' }));
+			await render(VehicleBlock, { ...baseProps(), vehicle });
+
+			await userEvent.click(page.getByRole('button', { name: 'Foto photo-1.jpg vergrößern' }));
+
+			const dialog = page.getByRole('dialog', { name: 'Foto-Vorschau' });
+			await expect.element(dialog.getByLabelText('Kennzeichen')).toHaveValue('K-AB1234');
+		});
+
+		it('schreibt eine Eingabe in der Vorschau normalisiert ins Fahrzeug', async () => {
+			const vehicle = $state(makeCompleteVehicle({ licensePlate: 'K-AB1234' }));
+			await render(VehicleBlock, { ...baseProps(), vehicle });
+			await userEvent.click(page.getByRole('button', { name: 'Foto photo-1.jpg vergrößern' }));
+
+			const field = page
+				.getByRole('dialog', { name: 'Foto-Vorschau' })
+				.getByLabelText('Kennzeichen');
+			await userEvent.fill(field, 'm ab 99');
+			expect(vehicle.licensePlate).toBe('M AB 99');
+			await userEvent.tab();
+
+			expect(vehicle.licensePlate).toBe('M-AB99');
+		});
+
+		it('zeigt „Aus Foto lesen“ am Formularfeld nur mit Foto und öffnet die Vorschau mit dem ersten Foto', async () => {
+			const vehicle = $state(makeCompleteVehicle());
+			await render(VehicleBlock, { ...baseProps(), vehicle });
+
+			await userEvent.click(page.getByRole('button', { name: 'Aus Foto lesen' }));
+
+			const dialog = page.getByRole('dialog', { name: 'Foto-Vorschau' });
+			await expect.element(dialog.getByLabelText('Kennzeichen')).toBeVisible();
+			await expect.element(dialog.getByRole('button', { name: 'Aus Foto lesen' })).toBeVisible();
+		});
+
+		it('bietet „Aus Foto lesen“ ohne zugeordnetes Foto nicht an', async () => {
+			const vehicle = $state(makeCompleteVehicle({ photoIds: [] }));
+			await render(VehicleBlock, { ...baseProps(), vehicle });
+
+			await expect
+				.element(page.getByRole('button', { name: 'Aus Foto lesen' }))
+				.not.toBeInTheDocument();
 		});
 	});
 });

@@ -14,6 +14,9 @@ node_modules
 /static/apple-touch-icon-*.png
 /static/favicon.ico
 
+# Dateien der Texterkennung, kopiert von `npm run build`/`npm run dev` (scripts/copy-ocr-assets.mjs)
+/static/ocr
+
 # OS
 .DS_Store
 Thumbs.db

@@ -1,9 +1,14 @@
 <script lang="ts">
 	/**
-	 * Vollbild-Vorschau eines Fotos mit Zoom und Pan per Doppeltipp, Pinch, Mausrad und Tastatur.
-	 * Der Dialog ist offen, solange `photo` gesetzt ist.
+	 * Vorschau eines Fotos mit Zoom und Pan per Doppeltipp, Pinch, Mausrad und Tastatur. Der Dialog
+	 * ist offen, solange `photo` gesetzt ist. Oben und unten sitzen feste graue Leisten (Schließen,
+	 * Zoom); der `footer` erscheint in der unteren Leiste. Über `getVisibleRegion` erfährt der
+	 * Aufrufer, welchen Teil des Fotos die aktuelle Zoom- und Pan-Ansicht zeigt.
 	 */
 	import { browser } from '$app/env';
+	import { visibleImageRegion, type VisibleRegion } from '#lib/ocr/visibleImageRegion.ts';
+	import { Minus, Plus, X } from '@lucide/svelte';
+	import type { Snippet } from 'svelte';
 
 	export interface LightboxPhoto {
 		blob: Blob;
@@ -14,9 +19,13 @@
 		/** `null` schließt die Lightbox. */
 		photo: LightboxPhoto | null;
 		onClose: () => void;
+		/** Inhalt der unteren Leiste über den Zoom-Buttons, z. B. ein Eingabefeld. */
+		footer?: Snippet<[LightboxPhoto]>;
+		/** Wird von der Vorschau gesetzt: liefert den sichtbaren Teil des Fotos, solange es geladen ist. */
+		getVisibleRegion?: () => VisibleRegion | null;
 	}
 
-	let { photo, onClose }: Props = $props();
+	let { photo, onClose, footer, getVisibleRegion = $bindable() }: Props = $props();
 
 	let dialog: HTMLDialogElement | undefined;
 	let container: HTMLDivElement | undefined = $state();
@@ -122,6 +131,18 @@
 			dialog.close();
 		}
 	});
+
+	getVisibleRegion = () => {
+		if (!container || !imgEl?.naturalWidth) return null;
+		const { width, height } = container.getBoundingClientRect();
+		return visibleImageRegion({
+			container: { width, height },
+			image: { width: imgEl.naturalWidth, height: imgEl.naturalHeight },
+			scale,
+			translateX,
+			translateY
+		});
+	};
 
 	/** Mausrad- und Trackpad-Zoom auf die Zeigerposition. */
 	const handleWheel = (event: WheelEvent) => {
@@ -243,46 +264,51 @@
 	};
 </script>
 
+<svelte:window onresize={updateBaseSize} />
+
 <dialog
 	bind:this={dialog}
 	onclose={onClose}
 	onclick={handleBackdropClick}
 	aria-label="Foto-Vorschau"
-	class="m-auto max-h-none max-w-none overflow-hidden rounded-card bg-surface p-0 shadow-card backdrop:bg-ink/70"
+	class="lightbox m-auto max-h-none max-w-none overflow-hidden rounded-card bg-surface p-0 shadow-card backdrop:bg-ink/70"
 >
 	{#if photo && objectUrl}
-		<div class="relative h-[85vh] w-[90vw] max-w-3xl">
-			<button
-				type="button"
-				onclick={onClose}
-				aria-label="Vorschau schließen"
-				class="absolute top-2 right-2 z-10 flex size-11 items-center justify-center rounded-full bg-surface text-ink shadow-card"
-			>
-				×
-			</button>
-			<div class="absolute bottom-2 left-2 z-10 flex gap-2">
+		<!-- dvh statt vh: die Höhe folgt der sichtbaren Fläche, auch wenn die Browserleiste einfährt. -->
+		<div class="flex h-[92dvh] w-[94vw] flex-col sm:h-[85dvh] sm:w-[90vw] sm:max-w-3xl">
+			<div class="flex shrink-0 items-center justify-between bg-surface-sunken px-3 py-2">
+				<div class="flex gap-2">
+					<button
+						type="button"
+						onclick={() => zoomByStep(1 / ZOOM_STEP)}
+						disabled={scale <= MIN_SCALE}
+						aria-label="Verkleinern"
+						class="flex size-11 items-center justify-center rounded-full bg-surface text-ink shadow-card disabled:opacity-50"
+					>
+						<Minus class="size-5" aria-hidden="true" />
+					</button>
+					<button
+						type="button"
+						onclick={() => zoomByStep(ZOOM_STEP)}
+						disabled={scale >= MAX_SCALE}
+						aria-label="Vergrößern"
+						class="flex size-11 items-center justify-center rounded-full bg-surface text-ink shadow-card disabled:opacity-50"
+					>
+						<Plus class="size-5" aria-hidden="true" />
+					</button>
+				</div>
 				<button
 					type="button"
-					onclick={() => zoomByStep(1 / ZOOM_STEP)}
-					disabled={scale <= MIN_SCALE}
-					aria-label="Verkleinern"
-					class="flex size-11 items-center justify-center rounded-full bg-surface text-ink shadow-card disabled:opacity-50"
+					onclick={onClose}
+					aria-label="Vorschau schließen"
+					class="flex size-11 items-center justify-center rounded-full bg-surface text-ink shadow-card"
 				>
-					−
-				</button>
-				<button
-					type="button"
-					onclick={() => zoomByStep(ZOOM_STEP)}
-					disabled={scale >= MAX_SCALE}
-					aria-label="Vergrößern"
-					class="flex size-11 items-center justify-center rounded-full bg-surface text-ink shadow-card disabled:opacity-50"
-				>
-					+
+					<X class="size-5" aria-hidden="true" />
 				</button>
 			</div>
 			<div
 				bind:this={container}
-				class="size-full touch-none overflow-hidden"
+				class="relative min-h-0 flex-1 touch-none overflow-hidden bg-surface-sunken"
 				role="presentation"
 				onwheel={handleWheel}
 				ondblclick={handleDoubleClick}
@@ -304,6 +330,30 @@
 					onload={updateBaseSize}
 				/>
 			</div>
+			{#if footer}
+				<div class="shrink-0 bg-surface-sunken px-3 pt-2 pb-sheet-bottom">
+					{@render footer(photo)}
+				</div>
+			{/if}
 		</div>
 	{/if}
 </dialog>
+
+<style>
+	/* Auf dem Weg hinaus kürzer als hinein: Das Schließen soll sich nicht zäh anfühlen. Die
+	   Eigenschaften selbst stehen in layout.css (dialog); hier nur die Dauer. */
+	.lightbox {
+		transition-duration: 150ms;
+	}
+
+	.lightbox[open] {
+		transition-duration: 250ms;
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.lightbox,
+		.lightbox[open] {
+			transition: none;
+		}
+	}
+</style>

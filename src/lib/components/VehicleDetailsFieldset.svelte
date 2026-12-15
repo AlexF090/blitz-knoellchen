@@ -5,21 +5,26 @@
 	import { COMMON_LICENSE_PLATE_COUNTRIES } from '#lib/config/licensePlateCountries.ts';
 	import { VEHICLE_TYPES } from '#lib/config/vehicleTypes.ts';
 	import { inputBase } from '#lib/ui/inputStyles.ts';
+	import { ScanText } from '@lucide/svelte';
 	import { ariaFieldProps } from '#lib/validation/ariaField.ts';
+	import { buttonSecondary } from '#lib/ui/buttonStyles.ts';
 	import type { VehicleEntry, VehicleErrors } from '#lib/validation/formSchema.ts';
 	import { normalizeLicensePlate } from '#lib/validation/formSchema.ts';
 	import { buildVehicleDetailsSummaryRows } from '#lib/report/vehicleSummary.ts';
 	import CollapsibleFieldset from './CollapsibleFieldset.svelte';
 	import FormField from './FormField.svelte';
+	import LicensePlateInput from './LicensePlateInput.svelte';
 	import MakeCombobox from './MakeCombobox.svelte';
 	import SummaryList from './SummaryList.svelte';
 
 	interface Props {
 		vehicle: VehicleEntry;
 		errors?: VehicleErrors;
+		/** Öffnet die Foto-Vorschau zum Lesen des Kennzeichens; ohne Fotos nicht gesetzt. */
+		onReadPlateFromPhoto?: () => void;
 	}
 
-	let { vehicle = $bindable(), errors }: Props = $props();
+	let { vehicle = $bindable(), errors, onReadPlateFromPhoto }: Props = $props();
 
 	const VEHICLE_DETAIL_ERROR_FIELDS = [
 		'licensePlateCountry',
@@ -28,18 +33,6 @@
 		'make',
 		'color'
 	] as const;
-
-	/** Schreibt die Eingabe live groß — Kennzeichen bestehen international nur aus Großbuchstaben. */
-	const onLicensePlateInput = (event: Event & { currentTarget: HTMLInputElement }) => {
-		const input = event.currentTarget;
-		const { selectionStart, selectionEnd } = input;
-		const uppercased = input.value.toUpperCase();
-		input.value = uppercased;
-		// Das manuelle Setzen von `input.value` springt mit dem Cursor ans Ende. `toUpperCase()`
-		// ändert die String-Länge nicht, daher lässt sich die alte Position unverändert setzen.
-		input.setSelectionRange(selectionStart, selectionEnd);
-		vehicle.licensePlate = uppercased;
-	};
 
 	/** Erlaubt im Länderkennzeichen nur Buchstaben und schreibt sie live groß. */
 	const onLicensePlateCountryInput = (event: Event & { currentTarget: HTMLInputElement }) => {
@@ -94,28 +87,12 @@
 				</datalist>
 			{/snippet}
 		</FormField>
-		<FormField
+		<LicensePlateInput
 			id="licensePlate-{vehicle.id}"
-			label="Kennzeichen"
-			required
+			bind:value={vehicle.licensePlate}
+			country={vehicle.licensePlateCountry}
 			error={errors?.licensePlate}
-		>
-			{#snippet control()}
-				<input
-					id="licensePlate-{vehicle.id}"
-					name="licensePlate-{vehicle.id}"
-					value={vehicle.licensePlate}
-					oninput={onLicensePlateInput}
-					onblur={onLicensePlateBlur}
-					required
-					aria-required="true"
-					autocapitalize="characters"
-					spellcheck="false"
-					{...ariaFieldProps(`licensePlate-${vehicle.id}`, errors?.licensePlate)}
-					class={inputBase}
-				/>
-			{/snippet}
-		</FormField>
+		/>
 		<FormField
 			id="vehicleType-{vehicle.id}"
 			label="Fahrzeugart"
@@ -139,6 +116,17 @@
 			{/snippet}
 		</FormField>
 	</div>
+
+	{#if onReadPlateFromPhoto}
+		<button
+			type="button"
+			onclick={onReadPlateFromPhoto}
+			class="{buttonSecondary} mt-2 inline-flex min-h-11 items-center gap-2"
+		>
+			<ScanText class="size-5" aria-hidden="true" />
+			Aus Foto lesen
+		</button>
+	{/if}
 
 	<div class="mt-2 grid grid-cols-2 gap-3">
 		<div class="col-span-2">

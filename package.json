@@ -18,8 +18,9 @@
 		"url": "git+https://github.com/AlexF090/blitz-knoellchen.git"
 	},
 	"scripts": {
+		"predev": "node scripts/copy-ocr-assets.mjs",
 		"dev": "vite dev --host",
-		"prebuild": "pwa-assets-generator --manifest false",
+		"prebuild": "node scripts/copy-ocr-assets.mjs && pwa-assets-generator --manifest false",
 		"build": "vite build",
 		"preview": "wrangler dev",
 		"prepare": "svelte-kit sync || echo '' && husky",
@@ -75,16 +76,19 @@
 	"dependencies": {
 		"@fontsource/archivo": "5.3.0",
 		"@lucide/svelte": "1.81.0",
+		"@tesseract.js-data/eng": "1.0.0",
 		"@vite-pwa/sveltekit": "2.0.4",
 		"exifreader": "4.55.1",
 		"heic-to": "1.6.7",
 		"idb": "8.0.4",
-		"piexifjs": "1.0.6"
+		"piexifjs": "1.0.6",
+		"tesseract.js": "7.0.0"
 	},
 	"allowScripts": {
 		"esbuild@0.28.2": true,
 		"exifreader@4.55.1": true,
 		"fsevents@2.3.3": true,
-		"workerd@1.20261117.1": true
+		"workerd@1.20261117.1": true,
+		"tesseract.js@7.0.0": false
 	}
 }

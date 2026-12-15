@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
+import { createRawSnippet } from 'svelte';
 import { render } from 'vitest-browser-svelte';
+import type { VisibleRegion } from '#lib/ocr/visibleImageRegion.ts';
 import PhotoLightbox, { type LightboxPhoto } from './PhotoLightbox.svelte';
 
 // Minimales, aber echtes 2x2-PNG (statt beliebiger Bytes) — damit <img onload> tatsächlich
@@ -451,5 +453,69 @@ describe('PhotoLightbox', () => {
 		);
 
 		await expect.poll(() => img?.style.transform).not.toContain('scale(1)');
+	});
+
+	describe('Leisten und Auswahlmodus', () => {
+		it('zeigt Verkleinern, Vergrößern und rechts das Schließen gemeinsam in der oberen Leiste', async () => {
+			const { container } = await render(PhotoLightbox, { photo: makePhoto(), onClose: vi.fn() });
+
+			const closeButton = container.querySelector('[aria-label="Vorschau schließen"]')!;
+			const topBar = closeButton.parentElement!;
+			expect(closeButton.querySelector('svg')).not.toBeNull();
+			expect(topBar.lastElementChild).toBe(closeButton);
+			expect(topBar.querySelector('[aria-label="Verkleinern"]')).not.toBeNull();
+			expect(topBar.querySelector('[aria-label="Vergrößern"]')).not.toBeNull();
+		});
+
+		it('rendert den footer nur, wenn er übergeben wird', async () => {
+			const footer = createRawSnippet(() => ({ render: () => '<p>Fußbereich</p>' }));
+			const withFooter = await render(PhotoLightbox, {
+				photo: makePhoto(),
+				onClose: vi.fn(),
+				footer
+			});
+			expect(withFooter.container.textContent).toContain('Fußbereich');
+			await withFooter.unmount();
+
+			const withoutFooter = await render(PhotoLightbox, { photo: makePhoto(), onClose: vi.fn() });
+			expect(withoutFooter.container.textContent).not.toContain('Fußbereich');
+		});
+
+		it('liefert über getVisibleRegion den sichtbaren Teil des Fotos und folgt dem Zoom', async () => {
+			const view = $state<{ getVisibleRegion?: () => VisibleRegion | null }>({});
+			const { container } = await render(PhotoLightbox, {
+				photo: makePhoto(),
+				onClose: vi.fn(),
+				get getVisibleRegion() {
+					return view.getVisibleRegion;
+				},
+				set getVisibleRegion(value) {
+					view.getVisibleRegion = value;
+				}
+			});
+			const img = container.querySelector('img')!;
+			await waitForImageLoad(img);
+
+			await expect.poll(() => view.getVisibleRegion?.()?.coverage).toBeCloseTo(1);
+			(container.querySelector('[aria-label="Vergrößern"]') as HTMLButtonElement).click();
+
+			await expect.poll(() => view.getVisibleRegion?.()?.coverage).toBeLessThan(0.7);
+		});
+
+		it('liefert ohne geladenes Foto keinen sichtbaren Teil', async () => {
+			const view = $state<{ getVisibleRegion?: () => VisibleRegion | null }>({});
+			await render(PhotoLightbox, {
+				photo: null,
+				onClose: vi.fn(),
+				get getVisibleRegion() {
+					return view.getVisibleRegion;
+				},
+				set getVisibleRegion(value) {
+					view.getVisibleRegion = value;
+				}
+			});
+
+			expect(view.getVisibleRegion?.()).toBeNull();
+		});
 	});
 });

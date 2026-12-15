@@ -12,6 +12,7 @@
 	import { transitionDuration } from '#lib/motion/reducedMotion.ts';
 	import { estimateVehicleFine } from '#lib/fines/estimateVehicleFine.ts';
 	import { buildFineHints } from '#lib/fines/fineHints.ts';
+	import type { VisibleRegion } from '#lib/ocr/visibleImageRegion.ts';
 	import { blobSrc } from '#lib/photo/blobSrc.ts';
 	import { buildVehicleSummaryRows } from '#lib/report/vehicleSummary.ts';
 	import { buttonDestructive, buttonPrimary, buttonSecondary } from '#lib/ui/buttonStyles.ts';
@@ -31,6 +32,7 @@
 	import FreeTextDisclosure from './FreeTextDisclosure.svelte';
 	import IncidentLocationFieldset from './IncidentLocationFieldset.svelte';
 	import PhotoLightbox, { type LightboxPhoto } from './PhotoLightbox.svelte';
+	import PlateLightboxFooter from './PlateLightboxFooter.svelte';
 	import SummaryList from './SummaryList.svelte';
 	import VehicleDetailsFieldset from './VehicleDetailsFieldset.svelte';
 	import VehiclePreviewDialog from './VehiclePreviewDialog.svelte';
@@ -114,6 +116,9 @@
 	});
 
 	let lightboxPhoto = $state<LightboxPhoto | null>(null);
+	let lightboxVisibleRegion = $state<() => VisibleRegion | null>();
+
+	const firstPhoto = $derived(pool.find((photo) => photo.id === vehicle.photoIds[0]));
 
 	/** Zeigt ein Foto vergrößert in der Lightbox. */
 	const openLightbox = (blob: Blob, alt: string) => {
@@ -286,7 +291,13 @@
 
 			<IncidentLocationFieldset bind:vehicle {errors} {geocodeWarning} />
 
-			<VehicleDetailsFieldset bind:vehicle {errors} />
+			<VehicleDetailsFieldset
+				bind:vehicle
+				{errors}
+				onReadPlateFromPhoto={firstPhoto
+					? () => openLightbox(firstPhoto.blob, `Beweisfoto 1 von ${vehicle.photoIds.length}`)
+					: undefined}
+			/>
 
 			<CheckboxGroupFieldset
 				legend="Verstöße"
@@ -435,4 +446,19 @@
 	{missingFieldMessages}
 />
 
-<PhotoLightbox photo={lightboxPhoto} onClose={() => (lightboxPhoto = null)} />
+<PhotoLightbox
+	photo={lightboxPhoto}
+	onClose={() => (lightboxPhoto = null)}
+	bind:getVisibleRegion={lightboxVisibleRegion}
+>
+	{#snippet footer(photo)}
+		<PlateLightboxFooter
+			photo={photo.blob}
+			fieldId="licensePlate-lightbox-{vehicle.id}"
+			bind:licensePlate={vehicle.licensePlate}
+			licensePlateCountry={vehicle.licensePlateCountry}
+			error={errors?.licensePlate}
+			getVisibleRegion={lightboxVisibleRegion}
+		/>
+	{/snippet}
+</PhotoLightbox>

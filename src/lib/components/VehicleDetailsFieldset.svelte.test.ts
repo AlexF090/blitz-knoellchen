@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 import { VEHICLE_MAKES } from '#lib/config/vehicleMakes.ts';
@@ -92,5 +92,19 @@ describe('VehicleDetailsFieldset', () => {
 		await expect.element(page.getByText('Bitte Fahrzeugart auswählen.')).toBeInTheDocument();
 		await expect.element(page.getByText('Bitte Marke angeben.')).toBeInTheDocument();
 		await expect.element(page.getByText('Bitte Farbe angeben.')).toBeInTheDocument();
+	});
+
+	it('zeigt „Aus Foto lesen“ nur, wenn der Aufrufer den Handler übergibt, und ruft ihn auf', async () => {
+		const vehicle = makeVehicle('v-ocr');
+		const onReadPlateFromPhoto = vi.fn();
+		const { rerender } = await render(VehicleDetailsFieldset, { vehicle });
+		await expect
+			.element(page.getByRole('button', { name: 'Aus Foto lesen' }))
+			.not.toBeInTheDocument();
+
+		await rerender({ vehicle, onReadPlateFromPhoto });
+		await userEvent.click(page.getByRole('button', { name: 'Aus Foto lesen' }));
+
+		expect(onReadPlateFromPhoto).toHaveBeenCalledTimes(1);
 	});
 });

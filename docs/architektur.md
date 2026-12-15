@@ -524,6 +524,82 @@ Bildes und zum Top-Layer-Dialog), und ein Fallback ohne die API wäre ohnehin n�
 Web-Animations-Lösung ist plattformübergreifend gleich und unterbrechbar (laufende Animationen
 werden beim Wechsel der Richtung abgebrochen).
 
+### Kennzeichen lokal per OCR
+
+**Ziel:** Das Kennzeichen aus einem Foto lesen, ohne dass das Bild das Gerät verlässt. Ein Treffer wird
+nie still übernommen: Er landet im Kennzeichenfeld, bekommt den Fokus mit markiertem Text, und
+eine Statusmeldung (`aria-live`) sagt „Kennzeichen erkannt, bitte prüfen“.
+
+**Dependency-Begründung:** `tesseract.js` 7.0.0 (Apache-2.0, exakt gepinnt) mit
+`@tesseract.js-data/eng` 1.0.0. Eine Web-Standard-API reicht nicht: `TextDetector`
+(Shape Detection API) fehlt in Safari und Firefox, die App ist aber primär eine iPhone-PWA.
+Das Install-Skript von `tesseract.js` (opencollective-Werbung) wird in `allowScripts` abgelehnt
+(`"tesseract.js@7.0.0": false`); Installieren mit `--ignore-scripts`, dann
+`npm install-scripts deny tesseract.js`.
+
+**Bedienung:** Die Kennzeichen-Lightbox (`PhotoLightbox.svelte`) hat feste graue Leisten, die
+zusammen mit dem Grund hinter dem Foto eine Fläche bilden. Oben links liegen die Zoom-Buttons,
+oben rechts das X, unten das Kennzeichenfeld (`PlateLightboxFooter.svelte`, gebunden an
+`vehicle.licensePlate`) und genau ein Button „Aus Foto lesen“. Der Button
+liest **exakt den gerade sichtbaren Bildausschnitt** (Zoom und Verschieben). Es gibt keine
+Rechteck-Auswahl: Zoom per Button bzw. Mausrad ersetzt sie und erfüllt WCAG 2.5.7 (Alternative
+zu Ziehgesten) ohne zusätzliche Bedienlogik. Dieselbe Lightbox öffnet auch der Button „Aus Foto
+lesen“ am Kennzeichenfeld des Formulars (`VehicleDetailsFieldset.svelte`), dann ohne Zoom (ganzes
+Foto). Beim Lesen zeigt der Button „Liest …“ (`aria-busy`, deaktiviert). Ohne Treffer bleibt das
+Feld unverändert, die Meldung rät zum Heranzoomen.
+
+**Ablauf (reine Funktionen, ohne Rendering testbar):**
+
+- `visibleImageRegion` rechnet Zoom/Verschiebung rückwärts auf den sichtbaren Pixelbereich des
+  Fotos um (Schnitt mit der `object-contain`-Bildbox) und liefert zusätzlich den Anteil am
+  Gesamtbild (`coverage`).
+- `cropImage` schneidet den Bereich als PNG aus (begrenzt auf die Bildgrenzen); bei
+  `coverage ≥ 0.99` entfällt der Zuschnitt.
+- `readPlateFromPhoto` wählt das Layout nach Anteil: kleiner Ausschnitt zuerst als Einzelzeile
+  (`SINGLE_LINE`), großer zuerst als verstreuter Text (`SPARSE_TEXT`), bei Misserfolg der
+  andere Modus als zweiter Versuch. Gemessen: Auf dem Gesamtfoto liefert `SPARSE_TEXT`
+  Müll um das Kennzeichen, auf einem engen Ausschnitt ist `SINGLE_LINE` genauer.
+- `joinSymbolsByGap` fügt Leerzeichen an Wortanfängen, großen Lücken und Größensprüngen ein. Der
+  blaue Euro-Streifen („D“) wird sonst mit dem Kennzeichen verschmolzen („3K-AB 1234“).
+- `parsePlateFromOcr` ist ein strenger Parser: positionsabhängige Verwechslungskorrektur
+  (O/0, I/1, B/8, S/5, Z/2, G/6, 4→A), höchstens zwei Korrekturen, höchstens zwei
+  abgeschnittene Zeichen am Ende, mindestens ein echter Buchstabe, Ziffernblock beginnt nicht
+  mit 0. Die Bewertung zieht Korrekturen (0,9) und abgeschnittene Zeichen (0,25) von der Länge
+  ab. Ein „großzügiger“ Rückfallpfad existiert bewusst nicht: Er lieferte falsche
+  Kennzeichen. Das Ergebnis läuft durch `normalizeLicensePlate` aus `formSchema.ts`.
+- `plateRecognizer` kapselt den Worker (`createPlateRecognizerWith` mit injizierbarem
+  `loadTesseract` für Tests). Whitelist `A–Z 0–9 Leerzeichen -`, `OEM.LSTM_ONLY`. Ein stiller
+  Start-Fehler lässt `tesseract.js` hängen, daher gilt ein Timeout von 90 s und ein
+  `errorHandler`; ein zu spät startender oder nach einem Fehler verbliebener Worker wird
+  beendet.
+
+**Assets und Bundle:** `tesseract.js` wird per dynamischem `import()` erst beim ersten Lesen
+geladen, der Worker, die WASM-Kerne und `eng.traineddata.gz` liegen selbst gehostet unter
+`/ocr` (kein CDN, keine Drittanbieter-Anfrage). `scripts/copy-ocr-assets.mjs` kopiert sie aus
+`node_modules` nach `static/ocr` (nicht eingecheckt, `.gitignore`); `npm run dev`/`build` rufen
+es über `predev`/`prebuild` auf. Ein Vite-Plugin (`requireOcrAssets` in `vite.config.ts`) lässt
+`vite build` ohne die Dateien scheitern, statt eine App ohne OCR auszuliefern. Ein Skript statt
+eines Vite-Plugins zum Kopieren, weil die Dateien auch für `wrangler`/`playwright` und den Dev-
+Server als echte statische Dateien vorliegen müssen. Die Dateien stehen in `globIgnores` des
+Service Workers: Sie werden **nicht vorab gecacht** (OCR ist optional und mehrere MB groß); die
+größte Datei bleibt unter dem Cloudflare-Limit von 25 MiB pro Datei. `cacheMethod: 'none'`
+verhindert, dass `tesseract.js` das Sprachmodell zusätzlich in IndexedDB ablegt.
+
+**CSP:** Das WASM im Blob-Worker braucht `'wasm-unsafe-eval'` in `script-src`
+(`vite.config.ts`, begründet im Kommentar). Im Production-Build war ohne diese Quelle die
+Verletzung „violates … 'unsafe-eval'“ nachweisbar. `'unsafe-eval'` selbst bleibt gesperrt.
+`e2e/plate-ocr.e2e.ts` sammelt `securitypolicyviolation`-Ereignisse und erwartet eine leere
+Liste.
+
+**Datenschutz:** Foto und erkannter Text bleiben im Browser; die Datenschutzerklärung nennt das
+im Abschnitt „Foto und Metadaten“.
+
+**Tests:** Unit (Parser, Lücken-Verbindung, Bildausschnitt, Recognizer mit injiziertem
+Tesseract inkl. Timeout mit Fake-Timers), Komponenten (Lightbox-Leisten, Footer-Phasen,
+VehicleBlock) und echte OCR im Production-Build (`e2e/plate-ocr.e2e.ts` mit synthetischem
+Foto `e2e/fixtures/plate-photo.jpg`, erzeugt von `scripts/generate-plate-fixture.mjs`; erfundenes
+Kennzeichen, kein echtes Fahrzeug).
+
 ### Formularabschnitte auf- und zuklappbar
 
 Tatort, Fahrzeug, Verstöße, Ausmaß der Behinderung und Gefährdete Personen nutzen
@@ -576,6 +652,18 @@ und ließ jeden Commit `package.json` berühren. Der Hook führt jetzt nur noch 
 | `src/lib/email/buildEmailBody.ts`                    | Reine Funktion: Formulardaten → E-Mail-Betreff/-Text                                                                                                            |
 | `src/lib/exif/parseExif.ts`                          | Wrapper um `exifreader`, robust gegen fehlende/korrupte EXIF-Tags                                                                                               |
 | `src/lib/image/embedExif.ts`                         | Bettet Datum/GPS (`piexifjs`) nach Konvertierung/Kompression zurück ins JPEG                                                                                    |
+| `src/lib/image/cropImage.ts`                         | Schneidet einen Pixelbereich als PNG aus (für die Texterkennung), begrenzt auf die Bildgrenzen                                                                  |
+| `src/lib/ocr/plateRecognizer.ts`                     | Kapselt den `tesseract.js`-Worker (lazy, selbst gehostet, Timeout), s. ADR "Kennzeichen lokal per OCR"                                                          |
+| `src/lib/ocr/readPlateFromPhoto.ts`                  | Beschneidet das Foto auf den sichtbaren Ausschnitt, liest in zwei Layout-Versuchen, parst das Kennzeichen                                                       |
+| `src/lib/ocr/visibleImageRegion.ts`                  | Reine Funktion: Zoom/Verschiebung → sichtbarer Pixelbereich des Fotos                                                                                           |
+| `src/lib/ocr/joinSymbolsByGap.ts`                    | Setzt Leerzeichen anhand von Symbol-Abständen (trennt den Euro-Streifen vom Kennzeichen)                                                                        |
+| `src/lib/ocr/parsePlateFromOcr.ts`                   | Strenger Parser: OCR-Rohtext → Kennzeichen oder `null`, mit positionsabhängiger Verwechslungskorrektur                                                          |
+| `src/lib/ocr/ocrAssets.ts`                           | Liste der selbst gehosteten OCR-Dateien unter `/ocr`, geteilt von Kopier-Skript, Build-Guard und Laufzeit                                                       |
+| `src/lib/components/LicensePlateInput.svelte`        | Kennzeichenfeld (Großschreibung live, Normalisierung beim Verlassen), im Formular und in der Lightbox                                                           |
+| `src/lib/components/PlateLightboxFooter.svelte`      | Untere Leiste der Kennzeichen-Lightbox: Kennzeichenfeld und „Aus Foto lesen“ mit Statusmeldung                                                                  |
+| `scripts/copy-ocr-assets.mjs`                        | Kopiert die OCR-Dateien nach `static/ocr` (`predev`/`prebuild`), s. ADR "Kennzeichen lokal per OCR"                                                             |
+| `scripts/generate-plate-fixture.mjs`                 | Erzeugt das synthetische Testfoto `e2e/fixtures/plate-photo.jpg` mit erfundenem Kennzeichen                                                                     |
+| `e2e/plate-ocr.e2e.ts`                               | Echte OCR im Production-Build: Zoom-Button, Mausrad, ohne Zoom, Korrektur; prüft CSP-Verletzungen                                                               |
 | `src/lib/geocode/reverseGeocode.ts`                  | Geoapify-Provider und providerbasierte Abfrage, unabhängig von SvelteKit testbar                                                                                |
 | `src/lib/geocode/geocodeAddress.ts`                  | `GeocodeAddress`-Interface (Straße/Hausnr./PLZ/Ort), von Server und Client geteilt                                                                              |
 | `src/lib/geocode/formatAddress.ts`                   | Reine Funktion: `GeocodeAddress`-Felder → ein Adress-String (E-Mail-Text, Historie)                                                                             |

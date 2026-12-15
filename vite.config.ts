@@ -8,6 +8,7 @@ import { resolve } from 'node:path';
 import type { Plugin } from 'vite';
 import pkg from './package.json' with { type: 'json' };
 import pwaAssetsConfig from './pwa-assets.config.ts';
+import { OCR_ASSETS } from './src/lib/ocr/ocrAssets.ts';
 import { listGeneratedPwaAssets } from './src/lib/pwa/listGeneratedPwaAssets.ts';
 
 const appVersion = pkg.version;
@@ -38,6 +39,25 @@ const requireGeneratedPwaAssets = (): Plugin => ({
 	}
 });
 
+/**
+ * Bricht den Build ab, wenn eine Datei der Texterkennung in `static/ocr/` fehlt.
+ */
+const requireOcrAssets = (): Plugin => ({
+	name: 'require-ocr-assets',
+	apply: 'build',
+	buildStart() {
+		const missingFiles = OCR_ASSETS.filter(
+			({ target }) => !existsSync(resolve('static/ocr', target))
+		).map(({ target }) => target);
+		if (missingFiles.length === 0) return;
+		// Wie bei den PWA-Icons: `vite build` allein führt prebuild nicht aus.
+		this.error(
+			`OCR-Dateien fehlen in static/ocr/: ${missingFiles.join(', ')}. Mit \`npm run build\` ` +
+				'bauen, das kopiert sie vorher (Script prebuild).'
+		);
+	}
+});
+
 export default defineConfig({
 	define: {
 		__APP_VERSION__: JSON.stringify(appVersion)
@@ -45,6 +65,7 @@ export default defineConfig({
 	plugins: [
 		tailwindcss(),
 		requireGeneratedPwaAssets(),
+		requireOcrAssets(),
 		// withPwa ruft sveltekit() selbst auf und verbindet Adapter und Service-Worker-Build.
 		...withPwa(
 			{
@@ -73,7 +94,11 @@ export default defineConfig({
 					mode: 'auto',
 					directives: {
 						'default-src': ['self'],
-						'script-src': ['self'],
+						// wasm-unsafe-eval: Der WASM-Kern der Texterkennung (tesseract.js) wird im Blob-Worker
+						// per WebAssembly.instantiate kompiliert; ohne die Direktive bricht Chromium mit "violates
+						// the following Content Security policy directive 'unsafe-eval'" ab (live gegen den
+						// Production-Build geprüft). Erlaubt nur WASM, kein eval() von JavaScript.
+						'script-src': ['self', 'wasm-unsafe-eval'],
 						'style-src': ['self', 'unsafe-inline'],
 						'img-src': ['self', 'blob:'],
 						'font-src': ['self'],
@@ -121,7 +146,8 @@ export default defineConfig({
 				// Einbindung ins HTML greift dort nicht.
 				injectRegister: false,
 				// Große Dateien bleiben außerhalb des Precache, vor allem heic-to (mehrere MB durch die
-				// gebündelte libheif-WASM, nur bei HEIC-Fotos gebraucht). Ohne `throw…: false` bräche
+				// gebündelte libheif-WASM, nur bei HEIC-Fotos gebraucht). Dasselbe gilt für static/ocr/
+				// (s. globIgnores). Ohne `throw…: false` bräche
 				// der Build an ihnen ab, statt sie nur auszulassen.
 				maximumFileSizeToCacheInBytes: 512 * 1024,
 				throwMaximumFileSizeToCacheInBytes: false,
@@ -131,7 +157,13 @@ export default defineConfig({
 					// im Precache.
 					globPatterns: ['client/**/*.{js,css,html,svg,png,ico,webmanifest}'],
 					// Das Vorschaubild brauchen nur Link-Vorschau-Crawler, nicht die App offline.
-					globIgnores: ['**/og-image.png'],
+					globIgnores: [
+						'**/og-image.png',
+						// Texterkennung: worker.min.js (111 KB) bliebe unter dem Größenlimit oben und käme sonst
+						// in den Precache; ohne die ~3,9 MB großen Kerne und die Sprachdaten nützt er nichts.
+						// Die Dateien holt der Browser erst, wenn jemand ein Kennzeichen aus dem Foto liest.
+						'**/ocr/**'
+					],
 					// Das Plugin ergänzt immer ein Muster für vorgerenderte Seiten (`prerendered/**`).
 					// Die App rendert alle Seiten serverseitig, das Muster findet also nichts; ohne
 					// diese Option bricht Workbox den Build deshalb ab.
