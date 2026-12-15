@@ -30,6 +30,53 @@ const addVehicleFromPhoto = async (page: Page) => {
 	await expect(page.locator('[id^="date-"]')).toHaveValue('2026-03-01');
 };
 
+interface SavedVehicle {
+	photoCount: number;
+	licensePlate: string;
+	vehicleType: string;
+	locationCity: string;
+}
+
+/**
+ * Erstes Fahrzeug des gespeicherten Entwurfs; `null`, solange noch kein Entwurf gespeichert ist.
+ * Ersetzt ein festes Warten auf den entprellten Autosave, das unter Last zu kurz sein kann.
+ */
+const readSavedVehicle = (page: Page) =>
+	page.evaluate(
+		() =>
+			new Promise<SavedVehicle | null>((resolve) => {
+				const request = indexedDB.open('blitz-knoellchen');
+				request.onsuccess = () => {
+					const database = request.result;
+					const read = database.transaction('draft').objectStore('draft').get('default');
+					read.onsuccess = () => {
+						database.close();
+						const draft = read.result as
+							| {
+									vehicles: {
+										photoIds: string[];
+										licensePlate: string;
+										vehicleType: string;
+										locationCity: string;
+									}[];
+							  }
+							| undefined;
+						const vehicle = draft?.vehicles[0];
+						resolve(
+							vehicle
+								? {
+										photoCount: vehicle.photoIds.length,
+										licensePlate: vehicle.licensePlate,
+										vehicleType: vehicle.vehicleType,
+										locationCity: vehicle.locationCity
+									}
+								: null
+						);
+					};
+				};
+			})
+	);
+
 test('Fahrzeugdaten überleben einen Reload als Entwurf', async ({ page }) => {
 	await mockGeocode(page);
 
@@ -46,8 +93,13 @@ test('Fahrzeugdaten überleben einen Reload als Entwurf', async ({ page }) => {
 	await page.getByLabel('Kennzeichen').fill('K-AB 1234');
 	await page.getByLabel('Fahrzeugart').selectOption('PKW');
 
-	// Autosave ist debounced (800ms) — kurz warten, bevor neu geladen wird.
-	await page.waitForTimeout(1200);
+	// Autosave ist entprellt (800 ms): erst neu laden, wenn der letzte Stand gespeichert ist.
+	await expect
+		.poll(async () => {
+			const vehicle = await readSavedVehicle(page);
+			return vehicle && { licensePlate: vehicle.licensePlate, vehicleType: vehicle.vehicleType };
+		})
+		.toEqual({ licensePlate: 'K-AB 1234', vehicleType: 'PKW' });
 
 	// sessionStorage überlebt den Reload (s. ADR "Live-Modus als Standard" in
 	// docs/architektur.md), der Demo-Modus bleibt ohne erneuten Wechsel aktiv.
@@ -77,7 +129,7 @@ test('Verwerfen mit Bestätigung leert das Formular und der Hinweis kommt nicht 
 	await chooseAppMode(page);
 	await fillProfile(page);
 	await addVehicleFromPhoto(page);
-	await page.waitForTimeout(1200);
+	await expect.poll(async () => (await readSavedVehicle(page))?.photoCount).toBe(1);
 	await page.reload();
 
 	await page.getByRole('button', { name: 'Verwerfen' }).click();
@@ -106,7 +158,12 @@ test('Verstecken des Tabs speichert den Entwurf sofort, ohne die Entprellzeit ab
 	await addVehicleFromPhoto(page);
 	// Erst warten, bis der Stand der Fotozuordnung gespeichert ist, damit nur der Flush beim
 	// Verstecken das Kennzeichen und das Zuklappen speichern kann.
-	await page.waitForTimeout(1200);
+	await expect
+		.poll(async () => {
+			const vehicle = await readSavedVehicle(page);
+			return vehicle && { photoCount: vehicle.photoCount, locationCity: vehicle.locationCity };
+		})
+		.toEqual({ photoCount: 1, locationCity: 'Köln' });
 
 	await expect(page.locator('[id^="locationCity-"]')).toHaveValue('Köln');
 	await page.getByLabel('Halten/Parken auf dem Gehweg').check();
