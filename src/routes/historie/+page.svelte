@@ -1,6 +1,6 @@
 <script lang="ts">
 	/**
-	 * Historie der bereits versendeten Anzeigen — alles aus der lokalen IndexedDB, mit Lightbox
+	 * Historie der bereits versendeten Anzeigen — alles aus der lokalen IndexedDB, mit Bildansicht
 	 * für die Beweisfotos und Löschfunktion je Eintrag bzw. für die gesamte Liste.
 	 */
 	import { onDestroy, onMount } from 'svelte';
@@ -8,7 +8,7 @@
 	import BackupSection from '#lib/components/BackupSection.svelte';
 	import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
 	import PageHeader from '#lib/components/PageHeader.svelte';
-	import PhotoLightbox, { type LightboxPhoto } from '#lib/components/PhotoLightbox.svelte';
+	import PhotoViewer, { type ViewerPhoto } from '#lib/components/PhotoViewer.svelte';
 	import { CITIES } from '#lib/config/cities.ts';
 	import { formatFineRange, sumFineRanges } from '#lib/fines/estimateFine.ts';
 	import { clearEntries, deleteEntry, listEntries, type HistoryEntry } from '#lib/history/db.ts';
@@ -22,13 +22,14 @@
 
 	let entries = $state<HistoryEntry[]>([]);
 	let loaded = $state(false);
-	let lightboxTarget = $state<{ entryId: string; index: number } | null>(null);
+	let viewerTarget = $state<{ entryId: string; index: number } | null>(null);
+	let viewerOrigin = $state<HTMLElement | null>(null);
 	let entryToDelete = $state<HistoryEntry | null>(null);
 	let entryDialog = $state<HTMLDialogElement | undefined>(undefined);
 	let deleteAllDialog = $state<HTMLDialogElement | undefined>(undefined);
 
 	// Object-URLs werden einmalig beim Laden erzeugt (die Liste ändert sich danach nicht mehr)
-	// und müssen daher explizit freigegeben werden, statt reaktiv wie in PhotoLightbox selbst.
+	// und müssen daher explizit freigegeben werden, statt reaktiv wie in PhotoViewer selbst.
 	// eslint-disable-next-line svelte/prefer-svelte-reactivity
 	const objectUrlsByEntry = new Map<string, string[]>();
 
@@ -72,9 +73,9 @@
 		[...fineEstimates.values()].filter((estimate) => !estimate).length
 	);
 
-	/** Das aktuell in der Lightbox angezeigte Foto samt beschreibendem Alternativtext. */
-	const lightboxPhoto = $derived.by((): LightboxPhoto | null => {
-		const target = lightboxTarget;
+	/** Das aktuell in der Bildansicht angezeigte Foto samt beschreibendem Alternativtext. */
+	const viewerPhoto = $derived.by((): ViewerPhoto | null => {
+		const target = viewerTarget;
 		if (!target) return null;
 		const entry = entries.find((candidate) => candidate.id === target.entryId);
 		const blob = entry?.thumbnails[target.index];
@@ -190,7 +191,10 @@
 						{#each objectUrlsByEntry.get(entry.id) ?? [] as url, index (url)}
 							<button
 								type="button"
-								onclick={() => (lightboxTarget = { entryId: entry.id, index })}
+								onclick={(event) => {
+									viewerOrigin = event.currentTarget;
+									viewerTarget = { entryId: entry.id, index };
+								}}
 								aria-label="Beweisfoto {index + 1} von {entry.thumbnails.length} vergrößern"
 								class="block aspect-square overflow-hidden rounded-control border border-border"
 							>
@@ -240,7 +244,7 @@
 	<BackupSection onImported={loadEntries} />
 </main>
 
-<PhotoLightbox photo={lightboxPhoto} onClose={() => (lightboxTarget = null)} />
+<PhotoViewer photo={viewerPhoto} origin={viewerOrigin} onClose={() => (viewerTarget = null)} />
 
 <ConfirmDialog
 	bind:dialog={entryDialog}

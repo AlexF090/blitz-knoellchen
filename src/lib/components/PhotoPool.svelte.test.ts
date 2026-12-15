@@ -287,7 +287,7 @@ describe('PhotoPool', () => {
 		expect(onRemove).toHaveBeenCalledWith(photo.id);
 	});
 
-	it('öffnet die Lightbox beim Klick auf ein Foto', async () => {
+	it('öffnet die Bildansicht beim Klick auf ein Foto', async () => {
 		const onAddFiles = vi.fn();
 		const onRemove = vi.fn();
 		const photo = makePhoto({ fileName: 'gross.jpg' });
@@ -301,10 +301,10 @@ describe('PhotoPool', () => {
 		const photoButton = page.getByRole('button', { name: 'Foto gross.jpg vergrößern' });
 		await photoButton.click();
 
-		await expect.element(page.getByRole('dialog', { name: 'Foto-Vorschau' })).toBeInTheDocument();
+		await expect.element(page.getByRole('dialog', { name: 'Bildansicht' })).toBeInTheDocument();
 	});
 
-	it('schließt die Lightbox wieder (onClose), wenn sie über den Backdrop geschlossen wird', async () => {
+	it('schließt die Bildansicht wieder, wenn sie über den Hintergrund geschlossen wird', async () => {
 		const onAddFiles = vi.fn();
 		const onRemove = vi.fn();
 		const photo = makePhoto({ fileName: 'gross.jpg' });

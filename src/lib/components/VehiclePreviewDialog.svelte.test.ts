@@ -171,7 +171,7 @@ describe('VehiclePreviewDialog', () => {
 			.not.toBeInTheDocument();
 	});
 
-	it('öffnet ein Foto der Vorschau per Klick in der Lightbox', async () => {
+	it('öffnet ein Foto der Vorschau per Klick in der Bildansicht', async () => {
 		await renderOpened({ ...baseProps(), vehicle: makeCompleteVehicle() });
 
 		await userEvent.click(page.getByRole('button', { name: 'Beweisfoto 1 von 1 vergrößern' }));

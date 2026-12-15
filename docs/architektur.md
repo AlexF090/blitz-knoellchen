@@ -499,6 +499,31 @@ ohne Feld werden über die gespeicherten Labels rekonstruiert (ohne Zeitmodus mi
 oder bleiben ohne Schätzung. In die E-Mail an die Behörde fließt kein Betrag ein. Der Hinweis
 „ohne Gewähr“ steht in der FAQ (`/faq#bussgeld`); das Impressum ist eine externe Seite.
 
+### Zwei Bildansichten: einfacher Viewer und Kennzeichen-Lightbox
+
+Fotos öffnen an zwei Stellen unterschiedlich. `PhotoViewer.svelte` ist die einfache Ansicht für
+Foto-Pool, E-Mail-Vorschau und Historie: natives `<dialog>` (Top-Layer, liegt also über
+`ConfirmDialog` und `VehiclePreviewDialog`), das Bild mobil in voller Viewport-Breite, ein
+44-px-Schließen-Button rechts oben (mit Safe-Area), kein Zoom und kein Verschieben. Schließen per
+Button, Escape oder Tippen auf den Hintergrund; der Fokus kehrt zum Vorschaubild zurück. Die
+Lightbox im Vorfall (`PhotoLightbox.svelte`, aus `VehicleBlock.svelte`) bleibt bewusst getrennt:
+Dort wird das Kennzeichen abgelesen und eingegeben, dafür braucht es Zoom und Verschieben samt
+Kennzeichenfeld und „Aus Foto lesen“ (s. ADR „Kennzeichen lokal per OCR“). Wer nur ein Foto
+ansehen will, soll nicht mit diesen Bedienelementen konfrontiert werden.
+
+Öffnen und Schließen laufen als Shared-Element-Transition (FLIP): Das Foto wächst aus dem
+angetippten Vorschaubild (`origin`) in die Endposition und schrumpft zurück
+(`computeFlipTransform` in `src/lib/motion/flipTransform.ts`, rein und ohne Browser testbar).
+Animiert werden nur `transform`, `clip-path` (beschneidet wie `object-fit: cover` des
+Vorschaubilds) und `opacity` per Web Animations API; Öffnen dauert 280 ms mit ease-out, Schließen
+200 ms. Fehlt das Ursprungselement oder ist es nicht sichtbar, blendet das Foto mit leichtem Scale
+ein und aus. Bei `prefers-reduced-motion` entfällt die Animation. Die View Transitions API
+(`document.startViewTransition`) ist bewusst nicht im Einsatz: Sie fotografiert die ganze Seite,
+braucht einen synchron aktualisierten DOM-Zustand (unpassend zum asynchronen Dekodieren des
+Bildes und zum Top-Layer-Dialog), und ein Fallback ohne die API wäre ohnehin nötig. Die
+Web-Animations-Lösung ist plattformübergreifend gleich und unterbrechbar (laufende Animationen
+werden beim Wechsel der Richtung abgebrochen).
+
 ### Formularabschnitte auf- und zuklappbar
 
 Tatort, Fahrzeug, Verstöße, Ausmaß der Behinderung und Gefährdete Personen nutzen
@@ -580,6 +605,8 @@ und ließ jeden Commit `package.json` berühren. Der Hook führt jetzt nur noch 
 | `src/lib/photo/processPhotoQueue.ts`                 | Verarbeitet ausgewählte Fotos nacheinander mit Fortschritt, sammelt gescheiterte                                                                                |
 | `src/lib/photo/autoAssign.ts`                        | Entscheidet, ob ein neues Foto ein Fahrzeug anlegt, dem ersten zugeordnet wird oder im Pool bleibt                                                              |
 | `src/lib/photo/blobSrc.ts`                           | Svelte-Attachment: `blob:`-URL für ein Bild, wird beim Entfernen freigegeben                                                                                    |
+| `src/lib/components/PhotoViewer.svelte`              | Einfache Bildansicht (Dialog, X rechts oben, FLIP-Transition), s. ADR „Zwei Bildansichten“ oben                                                                 |
+| `src/lib/motion/flipTransform.ts`                    | Reine Funktionen: Ursprungs- und Zielrechteck → translate/scale/Beschnitt für die FLIP-Transition                                                               |
 | `src/lib/history/draftSchema.ts`                     | Validierung und Zusammenführung des gespeicherten Entwurfs (Metadaten + Foto-Blobs, Höchstalter)                                                                |
 | `src/lib/history/draftAutosave.ts`                   | Entprelltes Speichern des Entwurfs mit sofortigem `flush`, Schreibvorgänge nacheinander                                                                         |
 | `src/lib/profile/profileStore.svelte.ts`             | Runen-Store für das Melderprofil, persistiert in der IndexedDB (Store `profile`)                                                                                |

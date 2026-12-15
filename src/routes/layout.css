@@ -5,6 +5,10 @@
 	   (Home-Indicator). Ohne Inset (Desktop, Geräte mit Home-Button) bleibt der eigene Abstand. */
 	--spacing-sheet-bottom: calc(1.5rem + env(safe-area-inset-bottom, 0px));
 	--spacing-banner-bottom: calc(0.75rem + env(safe-area-inset-bottom, 0px));
+	/* Position des Schließen-Buttons der Bildansicht: Abstand plus Safe-Area (Notch, Dynamic
+	   Island, Querformat). */
+	--spacing-viewer-top: calc(0.75rem + env(safe-area-inset-top, 0px));
+	--spacing-viewer-right: calc(0.75rem + env(safe-area-inset-right, 0px));
 
 	/* Marke / Akzent — Petrol statt Tailwind-Blue */
 	--color-primary-50: oklch(96.46% 0.0075 186.89);
@@ -53,6 +57,8 @@
 	/* Abdunkelnder Grund für Bedienelemente auf Fotos — Fotos sind in beiden Farbmodi gleich,
 	   daher kein Dark-Mode-Override. */
 	--color-photo-scrim: oklch(20% 0 0 / 0.6);
+	/* Hintergrund der Bildansicht: in beiden Farbmodi dunkel und deckend, damit nichts durchscheint. */
+	--color-viewer-scrim: oklch(12% 0 0);
 
 	/* Fahrzeug-Akzentfarben — zur visuellen Unterscheidung mehrerer Karten */
 	--color-vehicle-1: oklch(47.22% 0.0874 247.81);

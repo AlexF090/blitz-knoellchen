@@ -130,7 +130,7 @@ describe('Historie-Seite', () => {
 		await expect.element(page.getByText('K-AB1234 · BMW · Rot')).toBeInTheDocument();
 	});
 
-	it('zeigt Beweisfotos an und öffnet sie in der Lightbox', async () => {
+	it('zeigt Beweisfotos an und öffnet sie in der Bildansicht', async () => {
 		const entry = makeEntry({
 			licensePlate: undefined,
 			thumbnails: [new Blob(['x'], { type: 'image/jpeg' })]
@@ -145,14 +145,14 @@ describe('Historie-Seite', () => {
 		await expect.element(page.getByText('K-AB1234 · BMW · Rot')).not.toBeInTheDocument();
 
 		await userEvent.click(thumbButton);
-		const lightboxDialog = page.getByRole('dialog');
-		await expect.element(lightboxDialog).toBeInTheDocument();
+		const viewerDialog = page.getByRole('dialog', { name: 'Bildansicht' });
+		await expect.element(viewerDialog).toBeInTheDocument();
 
-		await userEvent.click(lightboxDialog.getByRole('button', { name: 'Schließen' }));
-		await expect.element(lightboxDialog).not.toBeInTheDocument();
+		await userEvent.click(viewerDialog.getByRole('button', { name: 'Bild schließen' }));
+		await expect.element(viewerDialog).not.toBeInTheDocument();
 	});
 
-	it('zeigt das Kennzeichen im Alt-Text der Lightbox, wenn eines hinterlegt ist', async () => {
+	it('zeigt das Kennzeichen im Alt-Text der Bildansicht, wenn eines hinterlegt ist', async () => {
 		const entry = makeEntry({ thumbnails: [new Blob(['x'], { type: 'image/jpeg' })] });
 		listEntriesMock.mockResolvedValueOnce([entry]);
 		const { default: HistoriePage } = await import('./+page.svelte');

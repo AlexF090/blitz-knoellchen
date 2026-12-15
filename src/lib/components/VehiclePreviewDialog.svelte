@@ -12,7 +12,7 @@
 	import { buttonSecondary } from '#lib/ui/buttonStyles.ts';
 	import type { PhotoEntry, ProfileFields, VehicleEntry } from '#lib/validation/formSchema.ts';
 	import ConfirmDialog from './ConfirmDialog.svelte';
-	import PhotoLightbox, { type LightboxPhoto } from './PhotoLightbox.svelte';
+	import PhotoViewer, { type ViewerPhoto } from './PhotoViewer.svelte';
 
 	interface Props {
 		/** Wird per `bind:this` gesetzt; darüber öffnet der Aufrufer den Dialog. */
@@ -50,7 +50,8 @@
 			.filter((photo): photo is PhotoEntry => photo !== undefined)
 	);
 
-	let lightboxPhoto = $state<LightboxPhoto | null>(null);
+	let viewerPhoto = $state<ViewerPhoto | null>(null);
+	let viewerOrigin = $state<HTMLElement | null>(null);
 
 	const email = $derived.by(() => {
 		if (missingFieldMessages.length > 0) return null;
@@ -109,11 +110,13 @@
 								<li>
 									<button
 										type="button"
-										onclick={() =>
-											(lightboxPhoto = {
+										onclick={(event) => {
+											viewerOrigin = event.currentTarget;
+											viewerPhoto = {
 												blob: photo.blob,
 												alt: `Beweisfoto ${photoIndex + 1} von ${photos.length}`
-											})}
+											};
+										}}
 										aria-label="Beweisfoto {photoIndex + 1} von {photos.length} vergrößern"
 										class="block w-full overflow-hidden rounded-control border border-border"
 									>
@@ -139,4 +142,4 @@
 	{/snippet}
 </ConfirmDialog>
 
-<PhotoLightbox photo={lightboxPhoto} onClose={() => (lightboxPhoto = null)} />
+<PhotoViewer photo={viewerPhoto} origin={viewerOrigin} onClose={() => (viewerPhoto = null)} />

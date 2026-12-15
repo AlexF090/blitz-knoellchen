@@ -1,12 +1,12 @@
 <script lang="ts">
 	/**
-	 * Der gemeinsame Foto-Pool der Anzeige: Auswahl neuer Dateien, Vorschau-Grid und Lightbox.
+	 * Der gemeinsame Foto-Pool der Anzeige: Auswahl neuer Dateien, Vorschau-Grid und Bildansicht.
 	 * Die Zuordnung einzelner Fotos zu Fahrzeugen passiert nicht hier, sondern in VehicleBlock.
 	 */
 	import { blobSrc } from '#lib/photo/blobSrc.ts';
 	import type { PhotoQueueProgress } from '#lib/photo/processPhotoQueue.ts';
 	import type { PhotoEntry } from '#lib/validation/formSchema.ts';
-	import PhotoLightbox from './PhotoLightbox.svelte';
+	import PhotoViewer from './PhotoViewer.svelte';
 	import { X } from '@lucide/svelte';
 
 	interface Props {
@@ -37,7 +37,8 @@
 	}: Props = $props();
 
 	let fileInput: HTMLInputElement | undefined;
-	let lightboxPhoto: PhotoEntry | null = $state(null);
+	let viewerPhoto: PhotoEntry | null = $state(null);
+	let viewerOrigin: HTMLElement | null = $state(null);
 
 	const progressText = $derived(
 		progress ? `Foto ${progress.current} von ${progress.total} wird verarbeitet …` : ''
@@ -98,7 +99,10 @@
 			<div class="relative aspect-square">
 				<button
 					type="button"
-					onclick={() => (lightboxPhoto = photo)}
+					onclick={(event) => {
+						viewerOrigin = event.currentTarget;
+						viewerPhoto = photo;
+					}}
 					aria-label="Foto {photo.fileName} vergrößern{usageCounts[photo.id]
 						? ''
 						: ', nicht zugeordnet'}"
@@ -209,4 +213,4 @@
 	{#if error}<p role="alert" class="mt-2 text-lg text-error-fg">{error}</p>{/if}
 </section>
 
-<PhotoLightbox photo={lightboxPhoto} onClose={() => (lightboxPhoto = null)} />
+<PhotoViewer photo={viewerPhoto} origin={viewerOrigin} onClose={() => (viewerPhoto = null)} />
