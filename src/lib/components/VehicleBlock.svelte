@@ -12,8 +12,10 @@
 	import { transitionDuration } from '#lib/motion/reducedMotion.ts';
 	import { estimateVehicleFine } from '#lib/fines/estimateVehicleFine.ts';
 	import { buildFineHints } from '#lib/fines/fineHints.ts';
+	import type { PixelRectangle } from '#lib/image/rasterImages.ts';
 	import type { VisibleRegion } from '#lib/ocr/visibleImageRegion.ts';
 	import { blobSrc } from '#lib/photo/blobSrc.ts';
+	import { pixelatePhoto } from '#lib/photo/pixelatePhoto.ts';
 	import { buildVehicleSummaryRows } from '#lib/report/vehicleSummary.ts';
 	import { buttonDestructive, buttonPrimary, buttonSecondary } from '#lib/ui/buttonStyles.ts';
 	import { onEnterKey } from '#lib/ui/onEnterKey.ts';
@@ -34,6 +36,9 @@
 	import PhotoLightbox, { type LightboxPhoto } from './PhotoLightbox.svelte';
 	import PlateLightboxFooter from './PlateLightboxFooter.svelte';
 	import SummaryList from './SummaryList.svelte';
+	import type { HistoryEntry } from '#lib/history/db.ts';
+	import type { PreviousReportFinder } from '#lib/history/findPreviousReports.ts';
+	import type { PreviousReport } from '#lib/history/previousReport.ts';
 	import VehicleDetailsFieldset from './VehicleDetailsFieldset.svelte';
 	import VehiclePreviewDialog from './VehiclePreviewDialog.svelte';
 
@@ -51,10 +56,18 @@
 		profile: ProfileFields;
 		city: City;
 		recipientEmail: string;
+		/** Bisher gesendete Anzeigen; daraus ergeben sich frühere Meldungen zum Fahrzeug. */
+		historyEntries?: HistoryEntry[];
+		previousReportFinder?: PreviousReportFinder;
 		onRemove: () => void;
 		onReset: () => void;
 		/** Meldet jede Änderung der Fotoauswahl, damit der Aufrufer EXIF-Daten übernehmen kann. */
 		onPhotoToggled?: (photoId: string, selected: boolean) => void;
+		/**
+		 * Ersetzt ein Foto im Pool und in allen Fahrzeugen durch eine bearbeitete Fassung (z. B.
+		 * verpixelt); ohne Angabe bietet die Lightbox kein Verpixeln an.
+		 */
+		onPhotoReplaced?: (previousPhotoId: string, replacement: PhotoEntry) => void;
 		/** Ob die Karte aufgeklappt ist; der Aufrufer kann den Zustand mitführen. */
 		open?: boolean;
 	}
@@ -71,11 +84,35 @@
 		profile,
 		city,
 		recipientEmail,
+		historyEntries = [],
+		previousReportFinder,
 		onRemove,
 		onReset,
 		onPhotoToggled,
+		onPhotoReplaced,
 		open = $bindable(true)
 	}: Props = $props();
+
+	let previousReports = $state<PreviousReport[]>([]);
+	// Läuft bei geänderter Historie oder geändertem Kennzeichen/Land neu; die Historie ist klein
+	// und liegt im Speicher, EXIF wird nur für Treffer gelesen und vom Finder gemerkt.
+	$effect(() => {
+		const finder = previousReportFinder;
+		if (!finder) return;
+		let superseded = false;
+		finder
+			.find(historyEntries, vehicle.licensePlate, vehicle.licensePlateCountry)
+			.then((reports) => {
+				if (!superseded) previousReports = reports;
+			})
+			.catch((error) => {
+				console.error('Frühere Meldungen konnten nicht ermittelt werden', error);
+				if (!superseded) previousReports = [];
+			});
+		return () => {
+			superseded = true;
+		};
+	});
 
 	let resetDialog = $state<HTMLDialogElement | undefined>(undefined);
 	let previewDialog = $state<HTMLDialogElement | undefined>(undefined);
@@ -120,9 +157,63 @@
 
 	const firstPhoto = $derived(pool.find((photo) => photo.id === vehicle.photoIds[0]));
 
+	/**
+	 * Die Fotos dieses Fahrzeugs für das Blättern in der Lightbox. Ein nur im Pool angetipptes,
+	 * nicht ausgewähltes Foto wird einzeln gezeigt.
+	 */
+	const lightboxPhotos = $derived.by(() => {
+		if (!lightboxPhoto) return [];
+		const selected = vehicle.photoIds.flatMap((photoId) => {
+			const entry = pool.find((photo) => photo.id === photoId);
+			return entry ? [entry.blob] : [];
+		});
+		if (!selected.includes(lightboxPhoto.blob)) return [];
+		return selected.map((blob, position) => ({
+			blob,
+			alt: `Beweisfoto ${position + 1} von ${selected.length}`
+		}));
+	});
+
 	/** Zeigt ein Foto vergrößert in der Lightbox. */
 	const openLightbox = (blob: Blob, alt: string) => {
 		lightboxPhoto = { blob, alt };
+	};
+
+	interface PixelateStep {
+		before: PhotoEntry;
+		after: PhotoEntry;
+	}
+
+	// Rücknahme nur, solange die Lightbox offen ist: Danach soll die unverpixelte Fassung nicht
+	// mehr im Speicher liegen.
+	let pixelateSteps = $state.raw<PixelateStep[]>([]);
+
+	/** Schließt die Lightbox und verwirft die Verpixelungsschritte. */
+	const closeLightbox = () => {
+		lightboxPhoto = null;
+		pixelateSteps = [];
+	};
+
+	/** Verpixelt den Bereich des gezeigten Fotos und ersetzt das Foto überall durch das Ergebnis. */
+	const pixelateLightboxPhoto = async (photo: LightboxPhoto, rectangle: PixelRectangle) => {
+		const before = pool.find((entry) => entry.blob === photo.blob);
+		if (!before || !onPhotoReplaced) return;
+		const blob = await pixelatePhoto(before.blob, rectangle);
+		// Neue id statt neuem Blob unter alter id: Der Entwurfsspeicher schreibt Blobs nur für
+		// unbekannte ids und erkennt die Änderung so ohne Vergleich der Bilddaten.
+		const after: PhotoEntry = { ...before, id: crypto.randomUUID(), blob };
+		onPhotoReplaced(before.id, after);
+		pixelateSteps = [...pixelateSteps, { before, after }];
+		lightboxPhoto = { blob, alt: photo.alt };
+	};
+
+	/** Stellt das Foto vor dem letzten Verpixeln wieder her und zeigt es. */
+	const undoLastPixelate = () => {
+		const step = pixelateSteps.at(-1);
+		if (!step || !onPhotoReplaced) return;
+		onPhotoReplaced(step.after.id, step.before);
+		pixelateSteps = pixelateSteps.slice(0, -1);
+		lightboxPhoto = { blob: step.before.blob, alt: lightboxPhoto?.alt };
 	};
 
 	/** Nimmt ein Foto in die Auswahl dieses Fahrzeugs auf oder entfernt es wieder. */
@@ -237,7 +328,7 @@
 							<div
 								class="relative aspect-square overflow-hidden rounded-control border border-border"
 								class:ring-3={selected}
-								class:ring-primary-button={selected}
+								class:ring-success-indicator={selected}
 							>
 								<button
 									type="button"
@@ -268,7 +359,7 @@
 									<span
 										aria-hidden="true"
 										class="flex size-7 items-center justify-center rounded-full border-2 border-on-primary backdrop-blur-sm transition-colors motion-reduce:transition-none {selected
-											? 'bg-primary-button text-on-primary'
+											? 'bg-success-indicator text-surface'
 											: 'bg-photo-scrim text-transparent'}"
 										class:opacity-40={blocked}
 									>
@@ -294,6 +385,7 @@
 			<VehicleDetailsFieldset
 				bind:vehicle
 				{errors}
+				{previousReports}
 				onReadPlateFromPhoto={firstPhoto
 					? () => openLightbox(firstPhoto.blob, `Beweisfoto 1 von ${vehicle.photoIds.length}`)
 					: undefined}
@@ -443,13 +535,19 @@
 	{city}
 	{profile}
 	{recipientEmail}
+	{previousReports}
 	{missingFieldMessages}
 />
 
 <PhotoLightbox
 	photo={lightboxPhoto}
-	onClose={() => (lightboxPhoto = null)}
+	photos={lightboxPhotos}
+	onSelect={(photo) => (lightboxPhoto = photo)}
+	onClose={closeLightbox}
 	bind:getVisibleRegion={lightboxVisibleRegion}
+	onPixelate={onPhotoReplaced ? pixelateLightboxPhoto : undefined}
+	onUndoPixelate={undoLastPixelate}
+	canUndoPixelate={pixelateSteps.length > 0}
 >
 	{#snippet footer(photo)}
 		<PlateLightboxFooter

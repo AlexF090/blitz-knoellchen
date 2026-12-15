@@ -30,6 +30,22 @@ vi.mock('#lib/ocr/readPlateFromPhoto.ts', () => ({
 	readPlateFromPhoto: vi.fn().mockResolvedValue('K-XY123')
 }));
 
+// Das echte Verpixeln (Canvas, EXIF) prüft pixelatePhoto.svelte.test.ts; hier zählt der Austausch.
+vi.mock('#lib/photo/pixelatePhoto.ts', () => ({
+	pixelatePhoto: vi.fn(async () => new Blob([PNG_BYTES], { type: 'image/png' }))
+}));
+
+// Echtes 2 × 2-PNG, damit die Lightbox Abmessungen kennt und eine Auswahl umrechnen kann. Per
+// vi.hoisted, weil das Modul-Mock oben vor allen Importen ausgewertet wird.
+const PNG_BYTES = vi.hoisted(() =>
+	Uint8Array.from(
+		atob(
+			'iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAEUlEQVR42mNkYPhfz0AAYByRAgD16w1zHxLGAgAAAABJRU5ErkJggg=='
+		),
+		(character) => character.charCodeAt(0)
+	)
+);
+
 const city = CITIES.koeln;
 
 const profile: ProfileFields = {
@@ -226,6 +242,99 @@ describe('VehicleBlock', () => {
 
 		await expect
 			.element(page.getByRole('img', { name: 'Foto photo-1.jpg' }))
+			.not.toBeInTheDocument();
+	});
+
+	it('blättert in der Lightbox durch die Fotos des Fahrzeugs', async () => {
+		const vehicle = $state(makeCompleteVehicle({ photoIds: ['p1', 'p2'] }));
+		await render(VehicleBlock, {
+			...baseProps(),
+			vehicle,
+			pool: [makePhoto('p1'), makePhoto('p2')],
+			open: false
+		});
+
+		await userEvent.click(page.getByRole('button', { name: 'Beweisfoto 1 von 2 vergrößern' }));
+		await expect.element(page.getByRole('img', { name: 'Beweisfoto 1 von 2' })).toBeVisible();
+		await userEvent.click(page.getByRole('button', { name: 'Nächstes Foto' }));
+
+		await expect.element(page.getByRole('img', { name: 'Beweisfoto 2 von 2' })).toBeVisible();
+		await expect.element(page.getByRole('button', { name: 'Nächstes Foto' })).toBeDisabled();
+	});
+
+	it('ersetzt ein Foto nach dem Verpixeln überall und nimmt das per Rückgängig zurück', async () => {
+		const original: PhotoEntry = {
+			...makePhoto('p1'),
+			blob: new Blob([PNG_BYTES], { type: 'image/png' })
+		};
+		const state = $state({ pool: [original], vehicle: makeCompleteVehicle({ photoIds: ['p1'] }) });
+		const onPhotoReplaced = vi.fn((previousPhotoId: string, replacement: PhotoEntry) => {
+			state.pool = state.pool.map((photo) => (photo.id === previousPhotoId ? replacement : photo));
+			state.vehicle.photoIds = state.vehicle.photoIds.map((id) =>
+				id === previousPhotoId ? replacement.id : id
+			);
+		});
+		await render(VehicleBlock, {
+			...baseProps(),
+			get vehicle() {
+				return state.vehicle;
+			},
+			get pool() {
+				return state.pool;
+			},
+			onPhotoReplaced,
+			open: false
+		});
+
+		await userEvent.click(page.getByRole('button', { name: 'Beweisfoto 1 von 1 vergrößern' }));
+		const image = page.getByRole('img', { name: 'Beweisfoto 1 von 1' });
+		await expect.poll(() => (image.element() as HTMLImageElement).naturalWidth).toBe(2);
+		await userEvent.click(page.getByRole('button', { name: 'Verpixeln' }));
+
+		const panArea = document.querySelector<HTMLElement>('dialog [role="presentation"]')!;
+		panArea.setPointerCapture = vi.fn();
+		const rect = panArea.getBoundingClientRect();
+		for (const [type, x, y] of [
+			['pointerdown', rect.left, rect.top],
+			['pointermove', rect.right, rect.bottom],
+			['pointerup', rect.right, rect.bottom]
+		] as const) {
+			panArea.dispatchEvent(
+				new PointerEvent(type, { bubbles: true, pointerId: 1, clientX: x, clientY: y })
+			);
+		}
+
+		await expect.poll(() => onPhotoReplaced.mock.calls.length).toBe(1);
+		const replacement = onPhotoReplaced.mock.calls[0][1];
+		expect(onPhotoReplaced.mock.calls[0][0]).toBe('p1');
+		expect(replacement.id).not.toBe('p1');
+		expect(replacement.fileName).toBe('p1.jpg');
+		expect(state.vehicle.photoIds).toEqual([replacement.id]);
+
+		await userEvent.click(page.getByRole('button', { name: 'Rückgängig' }));
+
+		await expect.poll(() => state.vehicle.photoIds).toEqual(['p1']);
+		expect(state.pool[0].blob).toBe(original.blob);
+		await expect.element(page.getByRole('button', { name: 'Rückgängig' })).toBeDisabled();
+	});
+
+	it('bietet ohne onPhotoReplaced kein Verpixeln an', async () => {
+		const vehicle = $state(makeCompleteVehicle());
+		await render(VehicleBlock, { ...baseProps(), vehicle, open: false });
+
+		await userEvent.click(page.getByRole('button', { name: 'Beweisfoto 1 von 1 vergrößern' }));
+
+		await expect.element(page.getByRole('button', { name: 'Verpixeln' })).not.toBeInTheDocument();
+	});
+
+	it('bietet kein Blättern bei einem einzelnen Foto', async () => {
+		const vehicle = $state(makeCompleteVehicle());
+		await render(VehicleBlock, { ...baseProps(), vehicle, open: false });
+
+		await userEvent.click(page.getByRole('button', { name: 'Beweisfoto 1 von 1 vergrößern' }));
+
+		await expect
+			.element(page.getByRole('button', { name: 'Nächstes Foto' }))
 			.not.toBeInTheDocument();
 	});
 
@@ -474,14 +583,16 @@ describe('VehicleBlock', () => {
 	});
 
 	it('zeigt Feldfehler aus dem errors-Prop an', async () => {
-		const vehicle = $state(makeCompleteVehicle());
+		const vehicle = $state(makeCompleteVehicle({ licensePlate: 'XYZ' }));
 		await render(VehicleBlock, {
 			...baseProps(),
 			vehicle,
 			errors: { licensePlate: 'Kennzeichen wirkt ungültig.' }
 		});
 
-		await expect.element(page.getByText('Kennzeichen wirkt ungültig.')).toBeInTheDocument();
+		await expect
+			.element(page.getByRole('alert').filter({ hasText: 'Kennzeichen wirkt ungültig' }))
+			.toBeInTheDocument();
 	});
 
 	it('zeigt einen geocodeWarning-Hinweis, wenn gesetzt', async () => {
