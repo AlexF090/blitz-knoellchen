@@ -76,6 +76,23 @@ describe('sanitizePreviousReports', () => {
 		expect(result[0].location).toHaveLength(200);
 	});
 
+	it('behält bei Überschreitung der Obergrenze die neuesten Meldungen', () => {
+		const ascending = Array.from({ length: 60 }, (_, index) =>
+			report({
+				date: '2026-01-01',
+				time: `${String(index % 24).padStart(2, '0')}:00`,
+				location: ''
+			})
+		).map((entry, index) => ({
+			...entry,
+			date: new Date(Date.UTC(2026, 0, 1 + index)).toISOString().slice(0, 10)
+		}));
+		const result = sanitizePreviousReports(ascending);
+		expect(result).toHaveLength(MAX_PREVIOUS_REPORTS_ACCEPTED);
+		expect(result[0].date).toBe(ascending[10].date);
+		expect(result.at(-1)?.date).toBe(ascending[59].date);
+	});
+
 	it('liefert bei Nicht-Arrays eine leere Liste', () => {
 		expect(sanitizePreviousReports({ date: '2026-12-03' })).toEqual([]);
 		expect(sanitizePreviousReports(undefined)).toEqual([]);

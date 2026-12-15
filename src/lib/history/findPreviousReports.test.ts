@@ -32,7 +32,7 @@ const incident = (overrides: Partial<HistoryIncident> = {}): HistoryIncident => 
 	endangeredPersonIds: [],
 	endangeredPersonLabels: [],
 	mentionPreviousReports: false,
-	email: { recipient: 'a@example.org', mode: 'demo', subject: 's', body: 'b' },
+	email: { recipient: 'a@example.org', mode: 'live', subject: 's', body: 'b' },
 	...overrides
 });
 
@@ -52,6 +52,28 @@ describe('findEntriesForVehicle', () => {
 		expect(
 			findEntriesForVehicle([entry({ licensePlateCountry: '' })], 'K-AB1234', 'D')
 		).toHaveLength(1);
+	});
+
+	it('zählt Demo-Sendungen nicht, Einträge ohne gespeicherten Modus aber schon', () => {
+		const demo = entry({
+			id: 'demo',
+			incident: incident({
+				email: { recipient: 'a@example.org', mode: 'demo', subject: 's', body: 'b' }
+			})
+		});
+		const legacy = entry({ id: 'alt' });
+		const live = entry({ id: 'live', incident: incident() });
+		expect(
+			findEntriesForVehicle([demo, legacy, live], 'K-AB1234', 'D').map(({ id }) => id)
+		).toEqual(['alt', 'live']);
+	});
+
+	it('ignoriert bei ausländischen Kennzeichen Leerzeichen und Bindestriche', () => {
+		const foreign = [entry({ id: 'nl', licensePlate: 'AB-123-C', licensePlateCountry: 'NL' })];
+		expect(findEntriesForVehicle(foreign, 'ab 123 c', 'NL')).toHaveLength(1);
+		expect(findEntriesForVehicle(foreign, 'AB123C', 'nl')).toHaveLength(1);
+		expect(findEntriesForVehicle(foreign, 'AB123C', 'PL')).toEqual([]);
+		expect(findEntriesForVehicle(foreign, 'AB124C', 'NL')).toEqual([]);
 	});
 
 	it('unterscheidet andere Länder', () => {

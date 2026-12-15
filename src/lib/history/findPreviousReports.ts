@@ -1,5 +1,5 @@
 import { parseExif } from '#lib/exif/parseExif.ts';
-import { normalizeLicensePlate } from '#lib/validation/formSchema.ts';
+import { plateIdentityKey } from '#lib/history/plateIdentity.ts';
 import type { HistoryEntry } from './db';
 import { sortPreviousReports, type PreviousReport } from './previousReport';
 
@@ -18,24 +18,24 @@ const toBerlinIsoDate = (timestamp: number): string => {
 	return `${parts.year}-${parts.month}-${parts.day}`;
 };
 
-/** Vergleichsschlüssel eines Kennzeichens; leeres Land gilt als Deutschland. */
-const toPlateKey = (licensePlate: string, country: string): string | undefined => {
-	if (!licensePlate.trim()) return undefined;
-	const normalizedCountry = country.trim().toUpperCase() || 'D';
-	const countryKey = normalizedCountry === 'DE' ? 'D' : normalizedCountry;
-	return `${countryKey}|${normalizeLicensePlate(licensePlate, normalizedCountry)}`;
-};
-
-/** Liefert die Historie-Einträge zum selben Fahrzeug; leeres Kennzeichen ergibt keine Treffer. */
+/**
+ * Liefert die Historie-Einträge zum selben Fahrzeug; leeres Kennzeichen ergibt keine Treffer.
+ * Demo-Sendungen zählen nicht, Einträge ohne gespeicherten Modus zählen.
+ */
+// Demo-Sendungen gingen an den Melder selbst und sind der Behörde unbekannt. Einträge älterer
+// App-Versionen speichern den Modus nicht und gelten als live versendet, sonst fiele ihr
+// gesamter Bestand aus dem Abgleich.
 export const findEntriesForVehicle = (
 	entries: HistoryEntry[],
 	licensePlate: string,
 	country: string
 ): HistoryEntry[] => {
-	const wanted = toPlateKey(licensePlate, country);
+	const wanted = plateIdentityKey(licensePlate, country);
 	if (!wanted) return [];
 	return entries.filter(
-		(entry) => toPlateKey(entry.licensePlate ?? '', entry.licensePlateCountry ?? '') === wanted
+		(entry) =>
+			entry.incident?.email.mode !== 'demo' &&
+			plateIdentityKey(entry.licensePlate ?? '', entry.licensePlateCountry ?? '') === wanted
 	);
 };
 

@@ -42,6 +42,8 @@ export const buildHistoryEntry = ({
 		ENDANGERED_PERSON_OPTIONS,
 		vehicle.endangeredPersonIds
 	);
+	const licensePlate = normalizeLicensePlate(vehicle.licensePlate, vehicle.licensePlateCountry);
+	const incidentTypeLabels = incidentTypes.map((type) => type.label);
 	const firstPhotoGps = photos[0]?.gps;
 	const incident: HistoryIncident | undefined = sentEmail && {
 		timeMode: vehicle.timeMode,
@@ -58,12 +60,12 @@ export const buildHistoryEntry = ({
 			...(firstPhotoGps ? { gps: { lat: firstPhotoGps.lat, lon: firstPhotoGps.lon } } : {})
 		},
 		licensePlateCountry: vehicle.licensePlateCountry,
-		licensePlate: normalizeLicensePlate(vehicle.licensePlate, vehicle.licensePlateCountry),
+		licensePlate,
 		vehicleType: vehicle.vehicleType,
 		make: vehicle.make,
 		color: vehicle.color,
 		incidentTypeIds: incidentTypes.map((type) => type.id),
-		incidentTypeLabels: incidentTypes.map((type) => type.label),
+		incidentTypeLabels,
 		impairmentIds: impairments.map((option) => option.id),
 		impairmentLabels: impairments.map((option) => option.label),
 		endangeredPersonIds: endangeredPersons.map((option) => option.id),
@@ -86,20 +88,15 @@ export const buildHistoryEntry = ({
 			postcode: vehicle.locationPostcode,
 			city: vehicle.locationCity
 		}),
-		incidentTypeLabels: incidentTypes.map((type) => type.label),
-		licensePlate: normalizeLicensePlate(vehicle.licensePlate, vehicle.licensePlateCountry),
+		incidentTypeLabels,
+		licensePlate,
 		licensePlateCountry: vehicle.licensePlateCountry,
 		vehicleType: vehicle.vehicleType,
 		make: vehicle.make,
 		color: vehicle.color,
 		notes: vehicle.notes,
-		impairmentLabels: resolveImpactOptions(IMPAIRMENT_OPTIONS, vehicle.impairmentIds).map(
-			(option) => option.label
-		),
-		endangeredPersonLabels: resolveImpactOptions(
-			ENDANGERED_PERSON_OPTIONS,
-			vehicle.endangeredPersonIds
-		).map((option) => option.label),
+		impairmentLabels: impairments.map((option) => option.label),
+		endangeredPersonLabels: endangeredPersons.map((option) => option.label),
 		endangeredPersonsNote: vehicle.endangeredPersonsNote,
 		...(fineEstimate ? { fineEstimate } : {}),
 		...(incident ? { incident } : {}),

@@ -15,7 +15,7 @@ test('Frühere Meldung zum selben Kennzeichen wird angezeigt, erwähnt und mitge
 	// Eindeutig je Worker, weil der Brevo-Mock über alle Worker geteilt wird.
 	const plate = `K-WW${300 + testInfo.parallelIndex}`;
 
-	await createHistoryEntry(page, plate);
+	await createHistoryEntry(page, plate, 'live');
 
 	await page.goto('/');
 	await chooseAppMode(page);
@@ -62,7 +62,7 @@ test('Ohne Haken wird die frühere Meldung nicht erwähnt', async ({ page }, tes
 	const testStartedAt = Date.now();
 	const plate = `K-XX${400 + testInfo.parallelIndex}`;
 
-	await createHistoryEntry(page, plate);
+	await createHistoryEntry(page, plate, 'live');
 	await page.goto('/');
 	await chooseAppMode(page);
 	await page.locator('#photo-pool-input').setInputFiles(FIXTURE);
@@ -86,4 +86,18 @@ test('Ohne Haken wird die frühere Meldung nicht erwähnt', async ({ page }, tes
 	for (const request of sent) {
 		expect(request.body?.textContent).not.toContain('Dieses Fahrzeug habe ich bereits');
 	}
+});
+
+test('Eine Demo-Sendung zählt nicht als frühere Meldung', async ({ page }, testInfo) => {
+	const plate = `K-DD${500 + testInfo.parallelIndex}`;
+
+	await createHistoryEntry(page, plate, 'demo');
+	await page.goto('/');
+	await chooseAppMode(page);
+	await page.locator('#photo-pool-input').setInputFiles(FIXTURE);
+	await expect(page.locator('[id^="locationStreet-"]')).toHaveValue('Domkloster');
+	await page.locator('input[id^="licensePlate-"]').fill(plate);
+
+	await expect(page.getByRole('combobox', { name: 'Fahrzeugart' })).toBeVisible();
+	await expect(page.getByText('Dieses Fahrzeug hast du bereits gemeldet:')).toHaveCount(0);
 });

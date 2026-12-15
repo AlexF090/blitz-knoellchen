@@ -10,8 +10,12 @@ const FIXTURE = path.join(__dirname, '../fixtures/photo-with-gps.jpg');
 
 // Erzeugt einen vollständigen, versendeten Historie-Eintrag über den normalen Formular-Flow —
 // es gibt keinen Server-Persistenz-Layer für Historie-Einträge (rein lokale IndexedDB), daher
-// lässt sich kein Fixture-Eintrag direkt "einschießen".
-export const createHistoryEntry = async (page: Page, licensePlate: string) => {
+// lässt sich kein Fixture-Eintrag direkt "einschießen". Der Brevo-Mock fängt auch den Live-Modus ab.
+export const createHistoryEntry = async (
+	page: Page,
+	licensePlate: string,
+	mode: 'demo' | 'live' = 'demo'
+) => {
 	await page.route('**/api/geocode**', (route) =>
 		route.fulfill({
 			json: {
@@ -21,7 +25,7 @@ export const createHistoryEntry = async (page: Page, licensePlate: string) => {
 	);
 
 	await page.goto('/');
-	await chooseAppMode(page);
+	await chooseAppMode(page, mode);
 
 	// Ab dem zweiten Aufruf in derselben Test-Session ist das Profil bereits aus IndexedDB
 	// gespeichert — das Formular zeigt es dann nur noch als Zusammenfassung statt als Eingabefelder.

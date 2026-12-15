@@ -1,4 +1,5 @@
 import { formatIsoDateDMY } from '#lib/format/germanDate.ts';
+import { ISO_DATE_PATTERN, TIME_OF_DAY_PATTERN } from '#lib/validation/dateTimePatterns.ts';
 
 /** Woher der Zeitpunkt einer früheren Meldung stammt. */
 export type PreviousReportTimeSource = 'incident' | 'photo' | 'submission';
@@ -18,8 +19,9 @@ export interface PreviousReport {
 
 /** Obergrenze für Meldungen, die der Server entgegennimmt. */
 export const MAX_PREVIOUS_REPORTS_ACCEPTED = 50;
+/** Obergrenze für Einträge, die der Server überhaupt prüft. */
+const MAX_PREVIOUS_REPORTS_INSPECTED = 500;
 const MAX_LOCATION_LENGTH = 200;
-const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/;
 const isSource = (value: unknown): value is PreviousReportTimeSource =>
 	value === 'incident' || value === 'photo' || value === 'submission';
 
@@ -27,7 +29,7 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 	typeof value === 'object' && value !== null && !Array.isArray(value);
 
 const isIsoCalendarDate = (value: unknown): value is string => {
-	if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+	if (typeof value !== 'string' || !ISO_DATE_PATTERN.test(value)) return false;
 	const [year, month, day] = value.split('-').map(Number);
 	const date = new Date(Date.UTC(year, month - 1, day));
 	return (
@@ -36,7 +38,7 @@ const isIsoCalendarDate = (value: unknown): value is string => {
 };
 
 const isTime = (value: unknown): value is string =>
-	typeof value === 'string' && TIME_PATTERN.test(value);
+	typeof value === 'string' && TIME_OF_DAY_PATTERN.test(value);
 
 /** Chronologischer Sortierschlüssel: Datum, dann Uhrzeit. */
 const sortKey = (report: PreviousReport): string => `${report.date}T${report.time ?? '00:00'}`;
@@ -48,12 +50,14 @@ export const sortPreviousReports = (reports: PreviousReport[]): PreviousReport[]
 /**
  * Prüft ungeprüfte Eingaben (z. B. vom Client) an der Trust-Boundary: Ungültige Einträge
  * fallen weg, Freitext wird auf eine Zeile und begrenzte Länge gekürzt, die Anzahl ist
- * begrenzt. Das Ergebnis ist chronologisch sortiert.
+ * begrenzt (die neuesten bleiben). Das Ergebnis ist chronologisch sortiert.
  */
 export const sanitizePreviousReports = (raw: unknown): PreviousReport[] => {
 	if (!Array.isArray(raw)) return [];
 	const reports: PreviousReport[] = [];
-	for (const item of raw.slice(0, MAX_PREVIOUS_REPORTS_ACCEPTED)) {
+	// Die Eingabe stammt vom Client: Ihre Länge begrenzt den Prüfaufwand, bevor sortiert wird. Der
+	// Client sendet chronologisch, die neuesten stehen also am Ende.
+	for (const item of raw.slice(-MAX_PREVIOUS_REPORTS_INSPECTED)) {
 		if (!isRecord(item) || !isIsoCalendarDate(item.date)) continue;
 		if (!isSource(item.source)) continue;
 		const time = isTime(item.time) ? item.time : undefined;
@@ -70,7 +74,8 @@ export const sanitizePreviousReports = (raw: unknown): PreviousReport[] => {
 			source: item.source
 		});
 	}
-	return sortPreviousReports(reports);
+	// Erst sortieren, dann kappen: Bei Überschreitung bleiben die neuesten Meldungen erhalten.
+	return sortPreviousReports(reports).slice(-MAX_PREVIOUS_REPORTS_ACCEPTED);
 };
 
 /** Zeitangabe einer Meldung für die Anzeige: „18:15 Uhr“ bzw. „18:15–19:40 Uhr“. */
