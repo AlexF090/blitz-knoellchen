@@ -3,7 +3,7 @@ import type { HistoryEntry } from '#lib/history/db.ts';
 import { createEmptyForm, createEmptyVehicle } from '#lib/validation/emptyForm.ts';
 import type { PhotoEntry, ReportFormData } from '#lib/validation/formSchema.ts';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { submitVehicleReports } from './submitVehicleReports';
+import { submitVehicleReports, type SubmitVehicleReportsInput } from './submitVehicleReports';
 
 const photo = (id: string): PhotoEntry => ({
 	id,
@@ -30,7 +30,11 @@ const formWith = (vehicles: ReportFormData['vehicles'], photos: PhotoEntry[]): R
 	photos
 });
 
-const run = (form: ReportFormData, send: (body: FormData) => Promise<boolean>) => {
+const run = (
+	form: ReportFormData,
+	send: (body: FormData) => Promise<boolean>,
+	findPreviousReports?: SubmitVehicleReportsInput['findPreviousReports']
+) => {
 	const saved: HistoryEntry[] = [];
 	let nextId = 0;
 
@@ -43,7 +47,9 @@ const run = (form: ReportFormData, send: (body: FormData) => Promise<boolean>) =
 			saved.push(entry);
 		},
 		createId: () => `entry-${++nextId}`,
-		now: () => 1700000000000
+		now: () => 1700000000000,
+		recipientEmail: 'demo@example.org',
+		findPreviousReports
 	});
 
 	return { results, saved };
@@ -171,7 +177,8 @@ describe('submitVehicleReports', () => {
 			send,
 			saveHistoryEntry: vi.fn().mockRejectedValue(new Error('QuotaExceededError')),
 			createId: () => 'entry',
-			now: () => 1700000000000
+			now: () => 1700000000000,
+			recipientEmail: 'demo@example.org'
 		});
 
 		expect(results.map((r) => r.ok)).toEqual([true, true]);
@@ -198,7 +205,8 @@ describe('submitVehicleReports', () => {
 				calls.push(`history:${entry.licensePlate}`);
 			},
 			createId: () => 'entry',
-			now: () => 1700000000000
+			now: () => 1700000000000,
+			recipientEmail: 'demo@example.org'
 		});
 
 		expect(calls).toEqual(['send:1', 'history:K-AB1234', 'send:2', 'history:K-CD5678']);
@@ -231,5 +239,66 @@ describe('submitVehicleReports', () => {
 			sent.filter((file): file is File => file instanceof File).map((file) => file.text())
 		);
 		expect(contents).toEqual(['p2', 'p5']);
+	});
+
+	it('speichert den vollständigen Vorfall samt versendetem Mailtext in der Historie', async () => {
+		const { results, saved } = run(
+			formWith([vehicleWith('v1', 'K AB 1234', [])], []),
+			vi.fn().mockResolvedValue(true)
+		);
+		await results;
+
+		expect(saved[0].incident).toMatchObject({
+			licensePlate: 'K-AB1234',
+			email: { recipient: 'demo@example.org', mode: 'demo' }
+		});
+		expect(saved[0].incident?.email.body).toContain('Kennzeichen: K AB 1234');
+		expect(saved[0].incident?.email.subject).toContain('Falschparken');
+	});
+
+	it('nennt frühere Meldungen nur mit Opt-in und schickt dieselben an den Server und in die Historie', async () => {
+		const previous = [
+			{
+				date: '2026-12-03',
+				time: '18:15',
+				location: 'Domkloster 4, 50667 Köln',
+				source: 'incident' as const
+			}
+		];
+		const send = vi.fn().mockResolvedValue(true);
+		const findPreviousReports = vi.fn().mockResolvedValue(previous);
+		const optedIn = { ...vehicleWith('v1', 'K-AB1234', []), mentionPreviousReports: true };
+		const notOptedIn = vehicleWith('v2', 'K-CD5678', []);
+
+		const { results, saved } = run(formWith([optedIn, notOptedIn], []), send, findPreviousReports);
+		await results;
+
+		expect(findPreviousReports).toHaveBeenCalledTimes(1);
+		const [first, second] = send.mock.calls.map(([body]) => body as FormData);
+		expect(JSON.parse(String(first.get('previousReports')))).toEqual(previous);
+		expect(second.get('previousReports')).toBeNull();
+		expect(saved[0].incident?.email.body).toContain('am 03.12.2026 um 18:15 Uhr');
+		expect(saved[1].incident?.email.body).not.toContain('bereits am');
+		expect(saved[0].incident?.mentionPreviousReports).toBe(true);
+	});
+
+	it('sendet trotzdem, wenn die früheren Meldungen nicht ermittelt werden können', async () => {
+		const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+		const failure = new Error('Datenbank nicht verfügbar');
+		const send = vi.fn().mockResolvedValue(true);
+		const findPreviousReports = vi.fn().mockRejectedValue(failure);
+		const optedIn = { ...vehicleWith('v1', 'K-AB1234', []), mentionPreviousReports: true };
+
+		const { results, saved } = run(formWith([optedIn], []), send, findPreviousReports);
+		const resolved = await results;
+
+		expect(resolved.map((r) => r.ok)).toEqual([true]);
+		expect(consoleError).toHaveBeenCalledWith(
+			'Frühere Meldungen konnten nicht ermittelt werden',
+			failure
+		);
+		const body = send.mock.calls[0][0] as FormData;
+		expect(body.get('previousReports')).toBeNull();
+		expect(saved[0].incident?.email.body).not.toContain('bereits am');
 	});
 });

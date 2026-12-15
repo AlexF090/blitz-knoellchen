@@ -4,6 +4,7 @@ import {
 	IMPAIRMENT_OPTIONS,
 	resolveImpactOptions
 } from '#lib/config/impactOptions.ts';
+import type { PreviousReport } from '#lib/history/previousReport.ts';
 import { applyTimeModeWording } from '#lib/email/timeModeWording.ts';
 import type { ProfileFields, VehicleEntry } from '#lib/validation/formSchema.ts';
 
@@ -24,6 +25,8 @@ export interface BuildEmailTemplateInputOptions {
 	photoCount: number;
 	vehicleIndex: number;
 	vehicleTotal: number;
+	/** Frühere Meldungen, die in der E-Mail genannt werden sollen; leer = nicht erwähnen. */
+	previousReports?: PreviousReport[];
 }
 
 /** Flacht Profil- und Fahrzeugdaten zu der von der E-Mail-Vorlage erwarteten Struktur ab. */
@@ -62,6 +65,7 @@ export const buildEmailTemplateInput = (
 		opts.vehicle.endangeredPersonIds
 	).map((option) => option.emailText),
 	endangeredPersonsNote: opts.vehicle.endangeredPersonsNote,
+	previousReports: opts.previousReports,
 	photoCount: opts.photoCount,
 	vehicleIndex: opts.vehicleIndex,
 	vehicleTotal: opts.vehicleTotal

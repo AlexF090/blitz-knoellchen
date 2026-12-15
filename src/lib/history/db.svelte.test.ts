@@ -55,6 +55,7 @@ const makeVehicle = (overrides: Partial<VehicleEntry> = {}): VehicleEntry => ({
 	locationHouseNumber: '4',
 	locationPostcode: '50667',
 	locationCity: 'Köln',
+	mentionPreviousReports: false,
 	...overrides
 });
 

@@ -1,5 +1,6 @@
 import { buildEmailBody } from '#lib/email/buildEmailBody.ts';
 import type { IncidentFines } from '#lib/fines/estimateFine.ts';
+import type { PreviousReport } from '#lib/history/previousReport.ts';
 
 /**
  * Eine auswählbare Verstoßart mit Formular-Label und E-Mail-Satz.
@@ -51,6 +52,8 @@ export interface EmailTemplateInput {
 	/** Nominalphrasen der gefährdeten Personengruppen für eine Aufzählung. */
 	endangeredPersons?: string[];
 	endangeredPersonsNote?: string;
+	/** Frühere Meldungen gegen dasselbe Fahrzeug; nur gesetzt, wenn der Melder sie nennen will. */
+	previousReports?: PreviousReport[];
 	photoCount: number;
 	vehicleIndex?: number;
 	vehicleTotal?: number;

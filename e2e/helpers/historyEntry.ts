@@ -39,7 +39,7 @@ export const createHistoryEntry = async (page: Page, licensePlate: string) => {
 	await expect(page.locator('[id^="locationStreet-"]')).toHaveValue('Domkloster');
 
 	await page.getByLabel('Halten/Parken auf dem Gehweg').check();
-	await page.getByLabel('Kennzeichen').fill(licensePlate);
+	await page.locator('input[id^="licensePlate-"]').fill(licensePlate);
 	await page.getByLabel('Fahrzeugart').selectOption('PKW');
 	await page.getByRole('button', { name: 'Unbekannt', exact: true }).click();
 	await page.getByLabel('Farbe').fill('Rot');

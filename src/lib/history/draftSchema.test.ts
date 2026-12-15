@@ -44,6 +44,22 @@ describe('parseStoredDraft', () => {
 		expect(vehicle?.endangeredPersonsNote).toBe('');
 	});
 
+	it('behandelt ein fehlendes Feld zu früheren Meldungen in alten Entwürfen als false', () => {
+		const vehicle = parseStoredDraft(makeDraft(), NOW, MAX_AGE)?.vehicles[0];
+		expect(vehicle?.mentionPreviousReports).toBe(false);
+	});
+
+	it('behält ein gesetztes mentionPreviousReports und verwirft Nicht-Booleans', () => {
+		const parse = (value: unknown) =>
+			parseStoredDraft(
+				makeDraft({ vehicles: [makeVehicle({ mentionPreviousReports: value })] }),
+				NOW,
+				MAX_AGE
+			)?.vehicles[0].mentionPreviousReports;
+		expect(parse(true)).toBe(true);
+		expect(parse('ja')).toBe(false);
+	});
+
 	it('übernimmt bekannte ids und die Notiz, verwirft unbekannte und doppelte ids', () => {
 		const raw = makeDraft({
 			vehicles: [
@@ -63,7 +79,12 @@ describe('parseStoredDraft', () => {
 	it('liefert Fahrzeuge und Fotos eines gültigen Entwurfs', () => {
 		const raw = makeDraft({
 			vehicles: [
-				makeVehicle({ impairmentIds: [], endangeredPersonIds: [], endangeredPersonsNote: '' })
+				makeVehicle({
+					impairmentIds: [],
+					endangeredPersonIds: [],
+					endangeredPersonsNote: '',
+					mentionPreviousReports: false
+				})
 			]
 		});
 		const draft = parseStoredDraft(raw, NOW, MAX_AGE);

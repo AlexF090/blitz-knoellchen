@@ -1,5 +1,10 @@
 import type { FineRange } from '#lib/fines/estimateFine.ts';
-import type { HistoryEntry, UserProfile } from '#lib/history/db.ts';
+import type {
+	HistoryEntry,
+	HistoryIncident,
+	HistorySentEmail,
+	UserProfile
+} from '#lib/history/db.ts';
 import { blobToDataUrl, dataUrlToBlob, isBase64DataUrl } from '#lib/backup/blobBase64.ts';
 
 /** Kennung, an der eine Sicherungsdatei erkannt wird. */
@@ -54,6 +59,52 @@ const isUserProfile = (value: unknown): value is UserProfile =>
 	isString(value.email) &&
 	isOptional(value.phone, isString);
 
+const TIME_OF_DAY_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/;
+const ISO_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+
+const isGps = (value: unknown): boolean =>
+	isRecord(value) && Number.isFinite(value.lat) && Number.isFinite(value.lon);
+
+const isIncidentLocation = (value: unknown): boolean =>
+	isRecord(value) &&
+	isString(value.street) &&
+	isOptional(value.houseNumber, isString) &&
+	isString(value.postcode) &&
+	isString(value.city) &&
+	isOptional(value.gps, isGps);
+
+const isSentEmail = (value: unknown): value is HistorySentEmail =>
+	isRecord(value) &&
+	isString(value.recipient) &&
+	(value.mode === 'demo' || value.mode === 'live') &&
+	isString(value.subject) &&
+	isString(value.body);
+
+const isHistoryIncident = (value: unknown): value is HistoryIncident =>
+	isRecord(value) &&
+	(value.timeMode === 'halteverstoss' || value.timeMode === 'parkverstoss') &&
+	isString(value.date) &&
+	ISO_DATE_PATTERN.test(value.date) &&
+	isString(value.time) &&
+	TIME_OF_DAY_PATTERN.test(value.time) &&
+	isOptional(value.endTime, (endTime) => isString(endTime) && TIME_OF_DAY_PATTERN.test(endTime)) &&
+	isIncidentLocation(value.location) &&
+	isString(value.licensePlateCountry) &&
+	isString(value.licensePlate) &&
+	isString(value.vehicleType) &&
+	isString(value.make) &&
+	isString(value.color) &&
+	isStringArray(value.incidentTypeIds) &&
+	isStringArray(value.incidentTypeLabels) &&
+	isStringArray(value.impairmentIds) &&
+	isStringArray(value.impairmentLabels) &&
+	isStringArray(value.endangeredPersonIds) &&
+	isStringArray(value.endangeredPersonLabels) &&
+	isOptional(value.notes, isString) &&
+	isOptional(value.endangeredPersonsNote, isString) &&
+	typeof value.mentionPreviousReports === 'boolean' &&
+	isSentEmail(value.email);
+
 const isSerializedEntry = (value: unknown): value is SerializedHistoryEntry =>
 	isRecord(value) &&
 	isString(value.id) &&
@@ -74,6 +125,7 @@ const isSerializedEntry = (value: unknown): value is SerializedHistoryEntry =>
 	isOptional(value.endangeredPersonLabels, isStringArray) &&
 	isOptional(value.endangeredPersonsNote, isString) &&
 	isOptional(value.fineEstimate, isFineRange) &&
+	isOptional(value.incident, isHistoryIncident) &&
 	Array.isArray(value.thumbnails) &&
 	value.thumbnails.every(isBase64DataUrl);
 

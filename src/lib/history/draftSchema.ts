@@ -90,7 +90,9 @@ export const parseStoredDraft = (
 		impairmentIds: knownIds(vehicle.impairmentIds, IMPAIRMENT_OPTIONS),
 		endangeredPersonIds: knownIds(vehicle.endangeredPersonIds, ENDANGERED_PERSON_OPTIONS),
 		endangeredPersonsNote:
-			typeof vehicle.endangeredPersonsNote === 'string' ? vehicle.endangeredPersonsNote : ''
+			typeof vehicle.endangeredPersonsNote === 'string' ? vehicle.endangeredPersonsNote : '',
+		// Ältere Entwürfe kennen das Feld nicht; nur ein ausdrückliches true bleibt erhalten.
+		mentionPreviousReports: vehicle.mentionPreviousReports === true
 	}));
 
 	return {

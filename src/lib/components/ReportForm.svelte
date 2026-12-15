@@ -5,7 +5,7 @@
 	 */
 	import { resolve } from '$app/paths';
 	import { appMode } from '#lib/appMode.svelte.ts';
-	import { formatFineRange, sumFineRanges } from '#lib/fines/estimateFine.ts';
+	import { estimateFees, sumFineEstimatesWithFees } from '#lib/fines/estimateFees.ts';
 	import { estimateVehicleFine } from '#lib/fines/estimateVehicleFine.ts';
 	import { CITIES } from '#lib/config/cities.ts';
 	import { appendCoordinatesNote } from '#lib/geocode/appendCoordinatesNote.ts';
@@ -16,10 +16,13 @@
 		addEntry,
 		clearDraft,
 		getDraft,
+		listEntries,
 		saveDraft,
 		type DraftFormData,
+		type HistoryEntry,
 		type LoadedDraft
 	} from '#lib/history/db.ts';
+	import { createPreviousReportFinder } from '#lib/history/findPreviousReports.ts';
 	import { createDraftAutosave, DRAFT_AUTOSAVE_DELAY_MS } from '#lib/history/draftAutosave.ts';
 	import { transitionDuration } from '#lib/motion/reducedMotion.ts';
 	import { decideAutoAssignment } from '#lib/photo/autoAssign.ts';
@@ -51,6 +54,7 @@
 	import { tick } from 'svelte';
 	import { fly } from 'svelte/transition';
 	import ConfirmDialog from './ConfirmDialog.svelte';
+	import FineBreakdown from './FineBreakdown.svelte';
 	import SubmitConfirmDialog from './SubmitConfirmDialog.svelte';
 	import DraftResumeBanner from './DraftResumeBanner.svelte';
 	import PhotoPool from './PhotoPool.svelte';
@@ -76,7 +80,7 @@
 	let form = $state<ReportFormData>(createEmptyForm());
 	// Jedes Fahrzeug ist eine eigene Anzeige: Hier werden die Schätzungen addiert.
 	const vehicleFineEstimates = $derived(
-		form.vehicles.map((vehicle) => estimateVehicleFine(vehicle, city.incidentTypes))
+		form.vehicles.map((vehicle) => estimateFees(estimateVehicleFine(vehicle, city.incidentTypes)))
 	);
 	let errors = $state<FormErrors>({});
 	let photosCardElement = $state<HTMLDivElement | undefined>(undefined);
@@ -110,6 +114,9 @@
 	let pendingDraft = $state.raw<LoadedDraft | undefined>(undefined);
 	let discardDialog = $state<HTMLDialogElement | undefined>(undefined);
 	let resetDialog = $state<HTMLDialogElement | undefined>(undefined);
+	let removePhotoDialog = $state<HTMLDialogElement | undefined>(undefined);
+	/** Foto, dessen Entfernen gerade bestätigt werden soll. */
+	let photoToRemove = $state.raw<PhotoEntry | null>(null);
 	let successDialog = $state<HTMLDialogElement | undefined>(undefined);
 	let submitConfirmDialog = $state<HTMLDialogElement | undefined>(undefined);
 	let successCount = $state(0);
@@ -122,6 +129,20 @@
 		if (photoProcessing) return 'Fotos werden noch verarbeitet …';
 		return null;
 	});
+
+	/** Bisher gesendete Anzeigen, einmal geladen, um frühere Meldungen zum Fahrzeug zu finden. */
+	let historyEntries = $state<HistoryEntry[]>([]);
+	const previousReportFinder = createPreviousReportFinder();
+
+	const loadHistoryEntries = async () => {
+		try {
+			historyEntries = await listEntries();
+		} catch (error) {
+			// Ohne Historie entfällt nur der Hinweis auf frühere Meldungen.
+			console.error('Historie konnte nicht für den Wiederholungshinweis geladen werden', error);
+		}
+	};
+	$effect(() => void loadHistoryEntries());
 
 	// Profil und Entwurf laden gemeinsam, bevor irgendetwas vom Formular gerendert wird (s.
 	// formReady-Gate im Markup) — sonst blitzt „Deine Angaben“ erst leer im Bearbeiten-Modus auf
@@ -432,11 +453,45 @@
 		}
 	};
 
-	/** Entfernt ein Foto aus dem Pool und aus der Auswahl aller Fahrzeuge. */
+	/**
+	 * Entfernt ein Foto aus dem Pool. Ist es einem Fahrzeug zugeordnet, fragt zuerst ein Dialog
+	 * nach: Das Foto wäre sonst samt Zuordnung verloren. Nicht zugeordnete Fotos lassen sich
+	 * jederzeit erneut hinzufügen und gehen deshalb ohne Rückfrage.
+	 */
 	const onRemovePhoto = (photoId: string) => {
+		if (!usageCounts[photoId]) {
+			removePhoto(photoId);
+			return;
+		}
+		photoToRemove = form.photos.find((photo) => photo.id === photoId) ?? null;
+		removePhotoDialog?.showModal();
+	};
+
+	/** Führt das bestätigte Entfernen des Fotos aus. */
+	const confirmRemovePhoto = () => {
+		const photo = photoToRemove;
+		removePhotoDialog?.close();
+		if (photo) removePhoto(photo.id);
+	};
+
+	/** Entfernt ein Foto aus dem Pool und aus der Auswahl aller Fahrzeuge. */
+	const removePhoto = (photoId: string) => {
 		form.photos = form.photos.filter((photo) => photo.id !== photoId);
 		for (const vehicle of form.vehicles) {
 			vehicle.photoIds = vehicle.photoIds.filter((id) => id !== photoId);
+		}
+	};
+
+	/**
+	 * Ersetzt ein Foto im Pool durch eine bearbeitete Fassung mit eigener id und übernimmt sie in
+	 * die Auswahl aller Fahrzeuge, die das alte Foto enthielten.
+	 */
+	const replacePhoto = (previousPhotoId: string, replacement: PhotoEntry) => {
+		form.photos = form.photos.map((photo) => (photo.id === previousPhotoId ? replacement : photo));
+		for (const vehicle of form.vehicles) {
+			vehicle.photoIds = vehicle.photoIds.map((id) =>
+				id === previousPhotoId ? replacement.id : id
+			);
 		}
 	};
 
@@ -594,10 +649,15 @@
 				send: sendVehicleReport,
 				saveHistoryEntry: addEntry,
 				createId: () => crypto.randomUUID(),
-				now: Date.now
+				now: Date.now,
+				recipientEmail,
+				// Die beim Öffnen geladene Historie: Meldungen dieses Versands zählen nicht mit.
+				findPreviousReports: (plate, country) =>
+					previousReportFinder.find(historyEntries, plate, country)
 			});
 
 			sendResults = results;
+			await loadHistoryEntries();
 
 			const failedCount = results.filter((r) => !r.ok).length;
 			if (failedCount === results.length) {
@@ -728,6 +788,8 @@
 							}}
 							{city}
 							{recipientEmail}
+							{historyEntries}
+							{previousReportFinder}
 							bind:open={
 								() => !collapsedVehicles[vehicle.id],
 								(isOpen) => (collapsedVehicles[vehicle.id] = !isOpen)
@@ -737,6 +799,7 @@
 							onPhotoToggled={(photoId, selected) => {
 								if (selected) startPhotoExifApplication(vehicle, photoId);
 							}}
+							onPhotoReplaced={replacePhoto}
 						/>
 					</div>
 				{/each}
@@ -750,15 +813,19 @@
 
 	<div class="mt-4 border-t border-border pt-4">
 		{#if form.vehicles.length > 1 && vehicleFineEstimates.some(Boolean)}
-			<p class="mx-auto mb-3 max-w-md text-lg text-ink lg:max-w-5xl">
-				Geschätztes Bußgeld aller Vorfälle:
-				<strong class="font-semibold">
-					{formatFineRange(sumFineRanges(vehicleFineEstimates))}
-				</strong>
-				<a href="{resolve('/faq')}#bussgeld" class="text-base text-ink-muted underline">
-					(ohne Gewähr)
-				</a>
-			</p>
+			<div class="mx-auto mb-3 max-w-md lg:max-w-5xl">
+				<h2 class="text-lg font-semibold text-ink">Geschätzte Kosten aller Vorfälle</h2>
+				<FineBreakdown
+					estimate={sumFineEstimatesWithFees(vehicleFineEstimates)}
+					fineLabel="Bußgelder"
+				>
+					{#snippet disclaimer()}
+						<a href="{resolve('/faq')}#bussgeld" class="text-base text-ink-muted underline">
+							(ohne Gewähr)
+						</a>
+					{/snippet}
+				</FineBreakdown>
+			</div>
 		{/if}
 		{#if actionsDisabledReason}
 			<p
@@ -814,6 +881,30 @@
 		</button>
 		<button type="button" onclick={confirmReset} class="flex-1 {buttonDestructive}">
 			Zurücksetzen
+		</button>
+	{/snippet}
+</ConfirmDialog>
+
+<ConfirmDialog
+	bind:dialog={removePhotoDialog}
+	titleId="remove-photo-dialog-title"
+	title="Foto entfernen?"
+	onclose={() => (photoToRemove = null)}
+>
+	<p class="mt-1 text-lg text-ink-muted">
+		{photoToRemove?.fileName ?? 'Das Foto'} wird aus der Auswahl aller Fahrzeuge/Vorgänge und aus der
+		Anzeige entfernt.
+	</p>
+	{#snippet actions()}
+		<button
+			type="button"
+			onclick={() => removePhotoDialog?.close()}
+			class="flex-1 {buttonSecondary}"
+		>
+			Abbrechen
+		</button>
+		<button type="button" onclick={confirmRemovePhoto} class="flex-1 {buttonDestructive}">
+			Entfernen
 		</button>
 	{/snippet}
 </ConfirmDialog>

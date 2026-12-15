@@ -3,6 +3,48 @@ import { joinPhotoBlobs, parseStoredDraft } from './draftSchema';
 import type { FineRange } from '#lib/fines/estimateFine.ts';
 import type { PhotoEntry, VehicleEntry } from '#lib/validation/formSchema.ts';
 
+/** Die gesendete E-Mail einer Anzeige, so wie sie an die Bußgeldstelle ging. */
+export interface HistorySentEmail {
+	recipient: string;
+	mode: 'demo' | 'live';
+	subject: string;
+	body: string;
+}
+
+/** Der vollständige Vorfall zum Versandzeitpunkt; fehlt bei Einträgen älterer App-Versionen. */
+export interface HistoryIncident {
+	timeMode: 'halteverstoss' | 'parkverstoss';
+	/** Tatdatum als ISO-Datum (JJJJ-MM-TT). */
+	date: string;
+	time: string;
+	/** Nur bei einem Parkverstoß. */
+	endTime?: string;
+	location: {
+		street: string;
+		houseNumber?: string;
+		postcode: string;
+		city: string;
+		/** GPS-Position des ersten Fotos, falls vorhanden. */
+		gps?: { lat: number; lon: number };
+	};
+	licensePlateCountry: string;
+	/** Normalisiert (z. B. „K-AB1234“). */
+	licensePlate: string;
+	vehicleType: string;
+	make: string;
+	color: string;
+	incidentTypeIds: string[];
+	incidentTypeLabels: string[];
+	impairmentIds: string[];
+	impairmentLabels: string[];
+	endangeredPersonIds: string[];
+	endangeredPersonLabels: string[];
+	notes?: string;
+	endangeredPersonsNote?: string;
+	mentionPreviousReports: boolean;
+	email: HistorySentEmail;
+}
+
 /** Eine abgesendete Anzeige, wie sie in der lokalen Historie gespeichert wird. */
 export interface HistoryEntry {
 	id: string;
@@ -24,6 +66,8 @@ export interface HistoryEntry {
 	endangeredPersonsNote?: string;
 	/** Geschätztes Bußgeld zum Zeitpunkt des Versands; fehlt bei Einträgen älterer Versionen. */
 	fineEstimate?: FineRange;
+	/** Alle Angaben zum Vorfall samt Mailtext; die flachen Felder oben bleiben für alte Einträge. */
+	incident?: HistoryIncident;
 	thumbnails: Blob[];
 }
 

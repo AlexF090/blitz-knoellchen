@@ -209,6 +209,8 @@ describe('buildSubmitSummaryRows', () => {
 			'Datum / Uhrzeit',
 			'Art des Verstoßes',
 			'Geschätztes Bußgeld',
+			'Gebühren und Auslagen',
+			'Geschätzt insgesamt',
 			'Fotos'
 		]);
 	});
@@ -252,14 +254,17 @@ describe('Abschnitts-Zusammenfassungen', () => {
 	});
 });
 
-describe('Bußgeld-Zeile', () => {
-	it('steht nur in der Zusammenfassung vor dem Absenden und nur bei gewähltem Verstoß', () => {
+describe('Bußgeld-Zeilen', () => {
+	const findFineRow = (rows: { label: string; value: string }[], label: string) =>
+		rows.find((row) => row.label === label)?.value;
+
+	it('stehen nur in der Zusammenfassung vor dem Absenden und nur bei gewähltem Verstoß', () => {
 		const vehicle = makeVehicle({ incidentTypeIds: ['gehweg'], timeMode: 'parkverstoss' });
-		expect(
-			buildSubmitSummaryRows(vehicle, incidentTypes).find(
-				(row) => row.label === 'Geschätztes Bußgeld'
-			)?.value
-		).toBe('ca. 25 € (ohne Gewähr)');
+		const rows = buildSubmitSummaryRows(vehicle, incidentTypes);
+		// 25 € liegt unter der Grenze von 55 €: keine Gebühren.
+		expect(findFineRow(rows, 'Geschätztes Bußgeld')).toBe('ca. 25 €');
+		expect(findFineRow(rows, 'Gebühren und Auslagen')).toBe('keine (Verwarnungsgeld bis 55 €)');
+		expect(findFineRow(rows, 'Geschätzt insgesamt')).toBe('ca. 25 € (ohne Gewähr)');
 		expect(
 			buildVehicleSummaryRows(vehicle, incidentTypes, { includeEmpty: true }).find(
 				(row) => row.label === 'Geschätztes Bußgeld'
@@ -270,5 +275,14 @@ describe('Bußgeld-Zeile', () => {
 				(row) => row.label === 'Geschätztes Bußgeld'
 			)
 		).toBeUndefined();
+	});
+
+	it('rechnen Gebühr und Auslagen ab 56 € Bußgeld mit', () => {
+		const vehicle = makeVehicle({ incidentTypeIds: ['gehweg'], timeMode: 'parkverstoss' });
+		const rows = buildSubmitSummaryRows(vehicle, [
+			{ ...incidentTypes[0], fines: { parking: { base: 70 } } }
+		]);
+		expect(findFineRow(rows, 'Gebühren und Auslagen')).toBe('25 € + 3,50 € = 28,50 €');
+		expect(findFineRow(rows, 'Geschätzt insgesamt')).toBe('ca. 98,50 € (ohne Gewähr)');
 	});
 });

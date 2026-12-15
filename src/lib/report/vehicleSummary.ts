@@ -6,16 +6,21 @@ import {
 } from '#lib/config/impactOptions.ts';
 import { formatIsoDateDMY, formatTimeRange } from '#lib/format/germanDate.ts';
 import { formatAddress } from '#lib/geocode/formatAddress.ts';
-import { formatFineRange } from '#lib/fines/estimateFine.ts';
+import { estimateFees } from '#lib/fines/estimateFees.ts';
+import { formatFineBreakdown } from '#lib/fines/formatFees.ts';
 import { estimateVehicleFine } from '#lib/fines/estimateVehicleFine.ts';
 import type { VehicleEntry } from '#lib/validation/formSchema.ts';
 
-/** Zeile mit dem geschätzten Bußgeld; leer ohne gewählten Verstoß. */
+/** Zeilen für Bußgeld, Gebühren samt Auslagen und Gesamtbetrag; leer ohne gewählten Verstoß. */
 const buildFineRows = (vehicle: VehicleEntry, incidentTypes: IncidentType[]): SummaryRow[] => {
-	const fineEstimate = estimateVehicleFine(vehicle, incidentTypes);
-	return fineEstimate
-		? [{ label: 'Geschätztes Bußgeld', value: `${formatFineRange(fineEstimate)} (ohne Gewähr)` }]
-		: [];
+	const estimate = estimateFees(estimateVehicleFine(vehicle, incidentTypes));
+	if (!estimate) return [];
+	const breakdown = formatFineBreakdown(estimate);
+	return [
+		{ label: 'Geschätztes Bußgeld', value: breakdown.fine },
+		{ label: 'Gebühren und Auslagen', value: breakdown.fees },
+		{ label: 'Geschätzt insgesamt', value: `${breakdown.total} (ohne Gewähr)` }
+	];
 };
 
 /** Eine Beschriftung/Wert-Zeile der Fahrzeug-Zusammenfassung. */

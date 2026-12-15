@@ -8,6 +8,7 @@
 		buildEmailTemplateInput,
 		resolveVehicleIncidentTypes
 	} from '#lib/email/buildEmailTemplateInput.ts';
+	import type { PreviousReport } from '#lib/history/previousReport.ts';
 	import { blobSrc } from '#lib/photo/blobSrc.ts';
 	import { buttonSecondary } from '#lib/ui/buttonStyles.ts';
 	import type { PhotoEntry, ProfileFields, VehicleEntry } from '#lib/validation/formSchema.ts';
@@ -25,6 +26,8 @@
 		city: City;
 		profile: ProfileFields;
 		recipientEmail: string;
+		/** Frühere Meldungen zum Fahrzeug; die E-Mail nennt sie nur mit Opt-in des Melders. */
+		previousReports?: PreviousReport[];
 		/**
 		 * Leer = alle Pflichtfelder ausgefüllt; sonst wird statt der Vorschau aufgelistet, was
 		 * fehlt.
@@ -41,6 +44,7 @@
 		city,
 		profile,
 		recipientEmail,
+		previousReports = [],
 		missingFieldMessages
 	}: Props = $props();
 
@@ -62,7 +66,8 @@
 				incidentTypes: resolveVehicleIncidentTypes(city, vehicle),
 				photoCount: vehicle.photoIds.length,
 				vehicleIndex: index + 1,
-				vehicleTotal: total
+				vehicleTotal: total,
+				previousReports: vehicle.mentionPreviousReports ? previousReports : []
 			})
 		);
 	});

@@ -23,7 +23,8 @@ export const createEmptyVehicle = (id: string = crypto.randomUUID()): VehicleEnt
 	locationStreet: '',
 	locationHouseNumber: '',
 	locationPostcode: '',
-	locationCity: ''
+	locationCity: '',
+	mentionPreviousReports: false
 });
 
 /** Erzeugt ein leeres Anzeigen-Formular, noch ohne Fahrzeuge und Fotos. */

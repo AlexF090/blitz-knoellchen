@@ -143,7 +143,8 @@
 			<h2>6. Lokale Speicherung auf deinem Gerät</h2>
 			<p>
 				Damit du bereits versendete Anzeigen nachschlagen kannst, speichert die App in der Historie
-				ein komprimiertes Vorschaubild sowie die Eckdaten der Anzeige lokal in der
+				ein komprimiertes Vorschaubild sowie alle Angaben zum Vorfall (Tatzeit, Tatort, Fahrzeug,
+				Verstöße, Notizen) samt dem versendeten E-Mail-Text lokal in der
 				<em>IndexedDB</em> deines Browsers – nicht auf einem Server. Dein Name, deine Anschrift,
 				E-Mail-Adresse und ggf. Telefonnummer werden zusätzlich als Profil in derselben
 				<em>IndexedDB</em> hinterlegt, damit das Formular beim nächsten Öffnen automatisch

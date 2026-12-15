@@ -99,4 +99,106 @@ describe('buildHistoryEntry', () => {
 
 		expect(entry).not.toHaveProperty('fineEstimate');
 	});
+
+	describe('incident', () => {
+		const sentEmail = {
+			recipient: 'bussgeld@example.org',
+			mode: 'live' as const,
+			subject: 'Betreff',
+			body: 'Text'
+		};
+		const gehweg = CITIES.koeln.incidentTypes.filter((type) => type.id === 'gehweg');
+		const build = (vehicle: ReturnType<typeof createEmptyVehicle>, withEmail = true) =>
+			buildHistoryEntry({
+				id: 'entry-5',
+				timestamp: 1700000000000,
+				firstName: 'Max',
+				lastName: 'Mustermann',
+				vehicle,
+				incidentTypes: gehweg,
+				photos: [
+					{
+						id: 'p1',
+						blob: new Blob(['x']),
+						fileName: 'a.jpg',
+						gps: { lat: 50.94, lon: 6.96 },
+						date: null,
+						time: null
+					}
+				],
+				sentEmail: withEmail ? sentEmail : undefined
+			});
+
+		it('speichert alle Angaben zum Vorfall samt Mailtext', () => {
+			const { incident } = build({
+				...createEmptyVehicle('v'),
+				licensePlate: 'K AB 1234',
+				vehicleType: 'PKW',
+				make: 'VW',
+				color: 'Rot',
+				incidentTypeIds: ['gehweg'],
+				impairmentIds: ['gehweg-blockiert'],
+				endangeredPersonIds: ['kinder-schulweg'],
+				endangeredPersonsNote: 'Grundschule',
+				notes: 'Lange gestanden',
+				date: '2026-12-03',
+				time: '18:15',
+				locationStreet: 'Domkloster',
+				locationHouseNumber: '4',
+				locationPostcode: '50667',
+				locationCity: 'Köln',
+				mentionPreviousReports: true
+			});
+
+			expect(incident).toEqual({
+				timeMode: 'halteverstoss',
+				date: '2026-12-03',
+				time: '18:15',
+				location: {
+					street: 'Domkloster',
+					houseNumber: '4',
+					postcode: '50667',
+					city: 'Köln',
+					gps: { lat: 50.94, lon: 6.96 }
+				},
+				licensePlateCountry: 'D',
+				licensePlate: 'K-AB1234',
+				vehicleType: 'PKW',
+				make: 'VW',
+				color: 'Rot',
+				incidentTypeIds: ['gehweg'],
+				incidentTypeLabels: [gehweg[0].label],
+				impairmentIds: ['gehweg-blockiert'],
+				impairmentLabels: ['Gehweg vollständig blockiert'],
+				endangeredPersonIds: ['kinder-schulweg'],
+				endangeredPersonLabels: ['Kinder auf dem Schulweg'],
+				notes: 'Lange gestanden',
+				endangeredPersonsNote: 'Grundschule',
+				mentionPreviousReports: true,
+				email: sentEmail
+			});
+		});
+
+		it('speichert bei einem Parkverstoß die Endzeit, bei einem Halteverstoß nicht', () => {
+			const parking = build({
+				...createEmptyVehicle('v'),
+				timeMode: 'parkverstoss',
+				time: '18:15',
+				endTime: '19:40'
+			});
+			const stopping = build({
+				...createEmptyVehicle('v'),
+				timeMode: 'halteverstoss',
+				time: '18:15',
+				endTime: '19:40'
+			});
+
+			expect(parking.incident?.endTime).toBe('19:40');
+			expect(stopping.incident).not.toHaveProperty('endTime');
+		});
+
+		it('lässt den Vorfall ohne versendete E-Mail weg', () => {
+			expect(build(createEmptyVehicle('v'), false)).not.toHaveProperty('incident');
+		});
+	});
 });

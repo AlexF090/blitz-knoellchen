@@ -88,7 +88,8 @@ export const POST: RequestHandler = async ({ request, getClientAddress }) => {
 			incidentTypes,
 			photoCount: photos.length,
 			vehicleIndex,
-			vehicleTotal
+			vehicleTotal,
+			previousReports: parsed.previousReports
 		})
 	);
 

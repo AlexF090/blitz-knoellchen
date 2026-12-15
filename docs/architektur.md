@@ -120,6 +120,44 @@ komprimiertes Foto-Thumbnail gespeichert, nie das Originalfoto. Das Nutzerprofil
 Adresse, E-Mail) liegt separat im Store `profile` derselben IndexedDB
 (`src/lib/profile/profileStore.svelte.ts`), damit es beim nächsten Öffnen sofort vorausgefüllt ist.
 
+### Historie speichert den vollständigen Vorfall
+
+`HistoryEntry.incident` (optional, keine DB-Migration, DB-Version bleibt) hält zum Versandzeitpunkt
+alle Angaben zum Vorfall fest: Tatzeit (`timeMode`, `date`, `time`, `endTime`), strukturierten Ort
+samt GPS des ersten Fotos, Kennzeichen (normalisiert), Fahrzeugart, Marke, Farbe, Verstöße,
+Behinderung und gefährdete Personen (jeweils ids und Beschriftungen), Notizen,
+`mentionPreviousReports` sowie Empfänger, Modus, Betreff und Mailtext der versendeten E-Mail.
+Wozu: der Wiederholungshinweis (unten), ein Nachweis, was genau gesendet wurde, und ein späterer
+Export. Den Mailtext erzeugt `submitVehicleReports` mit denselben Funktionen wie der Server
+(`buildEmailTemplateInput` + `city.buildEmailBody` + `withAttachmentSpacing`). Die flachen Felder
+bleiben für ältere Einträge und die bestehende Anzeige. Alles bleibt lokal; die
+Sicherungsdatei (`backupSchema.ts`) validiert und überträgt das Feld, ältere Sicherungen ohne das
+Feld bleiben gültig, und die Datenschutzerklärung nennt es.
+
+### Wiederholungshinweis aus der lokalen Historie
+
+Wird ein Fahrzeug erfasst, das bereits in der Historie steht (gleiches Kennzeichen und Land nach
+`normalizeLicensePlate`, leeres Land = D), zeigt `VehicleDetailsFieldset` unter dem Kennzeichen
+die früheren Meldungen und eine Opt-in-Checkbox „Frühere Anzeigen in der Meldung erwähnen“.
+Hintergrund: Bei Wiederholung kann die Behörde das Bußgeld nach § 17 Abs. 3 OWiG erhöhen, und die
+Bußgeldstelle erkennt Wiederholungen bei Parkverstößen nicht zuverlässig selbst. Die Schätzung
+rechnet bewusst keinen Aufschlag ein.
+
+- **Quelle:** `src/lib/history/findPreviousReports.ts`. Die Historie wird einmal beim Öffnen des
+  Formulars (und nach einem Versand) geladen und im Speicher gefiltert. Zeitpunkt je Meldung:
+  `incident.date/time/endTime`, sonst die EXIF-Aufnahmezeit (`parseExif`) der gespeicherten Fotos,
+  sonst der Versandtag („gemeldet am …“). EXIF wird nur für Treffer gelesen und je Eintrag einmal.
+- **Nicht im Entwurf:** Gespeichert wird nur das Opt-in (`VehicleEntry.mentionPreviousReports`,
+  fehlend = false). Die Meldungen selbst werden bei Vorschau und Versand frisch aus der Historie
+  ermittelt, damit sie stimmen.
+- **E-Mail:** `buildPreviousReportsParagraph` (`src/lib/email/previousReportsSection.ts`) fügt
+  nach den Weiteren Angaben einen sachlichen Absatz ein, höchstens 10 Meldungen einzeln, der Rest
+  als „sowie N weitere Male“. Vorschau und Versand nutzen dieselbe Template-Funktion.
+- **Server:** Der Client schickt die Meldungen als JSON-Feld `previousReports`. Der Server
+  vertraut ihnen nicht blind: `sanitizePreviousReports` prüft Datum, Uhrzeit und Quelle, kürzt den
+  Ort auf eine Zeile mit 200 Zeichen und begrenzt auf 50 Einträge. Er kann die lokale Historie
+  nicht prüfen; die Angaben sind wie alle Formularangaben Selbstauskunft des Melders.
+
 ### Abgleich per Datei statt Server/CloudKit
 
 Der Anbieter soll keinen Server betreiben, der für Nutzerdaten verantwortlich ist. Historie und
@@ -692,6 +730,9 @@ und ließ jeden Commit `package.json` berühren. Der Hook führt jetzt nur noch 
 | `src/lib/geocode/httpErrors.ts`                      | Gemeinsame HTTP-Fehlertext-Logik für Reverse-Geocode und Autocomplete                                                                                           |
 | `src/lib/geocode/rateLimiter.ts`                     | Gemeinsames Throttle-Modul (blocking + non-blocking) für beide Geocode-Proxys                                                                                   |
 | `src/lib/history/db.ts`                              | `idb`-Wrapper für Historie, Profil und Entwurf (Stores `entries`, `profile`, `draft`, `draftPhotos`)                                                            |
+| `src/lib/history/findPreviousReports.ts`             | Findet frühere Meldungen zum Fahrzeug in der Historie; Zeitpunkt aus Vorfall, EXIF oder Versandtag (Wiederholungshinweis)                                       |
+| `src/lib/history/previousReport.ts`                  | Typ `PreviousReport`, Sortierung, Anzeigezeile, `sanitizePreviousReports` für die Server-Grenze                                                                 |
+| `src/lib/email/previousReportsSection.ts`            | Absatz „Dieses Fahrzeug habe ich bereits …“ für den Mailtext                                                                                                    |
 | `src/lib/backup/backupSchema.ts`                     | Sicherungsdatei: `serializeBackup`, `parseBackup` (Type-Guard-Validierung, Ergebnis-Union), s. ADR „Abgleich per Datei“                                         |
 | `src/lib/backup/blobBase64.ts`                       | Blob ↔ Base64-Data-URL für die Vorschaubilder in der Sicherung                                                                                                  |
 | `src/lib/backup/mergeHistory.ts`                     | Führt importierte Einträge per id mit der lokalen Historie zusammen                                                                                             |

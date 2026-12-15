@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { HistoryEntry, UserProfile } from '#lib/history/db.ts';
+import type { HistoryEntry, HistoryIncident, UserProfile } from '#lib/history/db.ts';
 import { BACKUP_FORMAT, BACKUP_VERSION, parseBackup, serializeBackup } from './backupSchema.ts';
 
 const makeEntry = (overrides: Partial<HistoryEntry> = {}): HistoryEntry => ({
@@ -120,5 +120,67 @@ describe('serializeBackup / parseBackup', () => {
 	it('lehnt ein fehlerhaftes Profil ab', () => {
 		const result = parseBackup(validFile({ profile: { firstName: 'Max' } }));
 		expect(result).toEqual({ ok: false, error: 'Das Profil in der Sicherung ist fehlerhaft.' });
+	});
+
+	describe('Historie-Vorfall in der Sicherung', () => {
+		const incident: HistoryIncident = {
+			timeMode: 'parkverstoss',
+			date: '2026-12-03',
+			time: '18:15',
+			endTime: '19:40',
+			location: {
+				street: 'Domkloster',
+				houseNumber: '4',
+				postcode: '50667',
+				city: 'Köln',
+				gps: { lat: 50.94, lon: 6.96 }
+			},
+			licensePlateCountry: 'D',
+			licensePlate: 'K-AB1234',
+			vehicleType: 'PKW',
+			make: 'VW',
+			color: 'Rot',
+			incidentTypeIds: ['gehweg'],
+			incidentTypeLabels: ['Parken auf dem Gehweg'],
+			impairmentIds: [],
+			impairmentLabels: [],
+			endangeredPersonIds: [],
+			endangeredPersonLabels: [],
+			mentionPreviousReports: false,
+			email: { recipient: 'a@example.org', mode: 'demo', subject: 'S', body: 'B' }
+		};
+
+		it('überlebt einen Round-Trip mit und ohne incident', async () => {
+			const text = await serializeBackup(
+				[makeEntry({ id: 'mit', incident }), makeEntry({ id: 'ohne' })],
+				undefined
+			);
+			const result = parseBackup(text);
+
+			expect(result.ok).toBe(true);
+			if (!result.ok) return;
+			expect(result.history[0].incident).toEqual(incident);
+			expect(result.history[1]).not.toHaveProperty('incident');
+		});
+
+		it.each([
+			['unbekannter Zeitmodus', { ...incident, timeMode: 'egal' }],
+			['ungültiges Datum', { ...incident, date: '03.12.2026' }],
+			['ungültige Uhrzeit', { ...incident, time: '25:00' }],
+			['fehlende E-Mail', { ...incident, email: undefined }],
+			['falscher Modus der E-Mail', { ...incident, email: { ...incident.email, mode: 'test' } }],
+			['Ort ohne Postleitzahl', { ...incident, location: { street: 'x', city: 'y' } }],
+			['Labels kein Array', { ...incident, incidentTypeLabels: 'gehweg' }],
+			['mentionPreviousReports kein Boolean', { ...incident, mentionPreviousReports: 'ja' }]
+		])('lehnt einen Eintrag mit %s ab', (_name, brokenIncident) => {
+			const result = parseBackup(
+				validFile({ history: [serializedEntry({ incident: brokenIncident })] })
+			);
+			expect(result.ok).toBe(false);
+		});
+
+		it('akzeptiert alte Sicherungen ohne incident', () => {
+			expect(parseBackup(validFile({ history: [serializedEntry()] })).ok).toBe(true);
+		});
 	});
 });

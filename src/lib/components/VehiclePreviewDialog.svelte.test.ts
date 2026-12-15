@@ -195,4 +195,37 @@ describe('VehiclePreviewDialog', () => {
 
 		await expect.poll(() => dialog.open).toBe(false);
 	});
+
+	it('nennt frühere Meldungen in der Vorschau nur mit Opt-in des Melders', async () => {
+		const previousReports = [
+			{
+				date: '2026-12-03',
+				time: '18:15',
+				location: 'Domkloster 4, 50667 Köln',
+				source: 'incident' as const
+			}
+		];
+		const optedIn = makeCompleteVehicle({ mentionPreviousReports: true });
+		const dialog = await renderOpened({ ...baseProps(), vehicle: optedIn, previousReports });
+
+		expect(dialog.querySelector('pre')?.textContent).toContain('am 03.12.2026 um 18:15 Uhr');
+	});
+
+	it('lässt frühere Meldungen ohne Opt-in aus der Vorschau weg', async () => {
+		const previousReports = [
+			{
+				date: '2026-12-03',
+				time: '18:15',
+				location: 'Domkloster 4, 50667 Köln',
+				source: 'incident' as const
+			}
+		];
+		const dialog = await renderOpened({
+			...baseProps(),
+			vehicle: makeCompleteVehicle({ mentionPreviousReports: false }),
+			previousReports
+		});
+
+		expect(dialog.querySelector('pre')?.textContent).not.toContain('bereits am');
+	});
 });
