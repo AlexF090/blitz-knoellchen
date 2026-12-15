@@ -69,6 +69,52 @@ describe('FormField', () => {
 		expect(alert?.id).toBe('-error');
 	});
 
+	describe('Fehler beim Verlassen des Felds', () => {
+		it('zeigt den Fehler nach dem Verlassen des Felds innerhalb der Seite', async () => {
+			await render(FormField, {
+				id: 'name',
+				label: 'Name',
+				required: true,
+				liveValidation: true,
+				liveError: 'Pflichtfeld'
+			});
+
+			const hasFocus = vi.spyOn(document, 'hasFocus').mockReturnValue(true);
+
+			try {
+				const input = document.querySelector('input')!;
+				input.dispatchEvent(new FocusEvent('focus'));
+				expect(document.querySelector('[role="alert"]')).toBeNull();
+				input.dispatchEvent(new FocusEvent('blur'));
+
+				await expect.element(page.getByRole('alert')).toHaveTextContent('Pflichtfeld');
+			} finally {
+				hasFocus.mockRestore();
+			}
+		});
+
+		it('zeigt den Fehler nicht, wenn das Fenster den Fokus verliert', async () => {
+			await render(FormField, {
+				id: 'name',
+				label: 'Name',
+				required: true,
+				liveValidation: true,
+				liveError: 'Pflichtfeld'
+			});
+			const hasFocus = vi.spyOn(document, 'hasFocus').mockReturnValue(false);
+
+			try {
+				const input = document.querySelector('input')!;
+				input.dispatchEvent(new FocusEvent('focus'));
+				input.dispatchEvent(new FocusEvent('blur'));
+
+				await expect.element(page.getByRole('alert')).not.toBeInTheDocument();
+			} finally {
+				hasFocus.mockRestore();
+			}
+		});
+	});
+
 	describe('Gültig-Zustand', () => {
 		const MINIMUM_LENGTH_ERROR = 'Mindestens 5 Zeichen.';
 		const hasCheck = () => document.querySelector('[data-field-status-check]') !== null;
@@ -149,14 +195,24 @@ describe('FormField', () => {
 			expect(input().getAttribute('aria-invalid')).toBe('false');
 		});
 
-		it('zeigt einen leeren Wert nach dem Verlassen weder grün noch rot', async () => {
+		it('zeigt beim Fokussieren eines leeren Feldes keinen Fehler', async () => {
+			await renderLiveField();
+
+			input().focus();
+
+			expect(document.querySelector('[role="alert"]')).toBeNull();
+			expect(input().getAttribute('aria-invalid')).toBe('false');
+		});
+
+		it('zeigt einen leeren Wert nach dem Verlassen rot und nicht grün', async () => {
 			await renderLiveField();
 
 			input().focus();
 			await userEvent.tab();
 
+			await expect.element(page.getByRole('alert')).toHaveTextContent(MINIMUM_LENGTH_ERROR);
+			expect(input().getAttribute('aria-invalid')).toBe('true');
 			expect(hasCheck()).toBe(false);
-			expect(document.querySelector('[role="alert"]')).toBeNull();
 		});
 
 		it('zeigt einen bereits gültigen Startwert sofort mit Haken', async () => {

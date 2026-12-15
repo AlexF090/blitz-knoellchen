@@ -4,7 +4,7 @@
 	 * Rendert standardmäßig ein `input`; Sonderfälle liefern ihr Control per Snippet.
 	 *
 	 * Mit `liveValidation` zeigt das Feld seinen Zustand: Ein gültiger, abgeschlossener Wert wird
-	 * grün, ein ungültiger erst nach dem Verlassen rot (beim Tippen bleibt er neutral) und ein
+	 * grün, ein ungültiger (auch ein leeres Pflichtfeld) erst nach dem Verlassen rot (beim Fokussieren und Tippen bleibt er neutral) und ein
 	 * korrigierter Fehler verschwindet sofort. Ohne `liveValidation` gilt nur der Absende-Fehler.
 	 */
 	import { tick, untrack, type Snippet } from 'svelte';
@@ -114,7 +114,7 @@
 	$effect.pre(() => {
 		const hasLiveError = Boolean(liveError);
 		untrack(() => {
-			errorRevealed = nextErrorRevealed(errorRevealed, 'input', hasLiveError, hasValue);
+			errorRevealed = nextErrorRevealed(errorRevealed, 'input', hasLiveError);
 		});
 	});
 
@@ -136,14 +136,17 @@
 	const handleBlur = () => {
 		focused = false;
 		visited = nextVisited(visited, 'blur', hasValue);
-		errorRevealed = nextErrorRevealed(errorRevealed, 'blur', Boolean(liveError), hasValue);
+		// Verliert das Fenster den Fokus (z. B. Alt-Tab), feuert `blur`, ohne dass der Nutzer das Feld
+		// verlassen will; ein Fehler würde sonst unerwartet erscheinen.
+		if (!document.hasFocus()) return;
+		errorRevealed = nextErrorRevealed(errorRevealed, 'blur', Boolean(liveError));
 	};
 
 	/** Wartet auf das Übernehmen des Werts: Bei `select` setzt das Binding ihn evtl. erst nach `change`. */
 	const handleCommit = async () => {
 		await tick();
 		visited = nextVisited(visited, 'commit', hasValue);
-		errorRevealed = nextErrorRevealed(errorRevealed, 'commit', Boolean(liveError), hasValue);
+		errorRevealed = nextErrorRevealed(errorRevealed, 'commit', Boolean(liveError));
 	};
 
 	const controlContext: FieldControlContext = {

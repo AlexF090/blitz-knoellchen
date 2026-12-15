@@ -2,6 +2,8 @@ import type { GeocodeAddress } from '#lib/geocode/geocodeAddress.ts';
 import { findParkingOnlyIncidentTypes } from '#lib/config/cities.ts';
 import { ENDANGERED_PERSON_OPTIONS, IMPAIRMENT_OPTIONS } from '#lib/config/impactOptions.ts';
 import { VEHICLE_TYPES } from '#lib/config/vehicleTypes.ts';
+import { UNKNOWN_VEHICLE_MAKE } from '#lib/config/vehicleMakes.ts';
+import { ISO_DATE_PATTERN, TIME_OF_DAY_PATTERN } from '#lib/validation/dateTimePatterns.ts';
 import { joinGermanList } from '#lib/format/joinGermanList.ts';
 import { LICENSE_PLATE_COUNTRY_PATTERN } from '#lib/config/licensePlateCountries.ts';
 
@@ -41,7 +43,7 @@ export interface VehicleEntry {
 	photoIds: string[];
 	licensePlate: string;
 	// Nationalitätszeichen des Kennzeichens (z. B. "D"), im Original-Formular ein eigenes Feld
-	// neben dem Kennzeichen — Freitext mit sinnvollem Default statt Formatzwang.
+	// neben dem Kennzeichen — Textfeld mit 1 bis 3 Buchstaben, leer bedeutet Deutschland.
 	licensePlateCountry: string;
 	// Leer = noch nicht gewählt, wie bei incidentTypeIds ein Pflichtfeld ohne Default (das
 	// Original-Formular hat hier ebenfalls keine Vorauswahl).
@@ -140,11 +142,9 @@ export const HOUSE_NUMBER_SUFFIX_PATTERN = /\d+\s?[a-zA-ZäöüÄÖÜ]?$/;
 // damit bei fehlendem Trennzeichen (z. B. "KAB1234") die Buchstabenkombination korrekt lang
 // statt das Kürzel gierig lang gelesen wird.
 const LICENSE_PLATE_PATTERN = /^([A-ZÄÖÜ]{1,3}?)[\s-]?([A-ZÄÖÜ]{1,2})[\s-]?(\d{1,4})\s?(E|H)?$/i;
-const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
-const TIME_PATTERN = /^([01]\d|2[0-3]):([0-5]\d)$/;
 
 const isValidCalendarDate = (value: string): boolean => {
-	if (!DATE_PATTERN.test(value)) return false;
+	if (!ISO_DATE_PATTERN.test(value)) return false;
 	const [year, month, day] = value.split('-').map(Number);
 	const date = new Date(Date.UTC(year, month - 1, day));
 	return (
@@ -157,10 +157,14 @@ const toMinutes = (time: string): number => {
 	return hours * 60 + minutes;
 };
 
-// Deckt sowohl das Formular-Nationalitätszeichen ("D") als auch den ISO-Code ("DE") ab, weil
-// das kanonische Kennzeichenformat nur für deutsche Kennzeichen gilt.
-const isGermanLicensePlateCountry = (country: string): boolean =>
-	['D', 'DE'].includes(country.trim().toUpperCase());
+/**
+ * Gilt das Land als Deutschland? Das sind das Nationalitätszeichen „D“, der ISO-Code „DE“ (ohne
+ * Beachtung von Groß-/Kleinschreibung) und ein leeres Feld.
+ */
+// Leer bedeutet Deutschland (Fallback „D“ in der E-Mail); Prüfung und kanonisches Format gelten
+// deshalb auch dann.
+export const isGermanLicensePlateCountry = (country: string): boolean =>
+	['', 'D', 'DE'].includes(country.trim().toUpperCase());
 
 /**
  * Formt eine flexibel getippte Eingabe („K AB 1234", „KAB1234") in das von der Stadt Köln
@@ -216,7 +220,7 @@ export const validateVehicleFields = (vehicle: VehicleEntry): VehicleErrors => {
 	) {
 		errors.vehicleType = 'Bitte Fahrzeugart auswählen.';
 	}
-	if (!vehicle.make.trim()) errors.make = 'Bitte Marke wählen (oder „Unbekannt“).';
+	if (!vehicle.make.trim()) errors.make = `Bitte Marke wählen (oder „${UNKNOWN_VEHICLE_MAKE}“).`;
 	if (!vehicle.color.trim())
 		errors.color = 'Farbe ist erforderlich (z. B. „hell"/„dunkel", falls unbekannt).';
 	if (vehicle.incidentTypeIds.length === 0)
@@ -251,7 +255,7 @@ export const validateVehicleFields = (vehicle: VehicleEntry): VehicleErrors => {
 	}
 	if (!vehicle.time.trim()) {
 		errors.time = 'Uhrzeit ist erforderlich.';
-	} else if (!TIME_PATTERN.test(vehicle.time.trim())) {
+	} else if (!TIME_OF_DAY_PATTERN.test(vehicle.time.trim())) {
 		errors.time = 'Uhrzeit ist ungültig.';
 	}
 
@@ -259,7 +263,7 @@ export const validateVehicleFields = (vehicle: VehicleEntry): VehicleErrors => {
 		const endTime = vehicle.endTime?.trim();
 		if (!endTime) {
 			errors.endTime = 'Bis-Uhrzeit ist erforderlich (Mindestparkzeit 4 Minuten).';
-		} else if (!TIME_PATTERN.test(endTime)) {
+		} else if (!TIME_OF_DAY_PATTERN.test(endTime)) {
 			errors.endTime = 'Bis-Uhrzeit ist ungültig.';
 		} else if (!errors.time) {
 			const diff = toMinutes(endTime) - toMinutes(vehicle.time.trim());

@@ -18,17 +18,16 @@ export const nextVisited = (
 export type ErrorRevealEvent = 'blur' | 'commit' | 'input';
 
 /**
- * Liefert, ob ein Live-Fehler sichtbar sein darf. Aufgedeckt wird er beim Verlassen eines
- * gefüllten Feldes oder bei diskreter Auswahl; beim Tippen bleibt der Zustand unverändert, und
- * sobald der Wert die Regel erfüllt, ist der Fehler zurückgenommen.
+ * Liefert, ob ein Live-Fehler sichtbar sein darf. Aufgedeckt wird er beim Verlassen des Feldes
+ * (auch eines leeren Pflichtfeldes) oder bei diskreter Auswahl; Fokussieren und Tippen decken
+ * nichts auf, und sobald der Wert die Regel erfüllt, ist der Fehler zurückgenommen.
  */
 export const nextErrorRevealed = (
 	revealed: boolean,
 	event: ErrorRevealEvent,
-	hasLiveError: boolean,
-	hasValue: boolean
+	hasLiveError: boolean
 ): boolean => {
 	if (!hasLiveError) return false;
 	if (event === 'input') return revealed;
-	return revealed || hasValue;
+	return true;
 };

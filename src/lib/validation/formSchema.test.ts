@@ -335,6 +335,13 @@ describe('validateVehicleFields', () => {
 		);
 	});
 
+	it('prüft das Kennzeichen bei leerem Land nach deutschem Schema', () => {
+		const vehicle = makeVehicle({ licensePlate: 'XYZ', licensePlateCountry: '' }, []);
+
+		expect(validateVehicleFields(vehicle).licensePlate).toBeDefined();
+		expect(validateVehicleFields(vehicle).licensePlateCountry).toBeUndefined();
+	});
+
 	it('liefert dieselben Feldfehler wie validateVehicle ohne Foto-Fehler', () => {
 		const vehicle = makeVehicle({ licensePlate: 'XYZ', locationPostcode: '12' }, []);
 		const errorsWithoutPhotos = { ...validateVehicle(vehicle, []), photoIds: undefined };
@@ -466,6 +473,10 @@ describe('normalizeLicensePlate', () => {
 		expect(normalizeLicensePlate(input, 'D')).toBe(expected);
 	});
 
+	it('behandelt ein leeres Land als Deutschland', () => {
+		expect(normalizeLicensePlate('k-ab 1234', '')).toBe('K-AB1234');
+	});
+
 	it.each(['D', 'DE'])(
 		'gibt nicht-parsbare deutsche Eingaben getrimmt und großgeschrieben zurück (Land "%s")',
 		(country) => {
@@ -475,8 +486,7 @@ describe('normalizeLicensePlate', () => {
 
 	it.each([
 		['NL', ' xx-99-zz ', 'XX-99-ZZ'],
-		['GB', 'ab12 cde', 'AB12 CDE'],
-		['', 'k-ab 1234', 'K-AB 1234']
+		['GB', 'ab12 cde', 'AB12 CDE']
 	])(
 		'formt ausländische Kennzeichen nur um (kein deutsches Schema): Land "%s"',
 		(country, input, expected) => {

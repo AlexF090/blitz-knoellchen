@@ -32,27 +32,27 @@ describe('nextVisited', () => {
 });
 
 describe('nextErrorRevealed', () => {
-	it('deckt einen Fehler beim Verlassen eines gefüllten Feldes auf', () => {
-		expect(nextErrorRevealed(false, 'blur', true, true)).toBe(true);
+	it('deckt einen Fehler beim Verlassen des Feldes auf', () => {
+		expect(nextErrorRevealed(false, 'blur', true)).toBe(true);
 	});
 
-	it('deckt beim Verlassen eines leeren Feldes nichts auf', () => {
-		expect(nextErrorRevealed(false, 'blur', true, false)).toBe(false);
+	it('deckt ohne Fehler beim Verlassen nichts auf', () => {
+		expect(nextErrorRevealed(false, 'blur', false)).toBe(false);
 	});
 
 	it('deckt beim Tippen nichts auf', () => {
-		expect(nextErrorRevealed(false, 'input', true, true)).toBe(false);
+		expect(nextErrorRevealed(false, 'input', true)).toBe(false);
 	});
 
 	it('hält einen aufgedeckten Fehler beim Tippen, solange er besteht', () => {
-		expect(nextErrorRevealed(true, 'input', true, true)).toBe(true);
+		expect(nextErrorRevealed(true, 'input', true)).toBe(true);
 	});
 
 	it('nimmt den Fehler zurück, sobald der Wert die Regel erfüllt', () => {
-		expect(nextErrorRevealed(true, 'input', false, true)).toBe(false);
+		expect(nextErrorRevealed(true, 'input', false)).toBe(false);
 	});
 
 	it('deckt bei diskreter Auswahl sofort auf', () => {
-		expect(nextErrorRevealed(false, 'commit', true, true)).toBe(true);
+		expect(nextErrorRevealed(false, 'commit', true)).toBe(true);
 	});
 });

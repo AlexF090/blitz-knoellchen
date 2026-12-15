@@ -1,8 +1,9 @@
+import type { FieldStatus } from '#lib/validation/fieldStatus.ts';
+
 /** Klassen für die Beschriftung eines Formularfelds. */
 export const labelBase = 'block text-lg font-medium text-ink';
 /** Klassen für das Pflichtfeld-Sternchen in der Beschriftung. */
 export const requiredMark = 'text-error-fg';
-import type { FieldStatus } from '#lib/validation/fieldStatus.ts';
 
 /**
  * Gemeinsame Form von Eingabefeld und Auswahlliste. Die Rahmenfarbe liefert `inputStatus`; die

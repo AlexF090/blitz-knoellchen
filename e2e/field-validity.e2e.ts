@@ -23,6 +23,14 @@ test('Felder werden nach dem Verlassen grün, Fehler erscheinen erst beim Verlas
 	const color = page.getByLabel('Farbe');
 	const colorCheck = color.locator('..').locator('[data-field-status-check]');
 
+	// Ein leeres Pflichtfeld bleibt beim Fokussieren neutral und wird erst beim Verlassen rot.
+	const colorError = page.locator('[id^="color-"][id$="-error"]');
+	await color.focus();
+	await expect(colorError).toHaveCount(0);
+	await color.blur();
+	await expect(colorError).toHaveCount(1);
+	await expect(color).toHaveAttribute('aria-invalid', 'true');
+
 	// Beim Tippen bleibt das Feld neutral, nach dem Verlassen wird es grün.
 	await color.fill('Rot');
 	await expect(colorCheck).toHaveCount(0);
