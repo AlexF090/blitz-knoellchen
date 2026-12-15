@@ -1,5 +1,6 @@
 import type { IncidentType } from '#lib/config/cities.ts';
 import type { ProfileFields, VehicleEntry } from '#lib/validation/formSchema.ts';
+import { CITIES } from '#lib/config/cities.ts';
 import { describe, expect, it } from 'vitest';
 import { buildEmailTemplateInput, resolveVehicleIncidentTypes } from './buildEmailTemplateInput';
 
@@ -75,7 +76,7 @@ describe('buildEmailTemplateInput', () => {
 			locationHouseNumber: '4',
 			locationPostcode: '50667',
 			locationCity: 'Köln',
-			licensePlate: 'K-AB 1234',
+			licensePlate: 'K-AB1234',
 			licensePlateCountry: 'D',
 			vehicleType: 'PKW',
 			make: 'VW',
@@ -88,6 +89,19 @@ describe('buildEmailTemplateInput', () => {
 		expect(input.incidentTypes).toEqual([
 			{ label: 'Parken auf dem Gehweg', description: 'Das Fahrzeug parkte auf dem Gehweg.' }
 		]);
+	});
+
+	it('normalisiert das Kennzeichen wie der Server, damit der Mailtext übereinstimmt', () => {
+		const input = buildEmailTemplateInput({
+			profile,
+			vehicle: { ...vehicle, licensePlate: 'k ab 1234' },
+			incidentTypes,
+			photoCount: 1,
+			vehicleIndex: 1,
+			vehicleTotal: 1
+		});
+		expect(input.licensePlate).toBe('K-AB1234');
+		expect(CITIES.koeln.buildEmailBody(input).body).toContain('K-AB1234');
 	});
 
 	it('reicht vehicleIndex/vehicleTotal für mehrere Fahrzeuge durch', () => {

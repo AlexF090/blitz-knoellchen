@@ -6,6 +6,7 @@ import {
 } from '#lib/config/impactOptions.ts';
 import type { PreviousReport } from '#lib/history/previousReport.ts';
 import { applyTimeModeWording } from '#lib/email/timeModeWording.ts';
+import { normalizeLicensePlate } from '#lib/validation/formSchema.ts';
 import type { ProfileFields, VehicleEntry } from '#lib/validation/formSchema.ts';
 
 /** Bausteine einer Anzeige: Melderprofil, Fahrzeug und dessen Position in der Gesamtmeldung. */
@@ -51,7 +52,8 @@ export const buildEmailTemplateInput = (
 		label: applyTimeModeWording(t.emailLabel ?? t.label, opts.vehicle.timeMode),
 		description: applyTimeModeWording(t.description, opts.vehicle.timeMode)
 	})),
-	licensePlate: opts.vehicle.licensePlate,
+	// Hier statt im Aufrufer: Client (Historie) und Server bauen den Text so aus derselben Quelle.
+	licensePlate: normalizeLicensePlate(opts.vehicle.licensePlate, opts.vehicle.licensePlateCountry),
 	licensePlateCountry: opts.vehicle.licensePlateCountry,
 	vehicleType: opts.vehicle.vehicleType,
 	make: opts.vehicle.make,

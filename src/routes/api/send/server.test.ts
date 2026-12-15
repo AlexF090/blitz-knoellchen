@@ -202,6 +202,21 @@ describe('POST /api/send', () => {
 		expect(fetchMock).not.toHaveBeenCalled();
 	});
 
+	it('normalisiert das Kennzeichen im Mailtext', async () => {
+		const fetchMock = vi.fn(async (url: string, init: RequestInit) => {
+			void url;
+			void init;
+			return new Response(null, { status: 201 });
+		});
+		vi.stubGlobal('fetch', fetchMock);
+
+		const response = await POST(buildEvent(buildFormData({ licensePlate: 'k ab 1234' })) as never);
+
+		expect(response.status).toBe(200);
+		const payload = JSON.parse(fetchMock.mock.calls[0][1].body as string);
+		expect(payload.textContent).toContain('K-AB1234');
+	});
+
 	it('sendet bei gültigen Daten an Brevo und liefert ok:true', async () => {
 		const fetchMock = vi.fn(async (url: string, init: RequestInit) => {
 			void url;

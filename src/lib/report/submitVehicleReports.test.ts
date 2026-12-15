@@ -252,7 +252,7 @@ describe('submitVehicleReports', () => {
 			licensePlate: 'K-AB1234',
 			email: { recipient: 'demo@example.org', mode: 'demo' }
 		});
-		expect(saved[0].incident?.email.body).toContain('Kennzeichen: K AB 1234');
+		expect(saved[0].incident?.email.body).toContain('Kennzeichen: K-AB1234');
 		expect(saved[0].incident?.email.subject).toContain('Falschparken');
 	});
 
@@ -300,5 +300,62 @@ describe('submitVehicleReports', () => {
 		const body = send.mock.calls[0][0] as FormData;
 		expect(body.get('previousReports')).toBeNull();
 		expect(saved[0].incident?.email.body).not.toContain('bereits am');
+	});
+
+	it('baut den gespeicherten Text aus den bereinigten früheren Meldungen wie der Server', async () => {
+		const previous = [
+			{ date: '2026-12-03', time: '18:15', location: 'Domkloster\n   4', source: 'incident' },
+			{ date: 'kein-datum', location: 'ungültig', source: 'incident' }
+		];
+		const optedIn = { ...vehicleWith('v1', 'K-AB1234', []), mentionPreviousReports: true };
+
+		const { results, saved } = run(
+			formWith([optedIn], []),
+			vi.fn().mockResolvedValue(true),
+			vi.fn().mockResolvedValue(previous)
+		);
+		await results;
+
+		const body = saved[0].incident?.email.body ?? '';
+		expect(body).toContain('Domkloster 4');
+		expect(body).not.toContain('ungültig');
+	});
+
+	it('speichert den Eintrag mit Ersatztext, wenn der Mailtext nach dem Versand nicht aufgebaut werden kann', async () => {
+		const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+		const failure = new Error('Vorlage kaputt');
+		const saved: HistoryEntry[] = [];
+		const form = formWith([vehicleWith('v1', 'K-AB1234', ['p1'])], [photo('p1')]);
+
+		const results = await submitVehicleReports({
+			form,
+			city: {
+				...CITIES.koeln,
+				buildEmailBody: () => {
+					throw failure;
+				}
+			},
+			mode: 'live',
+			send: vi.fn().mockResolvedValue(true),
+			saveHistoryEntry: async (entry) => {
+				saved.push(entry);
+			},
+			createId: () => 'entry-1',
+			now: () => 1700000000000,
+			recipientEmail: 'amt@example.org'
+		});
+
+		expect(results.map((result) => result.ok)).toEqual([true]);
+		expect(consoleError).toHaveBeenCalledWith(
+			'Mailtext für die Historie konnte nicht aufgebaut werden',
+			failure
+		);
+		expect(saved).toHaveLength(1);
+		expect(saved[0].incident?.email).toMatchObject({
+			recipient: 'amt@example.org',
+			mode: 'live',
+			subject: 'Anzeige versendet'
+		});
+		expect(saved[0].incident?.email.body).toContain('nicht rekonstruiert');
 	});
 });

@@ -5,10 +5,10 @@ import {
 	buildEmailTemplateInput,
 	resolveVehicleIncidentTypes
 } from '#lib/email/buildEmailTemplateInput.ts';
-import type { PreviousReport } from '#lib/history/previousReport.ts';
+import { sanitizePreviousReports, type PreviousReport } from '#lib/history/previousReport.ts';
 import { buildHistoryEntry } from '#lib/history/buildHistoryEntry.ts';
 import type { HistoryEntry } from '#lib/history/db.ts';
-import type { PhotoEntry, ReportFormData } from '#lib/validation/formSchema.ts';
+import type { PhotoEntry, ReportFormData, VehicleEntry } from '#lib/validation/formSchema.ts';
 import { normalizeLicensePlate } from '#lib/validation/formSchema.ts';
 import { buildSendFormData } from './sendFormData';
 import type { VehicleSendResult } from './sendResults';
@@ -29,6 +29,54 @@ export interface SubmitVehicleReportsInput {
 	/** Frühere Meldungen zum Fahrzeug; ohne Funktion wird nichts erwähnt. */
 	findPreviousReports?: (licensePlate: string, country: string) => Promise<PreviousReport[]>;
 }
+
+// Ersatztext, wenn sich der Mailtext nach dem Versand nicht mehr aufbauen lässt: Der Eintrag
+// (Fahrzeug, Ort, Fotos) bleibt so trotzdem erhalten.
+const FALLBACK_EMAIL_SUBJECT = 'Anzeige versendet';
+const FALLBACK_EMAIL_BODY =
+	'Die Anzeige wurde versendet. Der Mailtext konnte lokal nicht rekonstruiert werden.';
+
+interface StoredEmailInput {
+	city: City;
+	form: ReportFormData;
+	vehicle: VehicleEntry;
+	incidentTypes: ReturnType<typeof resolveVehicleIncidentTypes>;
+	photoCount: number;
+	vehicleIndex: number;
+	previousReports: PreviousReport[];
+}
+
+/**
+ * Baut den Mailtext für die Historie mit denselben Funktionen und denselben bereinigten früheren
+ * Meldungen wie der Server, damit der gespeicherte Text dem versendeten entspricht. Scheitert der
+ * Aufbau, gilt ein Ersatztext.
+ */
+const buildStoredEmail = ({
+	city,
+	form,
+	vehicle,
+	incidentTypes,
+	photoCount,
+	vehicleIndex,
+	previousReports
+}: StoredEmailInput): { subject: string; body: string } => {
+	try {
+		return city.buildEmailBody(
+			buildEmailTemplateInput({
+				profile: form,
+				vehicle,
+				incidentTypes,
+				photoCount,
+				vehicleIndex,
+				vehicleTotal: form.vehicles.length,
+				previousReports: sanitizePreviousReports(previousReports)
+			})
+		);
+	} catch (error) {
+		console.error('Mailtext für die Historie konnte nicht aufgebaut werden', error);
+		return { subject: FALLBACK_EMAIL_SUBJECT, body: FALLBACK_EMAIL_BODY };
+	}
+};
 
 /**
  * Sendet jedes Fahrzeug als eigene Anzeige und schreibt jeden Erfolg in die Historie.
@@ -95,18 +143,15 @@ export const submitVehicleReports = async ({
 		// als gescheitert erscheinen lassen, sonst verschickt ein erneuter Klick die Anzeige doppelt.
 		try {
 			const incidentTypes = resolveVehicleIncidentTypes(city, vehicle);
-			// Gleiche Funktionen wie der Server, damit der gespeicherte Text dem versendeten entspricht.
-			const { subject, body } = city.buildEmailBody(
-				buildEmailTemplateInput({
-					profile: form,
-					vehicle,
-					incidentTypes,
-					photoCount: vehiclePhotos.length,
-					vehicleIndex: index + 1,
-					vehicleTotal: form.vehicles.length,
-					previousReports
-				})
-			);
+			const { subject, body } = buildStoredEmail({
+				city,
+				form,
+				vehicle,
+				incidentTypes,
+				photoCount: vehiclePhotos.length,
+				vehicleIndex: index + 1,
+				previousReports
+			});
 			await saveHistoryEntry(
 				buildHistoryEntry({
 					id: createId(),
