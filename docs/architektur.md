@@ -914,6 +914,11 @@ npm run og-image    # Link-Vorschaubild static/og-image.png neu erzeugen
   benannte CSS-Farben (`white`, `red`, …) mehr. Neue Design-Tokens gehören in den
   `@theme`-Block in `src/routes/layout.css`; Komponenten referenzieren ausschließlich diese
   Tokens über Tailwind-Utility-Klassen, nie rohe Farbwerte im Markup.
+- **Mobile Schriftskala.** `src/routes/layout.css` überschreibt unterhalb des `sm`-Breakpoints die
+  Tailwind-Größen (`text-lg` 17 px = iOS Body, `text-base` 15 px = Subheadline, `text-sm` 13 px,
+  Überschriften proportional kleiner); ab `sm` gelten die Tailwind-Standardwerte. Komponenten
+  nutzen weiter nur die `text-*`-Klassen. Eingaben bleiben mit `text-lg` bei mindestens 16 px
+  (Safari-Autozoom). Bedienelemente sind mobil 44 px hoch (`py-2.25`, ab `sm` `py-3`).
 
 ## Weitere Stadt hinzufügen (hypothetisch, aktuell nicht umgesetzt)
 

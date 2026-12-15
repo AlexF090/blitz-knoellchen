@@ -66,7 +66,7 @@
 	<details bind:open class="group mt-3 rounded-control border border-border">
 		<summary
 			id="{id}-label"
-			class="flex cursor-pointer list-none items-center justify-between gap-2 px-3 py-2.5 text-lg font-medium text-ink [&::-webkit-details-marker]:hidden"
+			class="flex cursor-pointer list-none items-center justify-between gap-2 px-3 py-2.25 text-lg font-medium text-ink sm:py-2.5 [&::-webkit-details-marker]:hidden"
 		>
 			<span>{label}</span>
 			<ChevronDown

@@ -92,6 +92,25 @@
 	--text-sm--line-height: 1.55;
 }
 
+/* Mobile Schriftskala nach iOS-Vorbild: Body 17 px (lg), Sekundärtext 15 px (base), Bildunterschriften
+   13 px (sm). Die Tailwind-Variablen werden unterhalb des sm-Breakpoints (40rem) überschrieben, ab sm
+   gelten die Standardwerte. Eingaben nutzen text-lg und bleiben dadurch bei 17 px — mindestens 16 px,
+   sonst zoomt Safari beim Fokus ins Formular. Die Zeilenhöhen sind Verhältniswerte und skalieren mit. */
+@media (width < 40rem) {
+	:root {
+		--text-sm: 0.8125rem;
+		--text-base: 0.9375rem;
+		--text-lg: 1.0625rem;
+		--text-xl: 1.1875rem;
+		--text-2xl: 1.375rem;
+		--text-3xl: 1.75rem;
+	}
+
+	body {
+		font-size: var(--text-lg);
+	}
+}
+
 /* Dark Mode — dieselben Variablennamen wie oben, systemgesteuert. Da alle Komponenten
    ausschließlich die semantischen Tokens nutzen (nie rohe Farben), reicht diese
    Neudefinition, ohne dass eine Komponente angefasst werden muss. Kontrastwerte sind
