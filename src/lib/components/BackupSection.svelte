@@ -1,3 +1,10 @@
+<script module lang="ts">
+	// Eine Sicherung mit Fotos wiegt wenige MB, auch mit vielen Meldungen bleibt sie unter diesem
+	// Limit; alles darüber ist keine App-Sicherung und würde beim Einlesen den Arbeitsspeicher
+	// belasten.
+	const MAX_BACKUP_FILE_SIZE_BYTES = 25 * 1024 * 1024;
+</script>
+
 <script lang="ts">
 	/**
 	 * Abschnitt „Sicherung & Abgleich“: exportiert Historie und Profil als Datei und liest sie
@@ -15,7 +22,7 @@
 		saveProfile,
 		type UserProfile
 	} from '#lib/history/db.ts';
-	import { buttonPrimary, buttonSecondary } from '#lib/ui/buttonStyles.ts';
+	import { buttonDestructive, buttonPrimary, buttonSecondary } from '#lib/ui/buttonStyles.ts';
 
 	interface Props {
 		/** Wird nach einem Import mit neuen Einträgen aufgerufen, damit die Liste neu lädt. */
@@ -51,7 +58,8 @@
 			const delivery = await deliverBackup(json, buildBackupFileName());
 			if (delivery === 'shared') statusMessage = 'Sicherung wurde weitergegeben.';
 			if (delivery === 'downloaded') statusMessage = 'Sicherung wurde als Datei heruntergeladen.';
-		} catch {
+		} catch (error) {
+			console.error('Sicherung konnte nicht erstellt werden', error);
 			errorMessage = 'Die Sicherung konnte nicht erstellt werden.';
 		} finally {
 			busy = false;
@@ -61,7 +69,11 @@
 	const describeMerge = (added: number, alreadyPresent: number): string =>
 		`${added} neue ${added === 1 ? 'Meldung' : 'Meldungen'} übernommen, ${alreadyPresent} bereits vorhanden.`;
 
-	/** Liest die gewählte Datei; bei einem Fehler wird nichts geschrieben. */
+	/**
+	 * Liest die gewählte Datei. Lese- und Formatfehler schreiben nichts. Das Einspielen der
+	 * Einträge ist nicht atomar: Scheitert ein Schreibzugriff, bleiben die bereits geschriebenen
+	 * Einträge erhalten, und die Liste wird trotzdem neu geladen.
+	 */
 	const importBackup = async (event: Event & { currentTarget: HTMLInputElement }) => {
 		const input = event.currentTarget;
 		const file = input.files?.[0];
@@ -69,30 +81,74 @@
 		input.value = '';
 		if (!file) return;
 		resetMessages();
+		if (file.size > MAX_BACKUP_FILE_SIZE_BYTES) {
+			errorMessage = `Die Datei ist zu groß für eine Sicherung (höchstens ${MAX_BACKUP_FILE_SIZE_BYTES / (1024 * 1024)} MB).`;
+			return;
+		}
 		busy = true;
 		try {
-			const parsed = parseBackup(await file.text());
+			let parsed: ReturnType<typeof parseBackup>;
+			let localEntries: Awaited<ReturnType<typeof listEntries>>;
+			try {
+				parsed = parseBackup(await file.text());
+				localEntries = await listEntries();
+			} catch (error) {
+				console.error('Sicherungsdatei konnte nicht gelesen werden', error);
+				errorMessage = 'Die Sicherung konnte nicht gelesen werden.';
+				return;
+			}
 			if (!parsed.ok) {
 				errorMessage = parsed.error;
 				return;
 			}
-			const merge = mergeHistory(await listEntries(), parsed.history);
-			for (const entry of merge.added) await addEntry(entry);
+			const merge = mergeHistory(localEntries, parsed.history);
+			let writtenCount = 0;
+			try {
+				for (const entry of merge.added) {
+					await addEntry(entry);
+					writtenCount += 1;
+				}
+			} catch (error) {
+				console.error('Sicherung konnte nicht vollständig gespeichert werden', error);
+				errorMessage = `Die Sicherung konnte nur teilweise gespeichert werden (${writtenCount} von ${merge.added.length} neuen Meldungen).`;
+				if (writtenCount === 0) return;
+				try {
+					await onImported();
+				} catch (refreshError) {
+					// Die Teilerfolg-Meldung bleibt stehen; sie sagt mehr als ein Hinweis aufs Neuladen.
+					console.error('Liste konnte nach dem Teilimport nicht neu geladen werden', refreshError);
+				}
+				return;
+			}
 			importSummary = describeMerge(merge.added.length, merge.alreadyPresent);
 			statusMessage = importSummary;
-			if (merge.added.length > 0) await onImported();
+			if (merge.added.length > 0) {
+				try {
+					await onImported();
+				} catch (error) {
+					console.error('Liste konnte nach dem Import nicht neu geladen werden', error);
+					errorMessage =
+						'Die Meldungen wurden gespeichert, die Liste konnte aber nicht aktualisiert werden. Lade die Seite neu.';
+				}
+			}
 
 			if (!parsed.profile) return;
-			const localProfile = await getProfile();
-			if (!localProfile) {
-				await saveProfile(parsed.profile);
-				statusMessage = `${importSummary} Profil übernommen.`;
-			} else if (!isSameProfile(localProfile, parsed.profile)) {
-				incomingProfile = parsed.profile;
-				profileDialog?.showModal();
+			try {
+				const localProfile = await getProfile();
+				if (!localProfile) {
+					await saveProfile(parsed.profile);
+					statusMessage = `${importSummary} Profil übernommen.`;
+				} else if (!isSameProfile(localProfile, parsed.profile)) {
+					incomingProfile = parsed.profile;
+					profileDialog?.showModal();
+				}
+			} catch (error) {
+				console.error('Profil konnte beim Import nicht übernommen werden', error);
+				errorMessage = 'Die Meldungen wurden übernommen, das Profil aber nicht.';
 			}
-		} catch {
-			errorMessage = 'Die Sicherung konnte nicht gelesen werden.';
+		} catch (error) {
+			console.error('Sicherung konnte nicht vollständig eingespielt werden', error);
+			errorMessage = 'Die Sicherung konnte nicht vollständig eingespielt werden.';
 		} finally {
 			busy = false;
 		}
@@ -112,7 +168,8 @@
 		try {
 			if (incomingProfile) await saveProfile(incomingProfile);
 			statusMessage = `${importSummary} Profil überschrieben.`;
-		} catch {
+		} catch (error) {
+			console.error('Profil konnte nicht gespeichert werden', error);
 			errorMessage = 'Das Profil konnte nicht gespeichert werden.';
 		}
 		closeProfileDialog();
@@ -174,7 +231,7 @@
 		<button type="button" onclick={keepLocalProfile} class="flex-1 {buttonSecondary}">
 			Behalten
 		</button>
-		<button type="button" onclick={overwriteProfile} class="flex-1 {buttonPrimary}">
+		<button type="button" onclick={overwriteProfile} class="flex-1 {buttonDestructive}">
 			Überschreiben
 		</button>
 	{/snippet}

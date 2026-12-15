@@ -30,6 +30,7 @@ export const deliverBackup = async (json: string, fileName: string): Promise<Bac
 			// Abbruch im Teilen-Menü ist keine Störung und löst keinen Download aus.
 			if (error instanceof DOMException && error.name === 'AbortError') return 'cancelled';
 			// Andere Fehler (z.B. fehlende Berechtigung) fallen auf den Download zurück.
+			console.error('Teilen der Sicherung fehlgeschlagen, wechsle auf den Download.', error);
 		}
 	}
 	downloadFile(file);

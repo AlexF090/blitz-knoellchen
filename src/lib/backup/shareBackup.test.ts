@@ -47,7 +47,8 @@ describe('deliverBackup', () => {
 		expect(link.click).not.toHaveBeenCalled();
 	});
 
-	it('lädt herunter, wenn Teilen scheitert', async () => {
+	it('lädt herunter, wenn Teilen scheitert, und protokolliert den Fehler', async () => {
+		const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
 		const link = stubDownload();
 		stubNavigator({
 			canShare: () => true,
@@ -59,6 +60,7 @@ describe('deliverBackup', () => {
 		expect(await deliverBackup('{}', 'a.json')).toBe('downloaded');
 		expect(link.download).toBe('a.json');
 		expect(link.click).toHaveBeenCalledOnce();
+		expect(consoleError).toHaveBeenCalledOnce();
 	});
 
 	it('lädt herunter, wenn Dateien nicht teilbar sind oder canShare fehlt', async () => {

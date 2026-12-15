@@ -66,6 +66,27 @@ describe('serializeBackup / parseBackup', () => {
 		expect(await restored.thumbnails[0].text()).toBe('jpeg-bytes');
 	});
 
+	it('überlebt einen Round-Trip mit binären JPEG-Bytes und Bußgeld-Schätzung', async () => {
+		const jpegBytes = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x80, 0xff]);
+		const text = await serializeBackup(
+			[
+				makeEntry({
+					fineEstimate: { min: 25, max: 100 },
+					thumbnails: [new Blob([jpegBytes], { type: 'image/jpeg' })]
+				})
+			],
+			undefined
+		);
+		const result = parseBackup(text);
+
+		expect(result.ok).toBe(true);
+		if (!result.ok) return;
+		const [restored] = result.history;
+		expect(restored.fineEstimate).toEqual({ min: 25, max: 100 });
+		expect(restored.thumbnails[0].type).toBe('image/jpeg');
+		expect(new Uint8Array(await restored.thumbnails[0].arrayBuffer())).toEqual(jpegBytes);
+	});
+
 	it('lässt das Profil weg, wenn es keines gibt', async () => {
 		const result = parseBackup(await serializeBackup([], undefined));
 		expect(result).toMatchObject({ ok: true, profile: undefined, history: [] });
@@ -103,7 +124,9 @@ describe('serializeBackup / parseBackup', () => {
 		['Labels keine Liste', { incidentTypeLabels: 'Gehweg' }],
 		['falscher optionaler Typ', { licensePlate: 42 }],
 		['falsche Bußgeld-Schätzung', { fineEstimate: { min: 'a', max: 1 } }],
+		['Mindestbetrag über Höchstbetrag', { fineEstimate: { min: 80, max: 55 } }],
 		['Foto keine Data-URL', { thumbnails: ['kein-bild'] }],
+		['Foto kein Bild-Medientyp', { thumbnails: ['data:text/html;base64,AAAA'] }],
 		['Fotos keine Liste', { thumbnails: 'x' }]
 	])('lehnt die ganze Datei bei fehlerhaftem Eintrag ab: %s', (_name, overrides) => {
 		const text = validFile({ history: [serializedEntry(), serializedEntry(overrides)] });

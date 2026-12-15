@@ -6,6 +6,7 @@ import type {
 	UserProfile
 } from '#lib/history/db.ts';
 import { blobToDataUrl, dataUrlToBlob, isBase64DataUrl } from '#lib/backup/blobBase64.ts';
+import { ISO_DATE_PATTERN, TIME_OF_DAY_PATTERN } from '#lib/validation/dateTimePatterns.ts';
 
 /** Kennung, an der eine Sicherungsdatei erkannt wird. */
 export const BACKUP_FORMAT = 'blitz-knoellchen-backup';
@@ -47,7 +48,17 @@ const isOptional = (value: unknown, check: (candidate: unknown) => boolean): boo
 	value === undefined || check(value);
 
 const isFineRange = (value: unknown): value is FineRange =>
-	isRecord(value) && Number.isFinite(value.min) && Number.isFinite(value.max);
+	isRecord(value) &&
+	typeof value.min === 'number' &&
+	typeof value.max === 'number' &&
+	Number.isFinite(value.min) &&
+	Number.isFinite(value.max) &&
+	value.min <= value.max;
+
+// Vorschaubilder sind Fotos; andere Medientypen würden später als Bild gerendert und kämen nie
+// aus einer App-Sicherung.
+const isImageDataUrl = (value: unknown): value is string =>
+	isBase64DataUrl(value) && value.startsWith('data:image/');
 
 const isUserProfile = (value: unknown): value is UserProfile =>
 	isRecord(value) &&
@@ -58,9 +69,6 @@ const isUserProfile = (value: unknown): value is UserProfile =>
 	isString(value.addressCity) &&
 	isString(value.email) &&
 	isOptional(value.phone, isString);
-
-const TIME_OF_DAY_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/;
-const ISO_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
 const isGps = (value: unknown): boolean =>
 	isRecord(value) && Number.isFinite(value.lat) && Number.isFinite(value.lon);
@@ -127,7 +135,7 @@ const isSerializedEntry = (value: unknown): value is SerializedHistoryEntry =>
 	isOptional(value.fineEstimate, isFineRange) &&
 	isOptional(value.incident, isHistoryIncident) &&
 	Array.isArray(value.thumbnails) &&
-	value.thumbnails.every(isBase64DataUrl);
+	value.thumbnails.every(isImageDataUrl);
 
 const deserializeEntry = (entry: SerializedHistoryEntry): HistoryEntry => ({
 	...entry,

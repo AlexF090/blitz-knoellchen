@@ -193,12 +193,117 @@ describe('BackupSection', () => {
 		expect(addEntryMock).not.toHaveBeenCalled();
 	});
 
-	it('meldet einen Fehler, wenn das Schreiben scheitert', async () => {
+	it('meldet den Schreibfehler und lädt die Liste nicht neu, wenn nichts geschrieben wurde', async () => {
+		const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
 		addEntryMock.mockRejectedValueOnce(new Error('voll'));
+		const onImported = await renderSection();
+		await uploadBackup(undefined, [entry, { ...entry, id: 'e2' }, { ...entry, id: 'e3' }]);
+
+		await expect
+			.element(page.getByRole('alert'))
+			.toMatchTextContent(
+				'Die Sicherung konnte nur teilweise gespeichert werden (0 von 3 neuen Meldungen).'
+			);
+		expect(onImported).not.toHaveBeenCalled();
+		expect(consoleError).toHaveBeenCalled();
+		consoleError.mockRestore();
+	});
+
+	it('ruft die Neuladung auf, wenn vor dem Fehler mindestens ein Eintrag geschrieben wurde', async () => {
+		const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+		addEntryMock.mockImplementationOnce(async () => {});
+		addEntryMock.mockRejectedValueOnce(new Error('voll'));
+		const onImported = await renderSection();
+		await uploadBackup(undefined, [entry, { ...entry, id: 'e2' }]);
+
+		await expect.element(page.getByRole('alert')).toMatchTextContent('(1 von 2 neuen Meldungen)');
+		expect(onImported).toHaveBeenCalledTimes(1);
+		consoleError.mockRestore();
+	});
+
+	it('unterscheidet einen Lesefehler von einem Schreibfehler und protokolliert ihn', async () => {
+		const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+		const failure = new Error('IndexedDB nicht verfügbar');
+		listEntriesMock.mockRejectedValueOnce(failure);
 		await renderSection();
 		await uploadBackup(undefined);
+
 		await expect
 			.element(page.getByRole('alert'))
 			.toMatchTextContent('Die Sicherung konnte nicht gelesen werden.');
+		expect(consoleError).toHaveBeenCalledWith(
+			'Sicherungsdatei konnte nicht gelesen werden',
+			failure
+		);
+		expect(addEntryMock).not.toHaveBeenCalled();
+		consoleError.mockRestore();
+	});
+
+	it('lehnt eine zu große Datei ab, ohne sie zu lesen', async () => {
+		await renderSection();
+		const file = new File(['{}'], 'riesig.json', { type: 'application/json' });
+		Object.defineProperty(file, 'size', { value: 26 * 1024 * 1024 });
+		const readText = vi.spyOn(file, 'text');
+		// `userEvent.upload` reicht eine Kopie weiter, die ihre Größe nicht behält.
+		const input = page.getByLabelText('Sicherungsdatei auswählen').element() as HTMLInputElement;
+		Object.defineProperty(input, 'files', { value: [file], configurable: true });
+		input.dispatchEvent(new Event('change', { bubbles: true }));
+
+		await expect
+			.element(page.getByRole('alert'))
+			.toMatchTextContent('Die Datei ist zu groß für eine Sicherung (höchstens 25 MB).');
+		expect(readText).not.toHaveBeenCalled();
+		expect(addEntryMock).not.toHaveBeenCalled();
+	});
+
+	it('meldet einen Fehler und protokolliert ihn, wenn das Profil nach dem Einspielen nicht gelesen werden kann', async () => {
+		const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+		const failure = new Error('Profil nicht lesbar');
+		getProfileMock.mockRejectedValueOnce(failure);
+		const onImported = await renderSection();
+		await uploadBackup(profile);
+
+		await expect
+			.element(page.getByRole('alert'))
+			.toMatchTextContent('Die Meldungen wurden übernommen, das Profil aber nicht.');
+		expect(consoleError).toHaveBeenCalledWith(
+			'Profil konnte beim Import nicht übernommen werden',
+			failure
+		);
+		expect(addEntryMock).toHaveBeenCalledOnce();
+		expect(onImported).toHaveBeenCalledOnce();
+		consoleError.mockRestore();
+	});
+
+	it('meldet einen Fehler beim Neuladen der Liste, ohne den Import als unvollständig zu melden', async () => {
+		const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+		const failure = new Error('Neuladen fehlgeschlagen');
+		const onImported = vi.fn(async () => {
+			throw failure;
+		});
+		const { default: BackupSection } = await import('./BackupSection.svelte');
+		await render(BackupSection, { onImported });
+		await uploadBackup(undefined);
+
+		await expect
+			.element(page.getByRole('alert'))
+			.toMatchTextContent(
+				'Die Meldungen wurden gespeichert, die Liste konnte aber nicht aktualisiert werden. Lade die Seite neu.'
+			);
+		expect(consoleError).toHaveBeenCalledWith(
+			'Liste konnte nach dem Import nicht neu geladen werden',
+			failure
+		);
+		expect(addEntryMock).toHaveBeenCalledOnce();
+		consoleError.mockRestore();
+	});
+
+	it('öffnet über „Wiederherstellen“ die Dateiauswahl', async () => {
+		const openPicker = vi.spyOn(HTMLInputElement.prototype, 'click').mockImplementation(() => {});
+		await renderSection();
+		await userEvent.click(page.getByRole('button', { name: 'Wiederherstellen' }));
+
+		expect(openPicker).toHaveBeenCalledOnce();
+		openPicker.mockRestore();
 	});
 });
