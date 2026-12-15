@@ -367,6 +367,13 @@ kommt aus `src/lib/config/impactOptions.ts` (`IMPAIRMENT_OPTIONS`, `ENDANGERED_P
 je `label` für die Checkbox und `emailText` für die E-Mail); `joinGermanList` verbindet die
 Aufzählung mit „und“. Ohne Auswahl entfällt der Abschnitt vollständig.
 
+Die Gruppe „Gefährdete Personen“ startet zugeklappt (`initiallyCollapsed`), weil sie selten
+zutrifft. Aufgeklappt steht darin in Rot `ENDANGERMENT_NOTICE` (Prop `notice` von
+`CheckboxGroupFieldset`). Der Bußgeldkatalog erhöht den Satz nur bei einer konkreten
+Gefährdung durch das angezeigte Fahrzeug. Dass eine Personengruppe anwesend war oder das Queren
+erschwert wurde, gilt als Behinderung. Dafür gibt es eigene Optionen in `IMPAIRMENT_OPTIONS`, z. B.
+`queren-kinder-erschwert`. Die konkrete Situation gehört in die Freitextnotiz.
+
 Alle drei Checkbox-Gruppen (Verstöße, Ausmaß der Behinderung, gefährdete Personen) zeigen vor
 jedem Label ein Icon, damit sich die langen Listen schneller überfliegen lassen. Die Zuordnung
 id → Icon liegt getrennt von den Auswahllisten in `src/lib/config/incidentTypeIcons.ts` und

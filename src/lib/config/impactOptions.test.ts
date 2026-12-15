@@ -14,12 +14,20 @@ describe('Auswahllisten', () => {
 		expect(new Set(ids).size).toBe(ids.length);
 	});
 
-	it('zeigt Sicht, eingeengten und blockierten Gehweg zuerst', () => {
-		expect(IMPAIRMENT_OPTIONS.slice(0, 3).map((option) => option.id)).toEqual([
+	it('zeigt erschwertes Queren für Kinder, Sicht, eingeengten und blockierten Gehweg zuerst', () => {
+		expect(IMPAIRMENT_OPTIONS.slice(0, 4).map((option) => option.id)).toEqual([
+			'queren-kinder-erschwert',
 			'sicht-verdeckt',
 			'gehweg-eingeengt',
 			'gehweg-blockiert'
 		]);
+	});
+
+	it('enthält das erschwerte Queren für Kinder als Behinderung', () => {
+		const option = IMPAIRMENT_OPTIONS.find((entry) => entry.id === 'queren-kinder-erschwert');
+		expect(option?.emailText).toBe(
+			'Das Fahrzeug erschwerte Kindern auf dem Schulweg das Queren der Fahrbahn.'
+		);
 	});
 
 	it('Behinderungs-Sätze enden mit einem Punkt', () => {

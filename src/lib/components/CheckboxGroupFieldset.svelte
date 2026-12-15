@@ -20,6 +20,8 @@
 	interface Props {
 		legend: string;
 		hint?: string;
+		/** Hervorgehobener Hinweis unter `hint`, z. B. eine rechtliche Einordnung der Auswahl. */
+		notice?: string;
 		required?: boolean;
 		options: CheckboxOption[];
 		selectedIds: string[];
@@ -28,6 +30,8 @@
 		error?: string;
 		/** Optionales Orientierungs-Icon je Options-id. */
 		icons?: OptionIconMap;
+		/** Startet zugeklappt, z. B. für selten genutzte Gruppen; aufklappen bleibt möglich. */
+		initiallyCollapsed?: boolean;
 		/** Optionaler Zusatz je Options-id, rechts neben dem Label (z. B. ungefähres Bußgeld). */
 		optionHints?: Record<string, string>;
 	}
@@ -35,17 +39,23 @@
 	let {
 		legend,
 		hint,
+		notice,
 		required = false,
 		options,
 		selectedIds = $bindable(),
 		idPrefix,
 		error,
 		icons = {},
+		initiallyCollapsed = false,
 		optionHints = {}
 	}: Props = $props();
 
 	const describedBy = $derived(
-		[hint ? `${idPrefix}-hint` : undefined, error ? `${idPrefix}-error` : undefined]
+		[
+			hint ? `${idPrefix}-hint` : undefined,
+			notice ? `${idPrefix}-notice` : undefined,
+			error ? `${idPrefix}-error` : undefined
+		]
 			.filter(Boolean)
 			.join(' ') || undefined
 	);
@@ -53,8 +63,16 @@
 	const selectedOptions = $derived(options.filter((option) => selectedIds.includes(option.id)));
 </script>
 
-<CollapsibleFieldset {legend} {required} id={idPrefix} {describedBy} hasError={Boolean(error)}>
+<CollapsibleFieldset
+	{legend}
+	{required}
+	id={idPrefix}
+	{describedBy}
+	hasError={Boolean(error)}
+	open={!initiallyCollapsed}
+>
 	{#if hint}<p id="{idPrefix}-hint" class="text-base text-ink-muted">{hint}</p>{/if}
+	{#if notice}<p id="{idPrefix}-notice" class="mt-1 text-base text-error-fg">{notice}</p>{/if}
 	<div class="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-2">
 		{#each options as option (option.id)}
 			{@const icon = icons[option.id]}

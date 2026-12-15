@@ -394,6 +394,7 @@ describe('VehicleBlock', () => {
 		await render(VehicleBlock, { ...baseProps(), vehicle });
 
 		await userEvent.click(page.getByRole('checkbox', { name: 'Gehweg stark eingeengt' }));
+		await userEvent.click(page.getByRole('button', { name: 'Gefährdete Personen' }));
 		await userEvent.click(page.getByRole('checkbox', { name: 'Kinder auf dem Schulweg' }));
 		await userEvent.click(page.getByText('Weitere Angaben zu gefährdeten Personen (optional)'));
 		await userEvent.click(page.getByText('Weitere Angaben zum Vorfall (optional)'));
@@ -410,6 +411,17 @@ describe('VehicleBlock', () => {
 		expect(vehicle.endangeredPersonIds).toHaveLength(1);
 		expect(vehicle.endangeredPersonsNote).toBe('Schulbeginn');
 		expect(vehicle.notes).toBe('Anwohnerparkzone');
+	});
+
+	it('zeigt „Gefährdete Personen“ zugeklappt', async () => {
+		await render(VehicleBlock, { ...baseProps(), vehicle: makeCompleteVehicle() });
+
+		await expect
+			.element(page.getByRole('button', { name: 'Gefährdete Personen' }))
+			.toHaveAttribute('aria-expanded', 'false');
+		await expect
+			.element(page.getByRole('button', { name: 'Ausmaß der Behinderung' }))
+			.toHaveAttribute('aria-expanded', 'true');
 	});
 
 	it('übernimmt das in der Foto-Vorschau gelesene Kennzeichen ins Fahrzeug', async () => {

@@ -49,6 +49,15 @@ describe('CheckboxGroupFieldset', () => {
 		await expect.element(checkbox).not.toBeChecked();
 	});
 
+	it('zeigt den Hinweis und verknüpft ihn per aria-describedby mit der Gruppe', async () => {
+		await render(CheckboxGroupFieldset, { ...baseProps(), notice: 'Nur bei konkreter Gefahr.' });
+
+		await expect.element(page.getByText('Nur bei konkreter Gefahr.')).toBeInTheDocument();
+		await expect
+			.element(page.getByRole('group', { name: 'Auswahl' }))
+			.toHaveAttribute('aria-describedby', 'testIds-vehicle-1-hint testIds-vehicle-1-notice');
+	});
+
 	it('verknüpft die Fehlermeldung per aria-describedby mit der Gruppe', async () => {
 		await render(CheckboxGroupFieldset, { ...baseProps(), error: 'Unbekannte Angabe.' });
 
@@ -120,6 +129,18 @@ describe('CheckboxGroupFieldset', () => {
 		await userEvent.click(toggle);
 
 		await expect.element(page.getByLabelText('Option B')).toBeChecked();
+	});
+
+	it('startet mit initiallyCollapsed zugeklappt und lässt sich aufklappen', async () => {
+		await render(CheckboxGroupFieldset, { ...baseProps(), initiallyCollapsed: true });
+		const toggle = page.getByRole('button', { name: 'Auswahl' });
+
+		await expect.element(toggle).toHaveAttribute('aria-expanded', 'false');
+		await expect.element(page.getByText('Keine Auswahl')).toBeInTheDocument();
+
+		await userEvent.click(toggle);
+		await expect.element(toggle).toHaveAttribute('aria-expanded', 'true');
+		await expect.element(page.getByLabelText('Option A')).toBeInTheDocument();
 	});
 
 	it('nennt zugeklappt ohne Auswahl „Keine Auswahl“', async () => {

@@ -4,7 +4,11 @@
 	 * und Verstöße. Zugeklappt zeigt sie nur noch die Zusammenfassung.
 	 */
 	import type { City, IncidentType } from '#lib/config/cities.ts';
-	import { ENDANGERED_PERSON_OPTIONS, IMPAIRMENT_OPTIONS } from '#lib/config/impactOptions.ts';
+	import {
+		ENDANGERED_PERSON_OPTIONS,
+		ENDANGERMENT_NOTICE,
+		IMPAIRMENT_OPTIONS
+	} from '#lib/config/impactOptions.ts';
 	import { ENDANGERED_PERSON_ICONS, IMPAIRMENT_ICONS } from '#lib/config/impactOptionIcons.ts';
 	import { INCIDENT_TYPE_ICONS } from '#lib/config/incidentTypeIcons.ts';
 	import { getVehicleAccentClass } from '#lib/config/vehicleColors.ts';
@@ -433,6 +437,8 @@
 			<CheckboxGroupFieldset
 				legend="Gefährdete Personen"
 				hint="Optional (Mehrfachauswahl möglich)"
+				notice={ENDANGERMENT_NOTICE}
+				initiallyCollapsed
 				options={ENDANGERED_PERSON_OPTIONS}
 				icons={ENDANGERED_PERSON_ICONS}
 				bind:selectedIds={vehicle.endangeredPersonIds}
