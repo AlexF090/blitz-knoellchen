@@ -30,7 +30,7 @@ export interface FineBreakdownText {
 	total: string;
 }
 
-const warningFineLimit = formatCentAmount(PROCEEDING_COSTS.warningFineLimitCents);
+const WARNING_FINE_LIMIT = formatCentAmount(PROCEEDING_COSTS.warningFineLimitCents);
 
 /** Rechnung „Gebühr + Auslagen = Summe“ oder „Summe“ bei gemischter Spanne. */
 const formatFees = (
@@ -41,11 +41,17 @@ const formatFees = (
 		min: fee.min + expenses.min,
 		max: fee.max + expenses.max
 	};
-	if (costs.max === 0) return { fees: `keine (Verwarnungsgeld bis ${warningFineLimit} €)` };
+	if (costs.max === 0) return { fees: `keine (Verwarnungsgeld bis ${WARNING_FINE_LIMIT} €)` };
 	if (costs.min === 0) {
+		const maximumFee = formatCentRange({ min: fee.max, max: fee.max });
+		const maximumExpenses = formatCentRange({ min: expenses.max, max: expenses.max });
+		// Bei mehreren Anzeigen sind fee.max und expenses.max Summen über alle Bescheide.
+		const isSum = (estimate.reportCount ?? 1) > 1;
 		return {
 			fees: formatCentRange(costs),
-			feesNote: `Gebührenfrei bis ${warningFineLimit} € Bußgeld je Anzeige, darüber bis zu ${formatCentRange({ min: fee.max, max: fee.max })} + ${formatCentRange({ min: expenses.max, max: expenses.max })}.`
+			feesNote: isSum
+				? `Gebührenfrei bis ${WARNING_FINE_LIMIT} € Bußgeld je Anzeige; liegen alle Anzeigen darüber, insgesamt bis zu ${maximumFee} + ${maximumExpenses}.`
+				: `Gebührenfrei bis ${WARNING_FINE_LIMIT} € Bußgeld je Anzeige, darüber bis zu ${maximumFee} + ${maximumExpenses}.`
 		};
 	}
 	return {

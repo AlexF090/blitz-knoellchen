@@ -41,6 +41,22 @@ describe('FAQ-Seite', () => {
 		}
 	});
 
+	it('nutzt in Antworten keine Überschrift auf Ebene h3, die mit den Fragen kollidiert', async () => {
+		await render(FaqPage);
+
+		await userEvent.click(
+			page.getByRole('button', {
+				name: 'Woher kommen die Bußgeldbeträge, und sind sie verbindlich?'
+			})
+		);
+
+		const subheading = page.getByRole('heading', { name: 'Gebühren und Auslagen', level: 4 });
+		await expect.element(subheading).toBeVisible();
+		await expect
+			.element(page.getByRole('heading', { name: 'Gebühren und Auslagen', level: 3 }))
+			.not.toBeInTheDocument();
+	});
+
 	it('erklärt, wohin die Eingangsbestätigung geht und wie lange sie aufbewahrt wird', async () => {
 		await render(FaqPage);
 

@@ -91,7 +91,8 @@ describe('sumFineEstimatesWithFees', () => {
 			fine: { min: 9_500, max: 9_500 },
 			fee: { min: 2_500, max: 2_500 },
 			expenses: { min: 350, max: 350 },
-			total: { min: 12_350, max: 12_350 }
+			total: { min: 12_350, max: 12_350 },
+			reportCount: 2
 		});
 	});
 

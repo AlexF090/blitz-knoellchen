@@ -11,7 +11,7 @@ export interface ImpactOption {
 export const IMPAIRMENT_OPTIONS: ImpactOption[] = [
 	{
 		id: 'queren-kinder-erschwert',
-		label: 'Kindern wurde das Queren der Fahrbahn erschwert',
+		label: 'Kindern wurde auf dem Schulweg das Queren der Fahrbahn erschwert',
 		emailText: 'Das Fahrzeug erschwerte Kindern auf dem Schulweg das Queren der Fahrbahn.'
 	},
 	{

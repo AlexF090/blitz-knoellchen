@@ -28,10 +28,10 @@
 	<div class="flex flex-wrap justify-between gap-x-3">
 		<dt class="text-ink-muted">Gebühren und Auslagen</dt>
 		<dd class="ms-auto text-end">{breakdown.fees}</dd>
+		{#if breakdown.feesNote}
+			<dd class="basis-full text-base text-ink-muted">{breakdown.feesNote}</dd>
+		{/if}
 	</div>
-	{#if breakdown.feesNote}
-		<p class="text-base text-ink-muted">{breakdown.feesNote}</p>
-	{/if}
 	<div class="flex flex-wrap justify-between gap-x-3 border-t border-border pt-1">
 		<dt class="font-semibold">Insgesamt</dt>
 		<dd class="ms-auto text-end">

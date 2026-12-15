@@ -129,7 +129,7 @@
 		Anzeige ist ein eigenes Verfahren; die Summen über mehrere Anzeigen sind nur eine grobe
 		Orientierung.
 	</p>
-	<h3 class="mt-4 font-semibold">Gebühren und Auslagen</h3>
+	<h4 class="mt-4 font-semibold">Gebühren und Auslagen</h4>
 	<p class="mt-2">
 		Erlässt die Behörde einen Bußgeldbescheid, kommen zum Bußgeld Gebühren und Auslagen hinzu (§ 107
 		OWiG): Die Gebühr beträgt 5 % der Geldbuße, mindestens 25 € und höchstens 7.500 €. Für die

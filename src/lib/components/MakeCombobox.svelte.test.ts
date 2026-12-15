@@ -103,6 +103,30 @@ describe('MakeCombobox', () => {
 		expect(state.value).toBe('Alfa Romeo');
 	});
 
+	it('wählt mit ArrowUp als erster Taste die letzte, mit ArrowDown die erste Option', async () => {
+		await renderCombobox();
+
+		await userEvent.click(input());
+		await userEvent.keyboard('{ArrowUp}');
+		const lastIndex = getOptionLabels().length - 1;
+		await expect
+			.element(input())
+			.toHaveAttribute('aria-activedescendant', `make-test-option-${lastIndex}`);
+
+		await userEvent.keyboard('{Escape}');
+		await userEvent.keyboard('{ArrowDown}');
+		await expect.element(input()).toHaveAttribute('aria-activedescendant', 'make-test-option-0');
+	});
+
+	it('hebt den gewählten Chip mit dem Primär-Button-Token hervor', async () => {
+		await renderCombobox('BMW');
+
+		const chip = page.getByRole('button', { name: 'BMW', exact: true });
+		await expect.element(chip).toHaveAttribute('aria-pressed', 'true');
+		expect(chip.element().className).toContain('bg-primary-button');
+		expect(chip.element().className).not.toContain('bg-primary-600');
+	});
+
 	it('lässt Freitext zu und zeigt bei fehlenden Treffern keine Liste', async () => {
 		const state = await renderCombobox();
 
@@ -117,6 +141,22 @@ describe('MakeCombobox', () => {
 
 		await userEvent.click(input());
 		await expect.element(input()).toHaveAttribute('aria-expanded', 'true');
+		await userEvent.tab();
+		await expect.element(input()).toHaveAttribute('aria-expanded', 'false');
+	});
+
+	it('hält die Liste beim Tap hinein offen, schließt sie aber nach abgebrochenem Tap beim Verlassen', async () => {
+		await renderCombobox();
+		const list = () => document.querySelector('#make-test-listbox');
+
+		await userEvent.click(input());
+		list()?.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+		await userEvent.tab();
+		await expect.element(input()).toHaveAttribute('aria-expanded', 'true');
+
+		await userEvent.click(input());
+		list()?.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+		list()?.dispatchEvent(new PointerEvent('pointercancel', { bubbles: true }));
 		await userEvent.tab();
 		await expect.element(input()).toHaveAttribute('aria-expanded', 'false');
 	});

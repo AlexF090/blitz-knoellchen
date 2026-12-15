@@ -60,7 +60,6 @@ export const VEHICLE_MAKES: readonly string[] = [
 	'Toyota',
 	'Volkswagen',
 	'Volvo',
-	// Zweiräder
 	'Aprilia',
 	'Ducati',
 	'Harley-Davidson',

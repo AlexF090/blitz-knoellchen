@@ -63,10 +63,10 @@
 		<div class="mt-1">{@render field()}</div>
 	</div>
 {:else}
-	<details bind:open class="group mt-3 rounded-control border border-border">
+	<details bind:open class="free-text-details group mt-3 rounded-control border border-border">
 		<summary
 			id="{id}-label"
-			class="flex cursor-pointer list-none items-center justify-between gap-2 px-3 py-2.25 text-lg font-medium text-ink sm:py-2.5 [&::-webkit-details-marker]:hidden"
+			class="flex cursor-pointer list-none items-center justify-between gap-2 px-3 py-2.25 text-lg font-medium text-ink [&::-webkit-details-marker]:hidden"
 		>
 			<span>{label}</span>
 			<ChevronDown
@@ -77,3 +77,28 @@
 		<div class="px-3 pb-3">{@render field()}</div>
 	</details>
 {/if}
+
+<style>
+	/* Progressive Verbesserung: Browser ohne `::details-content` klappen sofort auf und zu.
+	   Dauer und Kurve entsprechen CollapsibleFieldset. */
+	@media (prefers-reduced-motion: no-preference) {
+		.free-text-details {
+			interpolate-size: allow-keywords;
+		}
+
+		.free-text-details::details-content {
+			block-size: 0;
+			overflow: clip;
+			transition:
+				block-size 240ms cubic-bezier(0.22, 1, 0.36, 1),
+				content-visibility 240ms cubic-bezier(0.22, 1, 0.36, 1) allow-discrete;
+		}
+
+		/* Beim Öffnen gilt der Übergang des Ziel-Zustands: Der Inhalt ist sofort sichtbar und
+		   fokussierbar, nur die Höhe fährt auf. */
+		.free-text-details[open]::details-content {
+			block-size: auto;
+			transition: block-size 240ms cubic-bezier(0.22, 1, 0.36, 1);
+		}
+	}
+</style>

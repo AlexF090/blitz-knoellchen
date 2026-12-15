@@ -106,7 +106,7 @@
 				<!-- Text und Fotos in einem Rahmen mit dem Abstand aus withAttachmentSpacing, so wie
 				     Apple Mail die Anhänge unter dem Text zeigt. -->
 				<div
-					class="mt-1 max-h-[50vh] overflow-y-auto rounded-control border border-border bg-surface-sunken p-2"
+					class="mt-1 max-h-[50dvh] overflow-y-auto rounded-control border border-border bg-surface-sunken p-2"
 				>
 					<pre class="text-base whitespace-pre-wrap text-ink">{email.body}</pre>
 					{#if photos.length > 0}

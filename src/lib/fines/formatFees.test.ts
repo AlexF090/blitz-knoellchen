@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { estimateFees } from './estimateFees.ts';
+import { estimateFees, sumFineEstimatesWithFees } from './estimateFees.ts';
 import { formatApproximateCentRange, formatCentRange, formatFineBreakdown } from './formatFees.ts';
 
 describe('formatCentRange', () => {
@@ -45,5 +45,18 @@ describe('formatFineBreakdown', () => {
 			'Gebührenfrei bis 55 € Bußgeld je Anzeige, darüber bis zu 25 € + 3,50 €.'
 		);
 		expect(text.total).toBe('ca. 50–98,50 €');
+	});
+
+	it('nennt bei der Summe mehrerer Anzeigen die Gesamtsumme statt „je Anzeige“', () => {
+		const text = formatFineBreakdown(
+			sumFineEstimatesWithFees([
+				estimateFees({ min: 50, max: 70 }),
+				estimateFees({ min: 50, max: 70 })
+			])
+		);
+		expect(text.fees).toBe('0–57 €');
+		expect(text.feesNote).toBe(
+			'Gebührenfrei bis 55 € Bußgeld je Anzeige; liegen alle Anzeigen darüber, insgesamt bis zu 50 € + 7 €.'
+		);
 	});
 });

@@ -23,6 +23,16 @@ describe('FreeTextDisclosure', () => {
 			await expect.element(page.getByLabelText(LABEL)).toBeVisible();
 		});
 
+		it('animiert den Inhalt weich, sofern Bewegung erlaubt ist', async () => {
+			await page.viewport(390, 844);
+			await render(FreeTextDisclosure, { ...baseProps, value: '' });
+
+			const details = document.querySelector('details');
+			const duration = getComputedStyle(details as Element, '::details-content').transitionDuration;
+			const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+			expect(duration.includes('0.24s')).toBe(!reducedMotion);
+		});
+
 		it('ist mit Inhalt von Anfang an offen', async () => {
 			await page.viewport(390, 844);
 			await render(FreeTextDisclosure, { ...baseProps, value: 'Anwohnerparkzone' });

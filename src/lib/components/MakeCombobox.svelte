@@ -81,8 +81,10 @@
 			event.preventDefault();
 			openList();
 			if (options.length === 0) return;
-			const step = event.key === 'ArrowDown' ? 1 : -1;
-			activeIndex = (activeIndex + step + options.length) % options.length;
+			const isDown = event.key === 'ArrowDown';
+			// Ohne aktive Option beginnt die Auswahl am passenden Ende der Liste.
+			if (activeIndex < 0) activeIndex = isDown ? 0 : options.length - 1;
+			else activeIndex = (activeIndex + (isDown ? 1 : -1) + options.length) % options.length;
 		} else if (event.key === 'Enter') {
 			// Ohne aktive Option bleibt Enter dem Formular überlassen.
 			if (!isListVisible || activeIndex < 0) return;
@@ -102,7 +104,8 @@
 	};
 
 	const onDocumentClick = (event: MouseEvent) => {
-		if (!containerElement?.contains(event.target as Node)) closeList();
+		if (event.target instanceof Node && containerElement?.contains(event.target)) return;
+		closeList();
 	};
 
 	// Hält die per Pfeiltaste aktive Option im sichtbaren Bereich der scrollbaren Liste.
@@ -124,7 +127,7 @@
 						aria-pressed={value.trim() === make}
 						onclick={() => selectMake(make, context)}
 						class="min-h-11 rounded-control border px-3 text-lg {value.trim() === make
-							? 'border-primary-600 bg-primary-600 text-on-primary'
+							? 'border-primary-button bg-primary-button text-on-primary'
 							: 'border-border bg-surface text-ink'}"
 					>
 						{make}

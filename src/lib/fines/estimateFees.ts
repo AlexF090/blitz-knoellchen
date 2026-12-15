@@ -13,6 +13,8 @@ export interface FineEstimateWithFees {
 	fee: CentRange;
 	expenses: CentRange;
 	total: CentRange;
+	/** Anzahl der Anzeigen, über die summiert wurde; fehlt bei der Schätzung einer einzelnen Anzeige. */
+	reportCount?: number;
 }
 
 interface ProceedingCosts {
@@ -79,6 +81,7 @@ export const sumFineEstimatesWithFees = (
 		fine: sumCentRanges(present.map((estimate) => estimate.fine)),
 		fee: sumCentRanges(present.map((estimate) => estimate.fee)),
 		expenses: sumCentRanges(present.map((estimate) => estimate.expenses)),
-		total: sumCentRanges(present.map((estimate) => estimate.total))
+		total: sumCentRanges(present.map((estimate) => estimate.total)),
+		reportCount: present.length
 	};
 };
