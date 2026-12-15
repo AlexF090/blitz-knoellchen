@@ -23,10 +23,19 @@ test.beforeEach(async ({ page }) => {
 	await expect(photoPool(page).getByRole('button', { name: /vergrößern/ })).toBeVisible();
 });
 
-/** Rotwert eines Bildpunkts des gezeigten Fotos in Originalgröße. */
+/**
+ * Rotwert eines Bildpunkts des gezeigten Fotos in Originalgröße; `null`, solange das Foto gerade
+ * wechselt.
+ */
 const redAt = (image: Locator, point: { x: number; y: number }) =>
 	image.evaluate(async (element: HTMLImageElement, { x, y }) => {
-		await element.decode();
+		// `decode()` scheitert mit EncodingError, wenn das Verpixeln die Quelle währenddessen
+		// austauscht. `null` lässt `expect.poll` weiter abfragen, statt den Test abzubrechen.
+		const isDecoded = await element.decode().then(
+			() => true,
+			() => false
+		);
+		if (!isDecoded) return null;
 		const canvas = document.createElement('canvas');
 		canvas.width = element.naturalWidth;
 		canvas.height = element.naturalHeight;
