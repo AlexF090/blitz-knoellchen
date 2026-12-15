@@ -99,8 +99,9 @@ describe('CheckboxGroupFieldset', () => {
 
 		await expect.element(page.getByRole('checkbox', { name: 'Option A' })).toBeInTheDocument();
 		const labels = container.querySelectorAll('label');
-		expect(labels[0].querySelector('[aria-hidden="true"] svg')).not.toBeNull();
-		expect(labels[1].querySelector('svg')).toBeNull();
+		// Das Häkchen der Checkbox ist selbst ein SVG; die Option-Icon-Hülle gibt es nur mit Eintrag.
+		expect(labels[0].querySelector('span[aria-hidden="true"] svg')).not.toBeNull();
+		expect(labels[1].querySelector('span[aria-hidden="true"] svg')).toBeNull();
 	});
 
 	it('zeigt zugeklappt die Auswahl schreibgeschützt und klappt per Legende wieder auf', async () => {

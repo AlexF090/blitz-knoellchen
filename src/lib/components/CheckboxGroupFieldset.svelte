@@ -7,6 +7,7 @@
 	import type { OptionIconMap } from '#lib/config/optionIcon.ts';
 	import { fieldErrorBase } from '#lib/ui/inputStyles.ts';
 	import { toggleId } from '#lib/validation/toggleId.ts';
+	import Checkbox from './Checkbox.svelte';
 	import CollapsibleFieldset from './CollapsibleFieldset.svelte';
 	import OptionIcon from './OptionIcon.svelte';
 
@@ -57,13 +58,11 @@
 	<div class="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-2">
 		{#each options as option (option.id)}
 			{@const icon = icons[option.id]}
-			<label class="flex cursor-pointer items-center gap-2 py-2.5 text-lg text-ink">
-				<input
-					type="checkbox"
+			<label class="flex cursor-pointer items-center gap-2 py-2.25 text-lg text-ink sm:py-2.5">
+				<Checkbox
 					checked={selectedIds.includes(option.id)}
 					onchange={(event) =>
 						(selectedIds = toggleId(selectedIds, option.id, event.currentTarget.checked))}
-					class="size-4 shrink-0 rounded border-border"
 				/>
 				{#if icon}<OptionIcon {icon} />{/if}
 				<span class="flex flex-col">
