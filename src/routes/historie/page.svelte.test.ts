@@ -237,9 +237,9 @@ describe('Historie-Seite', () => {
 		listEntriesMock.mockImplementation(async () => []);
 	});
 
-	it('zeigt je Eintrag das geschätzte Bußgeld und unten die Summe aller Meldungen', async () => {
+	it('zeigt je Eintrag Bußgeld, Gebühren und Gesamtbetrag und unten die Summe aller Meldungen', async () => {
 		listEntriesMock.mockResolvedValueOnce([
-			makeEntry({ fineEstimate: { min: 55, max: 70 } }),
+			makeEntry({ fineEstimate: { min: 70, max: 70 } }),
 			makeEntry({ fineEstimate: { min: 10, max: 15 } }),
 			makeEntry({ incidentTypeLabels: ['Unbekannter alter Verstoß'] })
 		]);
@@ -247,12 +247,16 @@ describe('Historie-Seite', () => {
 
 		await render(HistoriePage);
 
+		await expect.element(page.getByText('ca. 98,50 €').first()).toBeInTheDocument();
 		await expect
-			.element(page.getByText('Geschätztes Bußgeld: ca. 55–70 € (ohne Gewähr)'))
+			.element(page.getByText('keine (Verwarnungsgeld bis 55 €)').first())
 			.toBeInTheDocument();
 		const total = page.getByRole('region', { name: 'Summe aller Meldungen' });
 		await expect.element(total).toMatchTextContent('3 Meldungen');
-		await expect.element(total).toMatchTextContent('ca. 65–85 €');
+		// 70 € + 10–15 €; nur der erste Bescheid kostet Gebühren.
+		await expect.element(total).toMatchTextContent('ca. 80–85 €');
+		await expect.element(total).toMatchTextContent('25 € + 3,50 € = 28,50 €');
+		await expect.element(total).toMatchTextContent('ca. 108,50–113,50 €');
 		await expect.element(total).toMatchTextContent('Davon 1 ohne Schätzung');
 	});
 });

@@ -494,6 +494,25 @@ reinen Funktionen in `src/lib/fines/` rechnen daraus die Schätzung je Fahrzeug:
 - Der Katalog staffelt nicht nach Art der Behinderung oder Personengruppe; die Hinweise an den
   Checkboxen zeigen darum für alle Optionen dieselbe Aufschlag-Spanne.
 
+Zum Bußgeld kommen Gebühren und Auslagen, getrennt ausgewiesen als grobe Rechnung
+(`estimateFees.ts`, `formatFees.ts`, Konstanten in `PROCEEDING_COSTS` in `fineCatalog.ts`):
+
+- Rechtsgrundlage ist § 107 OWiG: Gebühr 5 % der Geldbuße, mindestens 25 €, höchstens 7.500 €;
+  Auslagen pauschal 3,50 € je Zustellung. Beides fällt nur beim Bußgeldbescheid an, also bei
+  Geldbußen über 55 €; Verwarnungsgeld bis 55 € (§ 56 OWiG) ist gebührenfrei.
+- Gerechnet wird in ganzen Cent. Die 5 % werden ganzzahlig kaufmännisch gerundet (halbe Cent
+  nach oben). Bei Parkverstößen ergibt das praktisch immer 25 € + 3,50 € = 28,50 €.
+- Die Kosten wachsen mit dem Bußgeld: Die untere Grenze der Spanne bekommt die niedrigsten, die
+  obere die höchsten Kosten. Liegt nur die untere Grenze im gebührenfreien Bereich, zeigt die App
+  z. B. „0–28,50 €“ mit Erklärung.
+- Jede Anzeige ist ein eigenes Verfahren mit eigenem Bescheid; bei mehreren Fahrzeugen und in der
+  Historie addieren sich Bußgeld, Gebühren und Auslagen je Bescheid.
+- Annahmen: ein Bescheid mit einer Zustellung, Verfahren endet nicht vor Gericht. Nicht enthalten
+  sind der Kostenbescheid an den Halter bei unbekanntem Fahrer (§ 25a StVG, 20 € zzgl. Auslagen),
+  der Übergang eines unbezahlten Verwarnungsgelds in einen Bußgeldbescheid und Gerichtskosten;
+  die FAQ nennt sie. Die Historie leitet die Gebühren aus dem gespeicherten `fineEstimate` ab,
+  das Schema bleibt unverändert.
+
 Die Historie speichert die Schätzung beim Versand (`HistoryEntry.fineEstimate`). Ältere Einträge
 ohne Feld werden über die gespeicherten Labels rekonstruiert (ohne Zeitmodus mit dem Park-Satz)
 oder bleiben ohne Schätzung. In die E-Mail an die Behörde fließt kein Betrag ein. Der Hinweis

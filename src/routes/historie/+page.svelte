@@ -7,10 +7,11 @@
 	import { resolve } from '$app/paths';
 	import BackupSection from '#lib/components/BackupSection.svelte';
 	import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
+	import FineBreakdown from '#lib/components/FineBreakdown.svelte';
 	import PageHeader from '#lib/components/PageHeader.svelte';
 	import PhotoViewer, { type ViewerPhoto } from '#lib/components/PhotoViewer.svelte';
 	import { CITIES } from '#lib/config/cities.ts';
-	import { formatFineRange, sumFineRanges } from '#lib/fines/estimateFine.ts';
+	import { estimateFees, sumFineEstimatesWithFees } from '#lib/fines/estimateFees.ts';
 	import { clearEntries, deleteEntry, listEntries, type HistoryEntry } from '#lib/history/db.ts';
 	import { estimateHistoryEntryFine } from '#lib/history/historyFine.ts';
 	import {
@@ -64,11 +65,11 @@
 		new Map(
 			entries.map((entry) => [
 				entry.id,
-				estimateHistoryEntryFine(entry, CITIES.koeln.incidentTypes)
+				estimateFees(estimateHistoryEntryFine(entry, CITIES.koeln.incidentTypes))
 			])
 		)
 	);
-	const fineTotal = $derived(sumFineRanges([...fineEstimates.values()]));
+	const fineTotal = $derived(sumFineEstimatesWithFees([...fineEstimates.values()]));
 	const entriesWithoutEstimate = $derived(
 		[...fineEstimates.values()].filter((estimate) => !estimate).length
 	);
@@ -180,9 +181,11 @@
 					</p>
 				{/if}
 				{#if estimate}
-					<p class="text-base text-ink">
-						Geschätztes Bußgeld: {formatFineRange(estimate)} (ohne Gewähr)
-					</p>
+					<FineBreakdown {estimate} class="mt-1">
+						{#snippet disclaimer()}
+							<span class="text-base text-ink-muted">(ohne Gewähr)</span>
+						{/snippet}
+					</FineBreakdown>
 				{/if}
 				<p class="text-base text-ink-muted">{new Date(entry.timestamp).toLocaleString('de-DE')}</p>
 
@@ -222,9 +225,9 @@
 			<h2 id="fine-total-heading" class="text-lg font-semibold text-ink">Summe aller Meldungen</h2>
 			<p class="text-lg text-ink">
 				{entries.length}
-				{entries.length === 1 ? 'Meldung' : 'Meldungen'}, geschätztes Bußgeld insgesamt
-				<strong class="font-semibold">{formatFineRange(fineTotal)}</strong>
+				{entries.length === 1 ? 'Meldung' : 'Meldungen'}, geschätzt:
 			</p>
+			<FineBreakdown estimate={fineTotal} fineLabel="Bußgelder" />
 			{#if entriesWithoutEstimate > 0}
 				<p class="text-base text-ink-muted">
 					Davon {entriesWithoutEstimate} ohne Schätzung (ältere Einträge).

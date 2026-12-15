@@ -54,6 +54,11 @@
 			answer: fotoUndStandortSnippet
 		},
 		{
+			id: 'personen-unkenntlich',
+			question: 'Wie mache ich unbeteiligte Personen auf dem Foto unkenntlich?',
+			answer: personenUnkenntlichSnippet
+		},
+		{
 			id: 'versand-und-speicherung',
 			question: 'Was passiert mit meinen Daten beim Versand, und speichert die App etwas lokal?',
 			answer: versandUndSpeicherungSnippet
@@ -115,14 +120,43 @@
 	<p>
 		Die Beträge sind unverbindliche Schätzungen ohne Gewähr. Sie beruhen auf den Regelsätzen des
 		bundeseinheitlichen Bußgeldkatalogs (Stand {FINE_CATALOG_DATE}). Ob und in welcher Höhe ein
-		Bußgeld verhängt wird, entscheidet allein die zuständige Behörde; Gebühren und Auslagen kommen
-		gegebenenfalls hinzu.
+		Bußgeld verhängt wird, entscheidet allein die zuständige Behörde.
 	</p>
 	<p class="mt-2">
 		Mehrere Verstöße eines Fahrzeugs zur selben Zeit werden nicht addiert: Es gilt der höchste
 		Einzelbetrag (Tateinheit, § 19 OWiG). Angaben zu Behinderung oder gefährdeten Personen können
-		den Betrag erhöhen, wenn die Behörde sie anerkennt; darum zeigt die App eine Spanne. Die Summe
-		in der Historie ist nur eine grobe Orientierung.
+		den Betrag erhöhen, wenn die Behörde sie anerkennt; darum zeigt die App eine Spanne. Jede
+		Anzeige ist ein eigenes Verfahren; die Summen über mehrere Anzeigen sind nur eine grobe
+		Orientierung.
+	</p>
+	<h3 class="mt-4 font-semibold">Gebühren und Auslagen</h3>
+	<p class="mt-2">
+		Erlässt die Behörde einen Bußgeldbescheid, kommen zum Bußgeld Gebühren und Auslagen hinzu (§ 107
+		OWiG): Die Gebühr beträgt 5 % der Geldbuße, mindestens 25 € und höchstens 7.500 €. Für die
+		Zustellung des Bescheids kommen pauschal 3,50 € Auslagen dazu. Bei Parkverstößen sind das
+		praktisch immer 25 € + 3,50 € = 28,50 €, weil 5 % erst ab 500 € Bußgeld mehr als 25 € ergeben.
+	</p>
+	<p class="mt-2">
+		Beispiel: 70 € Bußgeld + 25 € Gebühr + 3,50 € Auslagen = 98,50 €. Bis einschließlich 55 €
+		(Verwarnungsgeld, § 56 OWiG) fallen keine Gebühren an. Zeigt die App „0–28,50 €“, liegt die
+		untere Grenze der Schätzung in diesem gebührenfreien Bereich, die obere darüber.
+	</p>
+	<p class="mt-2">Nicht in der Rechnung enthalten, aber möglich:</p>
+	<ul class="mt-2 list-disc ps-6">
+		<li>
+			Bleibt der Fahrer unbekannt, kann statt eines Bußgelds ein Kostenbescheid an den Halter
+			ergehen (§ 25a StVG): Gebühr 20 € zuzüglich Auslagen.
+		</li>
+		<li>
+			Ein nicht bezahltes Verwarnungsgeld kann in einen Bußgeldbescheid mit Gebühren übergehen.
+		</li>
+		<li>Endet das Verfahren vor Gericht, fallen stattdessen Gerichtskosten an.</li>
+	</ul>
+	<p class="mt-2">
+		Alle Angaben ohne Gewähr. Quelle:
+		<a href="https://lxgesetze.de/owig/107" class="underline" rel="noopener noreferrer">
+			§ 107 OWiG
+		</a>.
 	</p>
 {/snippet}
 
@@ -253,6 +287,17 @@
 		eingetippten Text – über einen eigenen Endpunkt an Geoapify, einen Anbieter mit Sitz und
 		Verarbeitung in der EU (siehe Tabelle oben). Details in der
 		<a href={resolve('/datenschutz')} class="underline">Datenschutzerklärung (Abschnitt 4)</a>.
+	</p>
+{/snippet}
+
+{#snippet personenUnkenntlichSnippet()}
+	<p>
+		Tippe im Vorfall auf ein Foto und dort oben auf „Verpixeln“. Zieh dann mit dem Finger oder der
+		Maus ein Rechteck über das Gesicht oder die Person; der Bereich wird grob verpixelt. Zum genauen
+		Treffen kannst du vorher heranzoomen. „Rückgängig“ nimmt den letzten Schritt zurück, solange die
+		Ansicht offen ist. Danach gibt es nur noch das verpixelte Foto: Es ersetzt das Original überall,
+		auch im gespeicherten Entwurf und in der Anzeige. Datum, Uhrzeit und Standort des Fotos bleiben
+		erhalten. Das Kennzeichen sollte natürlich sichtbar bleiben.
 	</p>
 {/snippet}
 
