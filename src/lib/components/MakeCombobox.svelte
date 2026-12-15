@@ -11,9 +11,11 @@
 		VEHICLE_MAKES
 	} from '#lib/config/vehicleMakes.ts';
 	import { transitionDuration } from '#lib/motion/reducedMotion.ts';
-	import { inputBase } from '#lib/ui/inputStyles.ts';
+	import { inputBase, inputStatus } from '#lib/ui/inputStyles.ts';
 	import { ariaFieldProps } from '#lib/validation/ariaField.ts';
 	import { filterVehicleMakes } from '#lib/vehicle/filterVehicleMakes.ts';
+	import type { FieldControlContext } from '#lib/validation/fieldStatus.ts';
+	import FieldStatusIcon from './FieldStatusIcon.svelte';
 	import FormField from './FormField.svelte';
 
 	interface Props {
@@ -21,9 +23,13 @@
 		id: string;
 		value: string;
 		error?: string;
+		/** Ergebnis der Live-Validierung; leer = erfüllt die Regeln (nur mit `liveValidation`). */
+		liveError?: string;
+		/** Zeigt den Gültig-Zustand und Fehler beim Verlassen des Feldes; siehe `FormField`. */
+		liveValidation?: boolean;
 	}
 
-	let { id, value = $bindable(), error }: Props = $props();
+	let { id, value = $bindable(), error, liveError, liveValidation = false }: Props = $props();
 
 	const CHIP_MAKES = [...POPULAR_VEHICLE_MAKES, UNKNOWN_VEHICLE_MAKE];
 
@@ -56,9 +62,11 @@
 		open = true;
 	};
 
-	const selectMake = (make: string) => {
+	/** Übernimmt eine Marke; die Auswahl selbst schließt das Feld ab. */
+	const selectMake = (make: string, context: FieldControlContext) => {
 		value = make;
 		closeList();
+		context.commit();
 	};
 
 	const onInput = () => {
@@ -68,7 +76,7 @@
 	};
 
 	/** Tastaturbedienung: Pfeile (umlaufend, öffnen bei Bedarf), Enter übernimmt, Escape schließt. */
-	const onKeydown = (event: KeyboardEvent) => {
+	const onKeydown = (event: KeyboardEvent, context: FieldControlContext) => {
 		if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
 			event.preventDefault();
 			openList();
@@ -79,7 +87,7 @@
 			// Ohne aktive Option bleibt Enter dem Formular überlassen.
 			if (!isListVisible || activeIndex < 0) return;
 			event.preventDefault();
-			selectMake(options[activeIndex]);
+			selectMake(options[activeIndex], context);
 		} else if (event.key === 'Escape' && open) {
 			event.preventDefault();
 			closeList();
@@ -87,9 +95,10 @@
 	};
 
 	/** Schließt die Liste beim Verlassen des Feldes (z. B. per Tab), nicht aber beim Tap in die Liste. */
-	const onBlur = () => {
+	const onBlur = (context: FieldControlContext) => {
 		if (pointerInsideList) return;
 		closeList();
+		context.onblur();
 	};
 
 	const onDocumentClick = (event: MouseEvent) => {
@@ -106,14 +115,14 @@
 <svelte:window onclick={onDocumentClick} />
 
 <div bind:this={containerElement}>
-	<FormField {id} label="Marke" required {error}>
-		{#snippet control()}
+	<FormField {id} label="Marke" required {error} {value} {liveError} {liveValidation}>
+		{#snippet control(context)}
 			<div role="group" aria-label="Häufige Marken" class="mt-1 flex flex-wrap gap-2">
 				{#each CHIP_MAKES as make (make)}
 					<button
 						type="button"
 						aria-pressed={value.trim() === make}
-						onclick={() => selectMake(make)}
+						onclick={() => selectMake(make, context)}
 						class="min-h-11 rounded-control border px-3 text-lg {value.trim() === make
 							? 'border-primary-600 bg-primary-600 text-on-primary'
 							: 'border-border bg-surface text-ink'}"
@@ -141,16 +150,18 @@
 					autocapitalize="words"
 					spellcheck="false"
 					placeholder="Marke eingeben oder wählen"
-					{...ariaFieldProps(id, error)}
+					{...ariaFieldProps(id, context.shownError)}
 					onfocus={() => {
 						pointerInsideList = false;
+						context.onfocus();
 					}}
 					onclick={openList}
 					oninput={onInput}
-					onkeydown={onKeydown}
-					onblur={onBlur}
-					class={inputBase}
+					onkeydown={(event) => onKeydown(event, context)}
+					onblur={() => onBlur(context)}
+					class="{inputBase} {inputStatus[context.status]}"
 				/>
+				{#if liveValidation}<FieldStatusIcon visible={context.status === 'valid'} />{/if}
 				{#if isListVisible}
 					<!-- Hover per mousemove statt mouseenter: Eine unter dem ruhenden Zeiger auftauchende Liste
 					     setzt sonst ungewollt die aktive Option. Die Optionen sind per Tastatur über das Eingabefeld bedienbar (aria-activedescendant);
@@ -175,7 +186,7 @@
 									? 'bg-primary-50 text-primary-600'
 									: 'text-ink'}"
 								onclick={() => {
-									selectMake(make);
+									selectMake(make, context);
 									inputElement?.focus();
 								}}
 								onmousemove={() => (activeIndex = index)}

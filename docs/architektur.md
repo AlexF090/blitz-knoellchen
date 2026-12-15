@@ -675,11 +675,70 @@ Liste.
 **Datenschutz:** Foto und erkannter Text bleiben im Browser; die Datenschutzerklärung nennt das
 im Abschnitt „Foto und Metadaten“.
 
-**Tests:** Unit (Parser, Lücken-Verbindung, Bildausschnitt, Recognizer mit injiziertem
-Tesseract inkl. Timeout mit Fake-Timers), Komponenten (Lightbox-Leisten, Footer-Phasen,
-VehicleBlock) und echte OCR im Production-Build (`e2e/plate-ocr.e2e.ts` mit synthetischem
-Foto `e2e/fixtures/plate-photo.jpg`, erzeugt von `scripts/generate-plate-fixture.mjs`; erfundenes
-Kennzeichen, kein echtes Fahrzeug).
+**Tests:** Unit (Parser, Lücken-Verbindung, Bildausschnitt, Kennzeichensuche, Freistellung,
+Binarisierung, Skalierung, Mehrheitsentscheidung, Recognizer mit injiziertem Tesseract inkl.
+Timeout mit Fake-Timers), Komponenten (Lightbox-Leisten, Footer-Phasen, VehicleBlock) und echte
+OCR im Production-Build (`e2e/plate-ocr.e2e.ts` mit den synthetischen Fotos
+`e2e/fixtures/plate-photo.jpg` und `e2e/fixtures/plate-photo-night.jpg`, erzeugt von
+`scripts/generate-plate-fixture.mjs`; erfundene Kennzeichen, kein echtes Fahrzeug). Die
+Nachtaufnahme bildet die schwierigen Bedingungen nach: kleines Kennzeichen, zwei Plaketten,
+rotes Streulicht, Rauschen, Unschärfe, JPEG-Qualität 0,8. Echte Fotos fremder Fahrzeuge gehören
+nicht ins Repository.
+
+### Inline-Validierung: Gültig-Zustand für Eingabefelder
+
+Felder mit `liveValidation` (`FormField`, `LicensePlateInput`, `MakeCombobox`,
+`AddressAutocomplete`) zeigen ihren Zustand: grüner 2-px-Rand mit Haken (`FieldStatusIcon`),
+roter Rand mit Meldung oder neutral. Die Regeln stehen nur in `validateVehicleFields` und
+`validateProfileFields`; die Fieldsets führen sie als `$derived` aus und reichen das Ergebnis
+als `liveError` an die Felder.
+
+- **Grün** erscheint für einen nicht leeren, gültigen Wert, sobald das Feld verlassen wurde
+  (`nextVisited`), bei diskreter Auswahl (Select, Chip, Listenoption, `change` von Datum und
+  Uhrzeit) oder wenn der Wert von außen kommt (Entwurf, Profil, EXIF, GPS). Entwurf und Profil
+  sind beim ersten Rendern ohne Animation grün. Das OCR-Kennzeichen wird erst nach Fokus und
+  Verlassen grün (`externalChangeCompletes={false}`), weil ein Lesefehler formal gültig sein kann.
+- **Rot** erscheint für einen nicht leeren, ungültigen Wert beim Verlassen oder bei Auswahl
+  (`nextErrorRevealed`), nie beim Tippen, und für Absende-Fehler. Ein Fehler zeigt immer den
+  aktuellen Text der Live-Validierung und verschwindet sofort, sobald der Wert stimmt.
+- Optionale Felder ohne Regel (Telefon, Hausnummer) werden grün, sobald sie Inhalt haben. Land,
+  Textareas und Checkbox-Gruppen werden nie grün.
+- Der Haken ist `aria-hidden`, es gibt keine Live-Ansage, `aria-invalid` gilt nur für Fehler.
+  `prefers-reduced-motion` schaltet die Animation ab. Farbe: Token `--color-success-indicator`.
+- Rechts bleibt in `inputBase` immer Platz für den Haken (`pr-10`); schmale Spalten (PLZ,
+  Hausnummer) sind deshalb 7 rem breit, das Land-Feld nutzt `inputCompact` ohne reserviertes Padding.
+
+### Personen verpixeln in der Kennzeichen-Lightbox
+
+**Ziel:** Unbeteiligte Personen auf dem Beweisfoto unkenntlich machen, bevor es gespeichert oder
+versendet wird, auf dem Handy wie am Desktop.
+
+**Entscheidung.**
+
+- Der Button „Verpixeln“ in der oberen Leiste (`aria-pressed`) schaltet einen Modus um. Darin
+  zeichnet ein Ziehen mit Finger oder Maus (Pointer Events, `touch-action: none`) ein Rechteck
+  statt zu verschieben; zwei Finger zoomen weiterhin. Auswahlen unter 8 Bildschirmpixeln gelten
+  als Versehen. Escape verlässt zuerst den Modus, erst das nächste Escape schließt. Das Zeichnen
+  hat keine Tastatur-Alternative; der Modus-Button und „Rückgängig“ sind per Tastatur erreichbar.
+- `selectionToImageRectangle` (rein, Umkehrung derselben Einpassung wie `visibleImageRegion`)
+  rechnet die Auswahl unter Zoom und Verschiebung in Bildpunkte um. `pixelateRegion` (rein)
+  ersetzt jeden Block durch den Mittelwert seiner Bildpunkte; die Blockgröße ist ein Vierzigstel
+  der längeren Bildkante (mindestens 8, bei 1600 px also 40 px), damit Gesichter wirklich
+  unkenntlich werden. Ein leichter Weichzeichner ließe sich teilweise zurückrechnen.
+- `pixelatePhoto` (`src/lib/photo/`) kodiert das Ergebnis mit derselben JPEG-Qualität wie beim
+  Import (`PHOTO_COMPRESSION`) neu und bettet Datum und GPS aus dem alten Foto per
+  `embedExifMetadata` wieder ein.
+- Das verpixelte Foto **ersetzt** das Original unter einer neuen id im Pool und in allen
+  Fahrzeugen (`replacePhoto` in `ReportForm.svelte`). Damit nutzen Vorschau, Entwurf, E-Mail
+  und „Aus Foto lesen“ automatisch die verpixelte Fassung; der Entwurfsspeicher legt den Blob an,
+  weil die id neu ist. Das Original wird nicht aufbewahrt (Datenschutz). „Rückgängig“ nimmt
+  Schritte nur zurück, solange die Lightbox offen ist; beim Schließen verwirft `VehicleBlock`
+  den Verlauf. Zoom und Verschiebung bleiben beim Ersetzen erhalten.
+
+**Tests:** Unit (`pixelateRegion`, `selectionToImageRectangle`), Browser (`pixelatePhoto` mit
+EXIF-Erhalt), Komponenten (Lightbox-Modus, VehicleBlock, ReportForm) und
+`e2e/pixelate.e2e.ts` (Maus am Desktop, echte Touch-Ereignisse mobil; Pixel im Pool, Rückgängig,
+EXIF im gespeicherten Entwurf).
 
 ### Formularabschnitte auf- und zuklappbar
 

@@ -36,6 +36,10 @@
 	/* L von 42.89% auf 41% gesenkt — 42.89% ergab nur 6.90:1 gegen --color-success-bg, unter dem
 	   AAA-Zielwert 7:1 (SC 1.4.6). */
 	--color-success-fg: oklch(41% 0.0856 147.46);
+	/* Rand und Haken eines gültig ausgefüllten Felds. Kontrast gegen --color-surface 5.67:1, gegen
+	   --color-surface-sunken 5.28:1 (SC 1.4.11 verlangt 3:1). Gegen den neutralen Rand nur 1.63:1 —
+	   deshalb unterscheidet zusätzlich die Form (Haken, 2 px) den Zustand (SC 1.4.1). */
+	--color-success-indicator: oklch(50% 0.125 147.46);
 	--color-error-bg: oklch(95.47% 0.0164 22.08);
 	--color-error-fg: oklch(43.78% 0.126 28.85);
 	--color-warning-bg: oklch(96.61% 0.0188 83.06);
@@ -109,6 +113,8 @@
 
 		--color-success-bg: oklch(24% 0.03 145.45);
 		--color-success-fg: oklch(75% 0.09 147.46);
+		/* Kontrast gegen --color-surface 7.73:1, gegen --color-surface-sunken 8.50:1. */
+		--color-success-indicator: oklch(72% 0.15 147.46);
 		--color-error-bg: oklch(26% 0.035 22.08);
 		/* L von 75% auf 77% angehoben — vergrößert den Kontrast gegen --color-error-bg zusätzlich
 		   über die AAA-Schwelle 7:1 (vorher 6.74:1). */

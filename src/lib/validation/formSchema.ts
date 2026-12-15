@@ -53,6 +53,12 @@ export interface VehicleEntry {
 	locationHouseNumber?: string;
 	locationPostcode: string;
 	locationCity: string;
+	/**
+	 * Opt-in: frühere Anzeigen gegen dasselbe Fahrzeug in der Meldung nennen. Fehlt in älteren
+	 * Entwürfen (= false). Die genannten Meldungen werden nicht hier gespeichert, sondern beim
+	 * Erzeugen von Vorschau und E-Mail aus der Historie ermittelt.
+	 */
+	mentionPreviousReports?: boolean;
 }
 
 /** Fehlermeldungen je Feld eines Fahrzeugs; fehlende Schlüssel bedeuten „gültig". */
@@ -159,8 +165,25 @@ export const normalizeLicensePlate = (value: string, country: string): string =>
 	return `${district.toUpperCase()}-${letters.toUpperCase()}${digits}${(suffix ?? '').toUpperCase()}`;
 };
 
-/** Prüft ein einzelnes Fahrzeug samt Foto-Zuordnung gegen den Foto-Pool der Anzeige. */
-export const validateVehicle = (vehicle: VehicleEntry, photos: PhotoEntry[]): VehicleErrors => {
+/** Prüft die Foto-Zuordnung eines Fahrzeugs gegen den Foto-Pool der Anzeige. */
+const validatePhotoAssignment = (
+	vehicle: VehicleEntry,
+	photos: PhotoEntry[]
+): Pick<VehicleErrors, 'photoIds'> => {
+	if (vehicle.photoIds.length === 0) {
+		return { photoIds: 'Bitte mindestens ein Foto für dieses Fahrzeug auswählen.' };
+	}
+	if (vehicle.photoIds.length > MAX_PHOTOS_PER_VEHICLE) {
+		return { photoIds: `Maximal ${MAX_PHOTOS_PER_VEHICLE} Fotos pro Fahrzeug.` };
+	}
+	if (vehicle.photoIds.some((id) => !photos.some((photo) => photo.id === id))) {
+		return { photoIds: 'Ungültige Foto-Zuordnung.' };
+	}
+	return {};
+};
+
+/** Prüft die Eingabefelder eines Fahrzeugs, ohne Foto-Zuordnung (dafür braucht es den Foto-Pool). */
+export const validateVehicleFields = (vehicle: VehicleEntry): VehicleErrors => {
 	const errors: VehicleErrors = {};
 
 	const country = vehicle.licensePlateCountry.trim().toUpperCase();
@@ -208,14 +231,6 @@ export const validateVehicle = (vehicle: VehicleEntry, photos: PhotoEntry[]): Ve
 		errors.timeMode = `${labels} ${parkingOnlyTypes.length === 1 ? 'ist' : 'sind'} nur als Parkverstoß anzeigbar: Bitte „Parkverstoß“ mit Zeitraum wählen.`;
 	}
 
-	if (vehicle.photoIds.length === 0) {
-		errors.photoIds = 'Bitte mindestens ein Foto für dieses Fahrzeug auswählen.';
-	} else if (vehicle.photoIds.length > MAX_PHOTOS_PER_VEHICLE) {
-		errors.photoIds = `Maximal ${MAX_PHOTOS_PER_VEHICLE} Fotos pro Fahrzeug.`;
-	} else if (vehicle.photoIds.some((id) => !photos.some((photo) => photo.id === id))) {
-		errors.photoIds = 'Ungültige Foto-Zuordnung.';
-	}
-
 	if (!vehicle.date.trim()) {
 		errors.date = 'Datum ist erforderlich.';
 	} else if (!isValidCalendarDate(vehicle.date.trim())) {
@@ -256,6 +271,12 @@ export const validateVehicle = (vehicle: VehicleEntry, photos: PhotoEntry[]): Ve
 
 	return errors;
 };
+
+/** Prüft ein einzelnes Fahrzeug samt Foto-Zuordnung gegen den Foto-Pool der Anzeige. */
+export const validateVehicle = (vehicle: VehicleEntry, photos: PhotoEntry[]): VehicleErrors => ({
+	...validateVehicleFields(vehicle),
+	...validatePhotoAssignment(vehicle, photos)
+});
 
 /** Prüft die Melderfelder — auch einzeln aufrufbar, etwa beim Speichern des Profils. */
 export const validateProfileFields = (data: ProfileFields): ProfileErrors => {

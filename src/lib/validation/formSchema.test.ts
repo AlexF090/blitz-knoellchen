@@ -7,6 +7,7 @@ import {
 	validateProfileFields,
 	validateReportForm,
 	validateVehicle,
+	validateVehicleFields,
 	type PhotoEntry,
 	type ProfileFields,
 	type ReportFormData,
@@ -321,6 +322,30 @@ describe('validateReportForm', () => {
 		data.vehicles[0].vehicleType = vehicleType;
 		const errors = validateReportForm(data);
 		expect(errors.vehicles?.[0].vehicleType).toBeUndefined();
+	});
+});
+
+describe('validateVehicleFields', () => {
+	it('meldet die Foto-Zuordnung nicht, validateVehicle ergänzt sie', () => {
+		const vehicle = makeVehicle({}, []);
+
+		expect(validateVehicleFields(vehicle).photoIds).toBeUndefined();
+		expect(validateVehicle(vehicle, []).photoIds).toBe(
+			'Bitte mindestens ein Foto für dieses Fahrzeug auswählen.'
+		);
+	});
+
+	it('liefert dieselben Feldfehler wie validateVehicle ohne Foto-Fehler', () => {
+		const vehicle = makeVehicle({ licensePlate: 'XYZ', locationPostcode: '12' }, []);
+		const errorsWithoutPhotos = { ...validateVehicle(vehicle, []), photoIds: undefined };
+
+		expect({ ...validateVehicleFields(vehicle), photoIds: undefined }).toEqual(errorsWithoutPhotos);
+	});
+
+	it('prüft eine ungültige Foto-Zuordnung gegen den Foto-Pool', () => {
+		const vehicle = makeVehicle({ photoIds: ['unbekannt'] }, []);
+
+		expect(validateVehicle(vehicle, []).photoIds).toBe('Ungültige Foto-Zuordnung.');
 	});
 });
 

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 import { POPULAR_VEHICLE_MAKES, UNKNOWN_VEHICLE_MAKE } from '#lib/config/vehicleMakes.ts';
@@ -126,5 +126,53 @@ describe('MakeCombobox', () => {
 
 		await userEvent.click(input());
 		expect(getOptionLabels().length).toBeGreaterThan(10);
+	});
+});
+
+describe('MakeCombobox Gültig-Zustand', () => {
+	const hasCheck = () => document.querySelector('[data-field-status-check]') !== null;
+
+	const renderLiveCombobox = async () => {
+		const state = $state({ value: '' });
+		await render(MakeCombobox, {
+			id: 'make-test',
+			liveValidation: true,
+			get value() {
+				return state.value;
+			},
+			set value(next: string) {
+				state.value = next;
+			},
+			get liveError() {
+				return state.value.trim() ? undefined : 'Bitte Marke wählen.';
+			}
+		});
+		return state;
+	};
+
+	it('zeigt den Haken sofort nach dem Tippen auf einen Chip', async () => {
+		await renderLiveCombobox();
+
+		await userEvent.click(page.getByRole('button', { name: POPULAR_VEHICLE_MAKES[0] }));
+
+		await vi.waitFor(() => expect(hasCheck()).toBe(true));
+	});
+
+	it('zeigt den Haken sofort nach „Unbekannt“', async () => {
+		await renderLiveCombobox();
+
+		await userEvent.click(page.getByRole('button', { name: UNKNOWN_VEHICLE_MAKE }));
+
+		await vi.waitFor(() => expect(hasCheck()).toBe(true));
+	});
+
+	it('zeigt den Haken bei Freitext erst nach dem Verlassen', async () => {
+		await renderLiveCombobox();
+
+		await userEvent.fill(input(), 'Zündapp');
+		expect(hasCheck()).toBe(false);
+		await userEvent.tab();
+
+		await vi.waitFor(() => expect(hasCheck()).toBe(true));
 	});
 });

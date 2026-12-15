@@ -244,7 +244,7 @@ describe('ProfileCard', () => {
 
 	it('zeigt Feldfehler aus dem errors-Prop an', async () => {
 		await render(ProfileCard, {
-			form: makeEmptyForm(),
+			form: { ...makeEmptyForm(), email: 'keine-adresse' },
 			errors: {
 				firstName: 'Vorname ist erforderlich.',
 				email: 'E-Mail-Adresse ist ungültig.'

@@ -5,6 +5,8 @@ import { VEHICLE_MAKES } from '#lib/config/vehicleMakes.ts';
 import { VEHICLE_TYPES } from '#lib/config/vehicleTypes.ts';
 import { createEmptyVehicle } from '#lib/validation/emptyForm.ts';
 import type { VehicleEntry } from '#lib/validation/formSchema.ts';
+import { validateVehicleFields } from '#lib/validation/formSchema.ts';
+import type { PreviousReport } from '#lib/history/previousReport.ts';
 import VehicleDetailsFieldset from './VehicleDetailsFieldset.svelte';
 
 // Die Fahrzeugfelder sind `bind:value`-gebunden — nur ein reaktives Objekt spiegelt die von der
@@ -78,20 +80,17 @@ describe('VehicleDetailsFieldset', () => {
 	});
 
 	it('zeigt Feldfehler aus dem errors-Prop an', async () => {
-		await render(VehicleDetailsFieldset, {
-			vehicle: makeVehicle('v-6'),
-			errors: {
-				licensePlate: 'Bitte Kennzeichen angeben.',
-				vehicleType: 'Bitte Fahrzeugart auswählen.',
-				make: 'Bitte Marke angeben.',
-				color: 'Bitte Farbe angeben.'
-			}
-		});
+		// Ein Absende-Fehler bleibt nur sichtbar, solange der Wert die Regel verletzt, und zeigt dann
+		// den Text der Live-Validierung; deshalb stammen die Fehler aus dem Schema.
+		const vehicle = makeVehicle('v-6');
+		await render(VehicleDetailsFieldset, { vehicle, errors: validateVehicleFields(vehicle) });
 
 		await expect.element(page.getByText('Bitte Kennzeichen angeben.')).toBeInTheDocument();
 		await expect.element(page.getByText('Bitte Fahrzeugart auswählen.')).toBeInTheDocument();
-		await expect.element(page.getByText('Bitte Marke angeben.')).toBeInTheDocument();
-		await expect.element(page.getByText('Bitte Farbe angeben.')).toBeInTheDocument();
+		await expect
+			.element(page.getByText('Bitte Marke wählen (oder „Unbekannt“).'))
+			.toBeInTheDocument();
+		await expect.element(page.getByText(/Farbe ist erforderlich/)).toBeInTheDocument();
 	});
 
 	it('zeigt „Aus Foto lesen“ nur, wenn der Aufrufer den Handler übergibt, und ruft ihn auf', async () => {
@@ -106,5 +105,90 @@ describe('VehicleDetailsFieldset', () => {
 		await userEvent.click(page.getByRole('button', { name: 'Aus Foto lesen' }));
 
 		expect(onReadPlateFromPhoto).toHaveBeenCalledTimes(1);
+	});
+
+	describe('frühere Meldungen', () => {
+		const makeReport = (day: string, time = '18:15'): PreviousReport => ({
+			date: `2026-12-${day}`,
+			time,
+			location: 'Domkloster 4, 50667 Köln',
+			source: 'incident'
+		});
+
+		it('zeigt ohne frühere Meldungen weder Hinweis noch Checkbox', async () => {
+			await render(VehicleDetailsFieldset, { vehicle: makeVehicle('v-p0') });
+			await expect.element(page.getByText('bereits gemeldet')).not.toBeInTheDocument();
+			await expect
+				.element(page.getByRole('checkbox', { name: /Frühere Anzeigen/ }))
+				.not.toBeInTheDocument();
+		});
+
+		it('zeigt die Meldungen, und die Checkbox setzt das Feld', async () => {
+			const vehicle = makeVehicle('v-p1');
+			await render(VehicleDetailsFieldset, {
+				vehicle,
+				previousReports: [makeReport('03'), makeReport('10', '07:50')]
+			});
+
+			await expect
+				.element(page.getByText('Dieses Fahrzeug hast du bereits gemeldet:'))
+				.toBeVisible();
+			await expect
+				.element(page.getByText('03.12.2026, 18:15 Uhr · Domkloster 4, 50667 Köln'))
+				.toBeVisible();
+			await expect
+				.element(page.getByText('Bei Wiederholung kann die Behörde das Bußgeld erhöhen.'))
+				.toBeVisible();
+
+			const checkbox = page.getByRole('checkbox', { name: /Frühere Anzeigen in der Meldung/ });
+			await checkbox.click();
+			expect(vehicle.mentionPreviousReports).toBe(true);
+			await checkbox.click();
+			expect(vehicle.mentionPreviousReports).toBe(false);
+		});
+
+		it('zeigt die neuesten fünf und klappt weitere ein', async () => {
+			const reports = ['01', '02', '03', '04', '05', '06', '07'].map((day) => makeReport(day));
+			await render(VehicleDetailsFieldset, {
+				vehicle: makeVehicle('v-p2'),
+				previousReports: reports
+			});
+			await expect.element(page.getByText('+ 2 weitere')).toBeVisible();
+			expect(document.querySelectorAll('details li')).toHaveLength(2);
+		});
+	});
+
+	describe('Gültig-Zustand', () => {
+		const hasCheck = (fieldId: string) =>
+			document.getElementById(fieldId)?.parentElement?.querySelector('[data-field-status-check]') !=
+			null;
+
+		it('zeigt bei der Fahrzeugart den Haken sofort nach der Auswahl', async () => {
+			await render(VehicleDetailsFieldset, { vehicle: makeVehicle('v-valid-1') });
+			expect(hasCheck('vehicleType-v-valid-1')).toBe(false);
+
+			await page.getByLabelText('Fahrzeugart').selectOptions(VEHICLE_TYPES[0]);
+
+			await vi.waitFor(() => expect(hasCheck('vehicleType-v-valid-1')).toBe(true));
+		});
+
+		it('zeigt beim Land nie einen Haken, auch nicht mit gültigem Wert', async () => {
+			await render(VehicleDetailsFieldset, { vehicle: makeVehicle('v-valid-2') });
+
+			await userEvent.fill(page.getByLabelText('Land', { exact: true }), 'NL');
+			await userEvent.tab();
+
+			expect(hasCheck('licensePlateCountry-v-valid-2')).toBe(false);
+		});
+
+		it('zeigt die Farbe erst nach dem Verlassen grün', async () => {
+			await render(VehicleDetailsFieldset, { vehicle: makeVehicle('v-valid-4') });
+
+			await userEvent.fill(page.getByLabelText('Farbe'), 'Rot');
+			expect(hasCheck('color-v-valid-4')).toBe(false);
+			await userEvent.tab();
+
+			await vi.waitFor(() => expect(hasCheck('color-v-valid-4')).toBe(true));
+		});
 	});
 });

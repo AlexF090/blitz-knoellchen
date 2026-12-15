@@ -2,10 +2,24 @@
 	/**
 	 * Ein beschriftetes Eingabefeld mit Pflichtstern, ARIA-Verdrahtung und Fehlermeldung.
 	 * Rendert standardmäßig ein `input`; Sonderfälle liefern ihr Control per Snippet.
+	 *
+	 * Mit `liveValidation` zeigt das Feld seinen Zustand: Ein gültiger, abgeschlossener Wert wird
+	 * grün, ein ungültiger erst nach dem Verlassen rot (beim Tippen bleibt er neutral) und ein
+	 * korrigierter Fehler verschwindet sofort. Ohne `liveValidation` gilt nur der Absende-Fehler.
 	 */
-	import type { Snippet } from 'svelte';
-	import { fieldErrorBase, inputBase, labelBase, requiredMark } from '#lib/ui/inputStyles.ts';
+	import { tick, untrack, type Snippet } from 'svelte';
+	import {
+		fieldErrorBase,
+		inputBase,
+		inputStatus,
+		labelBase,
+		requiredMark
+	} from '#lib/ui/inputStyles.ts';
 	import { ariaFieldProps } from '#lib/validation/ariaField.ts';
+	import type { FieldControlContext } from '#lib/validation/fieldStatus.ts';
+	import { resolveFieldStatus, resolveShownError } from '#lib/validation/fieldStatus.ts';
+	import { nextErrorRevealed, nextVisited } from '#lib/validation/fieldVisit.ts';
+	import FieldStatusIcon from './FieldStatusIcon.svelte';
 
 	interface Props {
 		/** Dient zugleich als `name` des Eingabefelds und als Basis der Fehler-Id. */
@@ -15,7 +29,19 @@
 		value?: string;
 		type?: string;
 		required?: boolean;
+		/** Fehler aus dem letzten Absenden. */
 		error?: string;
+		/** Ergebnis der Live-Validierung für den aktuellen Wert; leer = erfüllt die Regeln. */
+		liveError?: string;
+		/** Schaltet Gültig-Zustand, Fehler beim Verlassen und das Zurücknehmen korrigierter Fehler ein. */
+		liveValidation?: boolean;
+		/** Diskrete Eingaben (Datum, Uhrzeit) gelten bei `change` als abgeschlossen, nicht erst beim Verlassen. */
+		commitOnChange?: boolean;
+		/**
+		 * Ein Wert, der von außen erscheint (Entwurf, EXIF, GPS), gilt als abgeschlossen. Beim
+		 * OCR-Kennzeichen aus, damit ein Lesefehler erst nach der Kontrolle des Nutzers grün wird.
+		 */
+		externalChangeCompletes?: boolean;
 		list?: string;
 		placeholder?: string;
 		autocompleteAttr?: string;
@@ -28,7 +54,7 @@
 		 * Sonderfälle wie licensePlate mit Cursor-Erhalt) — Label, Pflichtstern und Fehlertext
 		 * kommen weiterhin von FormField, nur das Eingabeelement wird selbst gerendert.
 		 */
-		control?: Snippet;
+		control?: Snippet<[FieldControlContext]>;
 		/** Für zusätzliches Markup zwischen Control und Fehlermeldung (z.B. `datalist`). */
 		after?: Snippet;
 	}
@@ -44,6 +70,10 @@
 		type = 'text',
 		required = false,
 		error,
+		liveError,
+		liveValidation = false,
+		commitOnChange = false,
+		externalChangeCompletes = true,
 		list,
 		placeholder,
 		autocompleteAttr,
@@ -54,6 +84,79 @@
 		control,
 		after
 	}: Props = $props();
+
+	const hasText = (text: string | undefined) => (text ?? '').trim() !== '';
+	const hasValue = $derived(hasText(value));
+
+	let focused = false;
+	// Ein beim Anzeigen bereits gefüllter Wert (Entwurf, Profil) gilt als abgeschlossen und ist
+	// ohne Einblend-Animation sofort grün.
+	let visited = $state(untrack(() => hasText(value)));
+	let errorRevealed = $state(false);
+	let previousValue = untrack(() => value ?? '');
+
+	const shownError = $derived(
+		liveValidation
+			? resolveShownError({ submittedError: error, liveError, revealedOnBlur: errorRevealed })
+			: error
+	);
+	const status = $derived(
+		resolveFieldStatus({
+			shownError,
+			passesRules: liveValidation && !liveError,
+			hasValue,
+			visited
+		})
+	);
+
+	// Ein korrigierter Fehler verschwindet sofort; wird der Wert später wieder ungültig, bleibt das
+	// Feld beim Tippen neutral, bis es erneut verlassen wird.
+	$effect.pre(() => {
+		const hasLiveError = Boolean(liveError);
+		untrack(() => {
+			errorRevealed = nextErrorRevealed(errorRevealed, 'input', hasLiveError, hasValue);
+		});
+	});
+
+	// Ändert sich der Wert, während das Feld nicht fokussiert ist, stammt er nicht vom Tippen.
+	$effect(() => {
+		const current = value ?? '';
+		untrack(() => {
+			if (current === previousValue) return;
+			previousValue = current;
+			if (focused || !externalChangeCompletes) return;
+			visited = nextVisited(visited, 'externalChange', hasText(current));
+		});
+	});
+
+	const handleFocus = () => {
+		focused = true;
+	};
+
+	const handleBlur = () => {
+		focused = false;
+		visited = nextVisited(visited, 'blur', hasValue);
+		errorRevealed = nextErrorRevealed(errorRevealed, 'blur', Boolean(liveError), hasValue);
+	};
+
+	/** Wartet auf das Übernehmen des Werts: Bei `select` setzt das Binding ihn evtl. erst nach `change`. */
+	const handleCommit = async () => {
+		await tick();
+		visited = nextVisited(visited, 'commit', hasValue);
+		errorRevealed = nextErrorRevealed(errorRevealed, 'commit', Boolean(liveError), hasValue);
+	};
+
+	const controlContext: FieldControlContext = {
+		get status() {
+			return status;
+		},
+		get shownError() {
+			return shownError;
+		},
+		onfocus: handleFocus,
+		onblur: handleBlur,
+		commit: () => void handleCommit()
+	};
 </script>
 
 <div class={wrapperClass}>
@@ -62,26 +165,34 @@
 		{#if required}<span class={requiredMark}>*</span>{/if}
 	</label>
 	{#if control}
-		{@render control()}
+		{@render control(controlContext)}
 	{:else}
-		<input
-			{id}
-			name={id}
-			{type}
-			{required}
-			aria-required={required}
-			{list}
-			{placeholder}
-			{inputmode}
-			{spellcheck}
-			autocomplete={autocompleteAttr as HTMLInputElement['autocomplete']}
-			{...ariaFieldProps(id, error)}
-			{value}
-			oninput={(event) => (value = event.currentTarget.value)}
-			{onblur}
-			class={inputBase}
-		/>
+		<div class="relative">
+			<input
+				{id}
+				name={id}
+				{type}
+				{required}
+				aria-required={required}
+				{list}
+				{placeholder}
+				{inputmode}
+				{spellcheck}
+				autocomplete={autocompleteAttr as HTMLInputElement['autocomplete']}
+				{...ariaFieldProps(id, shownError)}
+				{value}
+				oninput={(event) => (value = event.currentTarget.value)}
+				onfocus={handleFocus}
+				onchange={commitOnChange ? () => void handleCommit() : undefined}
+				onblur={() => {
+					handleBlur();
+					onblur?.();
+				}}
+				class="{inputBase} {inputStatus[status]}"
+			/>
+			{#if liveValidation}<FieldStatusIcon visible={status === 'valid'} />{/if}
+		</div>
 	{/if}
 	{@render after?.()}
-	{#if error}<p id="{id}-error" role="alert" class={fieldErrorBase}>{error}</p>{/if}
+	{#if shownError}<p id="{id}-error" role="alert" class={fieldErrorBase}>{shownError}</p>{/if}
 </div>
