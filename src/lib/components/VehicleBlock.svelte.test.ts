@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
+import { tick } from 'svelte';
 import { render } from 'vitest-browser-svelte';
 import { CITIES } from '#lib/config/cities.ts';
 import {
@@ -7,6 +8,7 @@ import {
 	resolveVehicleIncidentTypes
 } from '#lib/email/buildEmailTemplateInput.ts';
 import { fetchAddressSuggestions } from '#lib/geocode/autocompleteClient.ts';
+import { pixelatePhoto } from '#lib/photo/pixelatePhoto.ts';
 import { createEmptyVehicle } from '#lib/validation/emptyForm.ts';
 import type { PhotoEntry, ProfileFields, VehicleEntry } from '#lib/validation/formSchema.ts';
 import VehicleBlock from './VehicleBlock.svelte';
@@ -367,6 +369,126 @@ describe('VehicleBlock', () => {
 		await userEvent.click(page.getByRole('button', { name: 'Rückgängig' }));
 		await expect.poll(() => state.vehicle.photoIds).toEqual(['p2']);
 		expect(state.pool[0].original?.id).toBe('p1');
+	});
+
+	it('nimmt „Rückgängig“ nur für das gezeigte Foto zurück', async () => {
+		const makePngPhoto = (id: string): PhotoEntry => ({
+			...makePhoto(id),
+			blob: new Blob([PNG_BYTES], { type: 'image/png' })
+		});
+		const state = $state({
+			pool: [makePngPhoto('p1'), makePngPhoto('p2')],
+			vehicle: makeCompleteVehicle({ photoIds: ['p1', 'p2'] })
+		});
+		const onPhotoReplaced = vi.fn((previousPhotoId: string, replacement: PhotoEntry) => {
+			state.pool = state.pool.map((photo) => (photo.id === previousPhotoId ? replacement : photo));
+			state.vehicle.photoIds = state.vehicle.photoIds.map((id) =>
+				id === previousPhotoId ? replacement.id : id
+			);
+		});
+		await render(VehicleBlock, {
+			...baseProps(),
+			get vehicle() {
+				return state.vehicle;
+			},
+			get pool() {
+				return state.pool;
+			},
+			onPhotoReplaced,
+			open: false
+		});
+
+		await userEvent.click(page.getByRole('button', { name: 'Beweisfoto 1 von 2 vergrößern' }));
+		const image = page.getByRole('img', { name: 'Beweisfoto 1 von 2' });
+		await expect.poll(() => (image.element() as HTMLImageElement).naturalWidth).toBe(2);
+		await userEvent.click(page.getByRole('button', { name: 'Verpixeln' }));
+		const panArea = document.querySelector<HTMLElement>('dialog [role="presentation"]')!;
+		panArea.setPointerCapture = vi.fn();
+		const rect = panArea.getBoundingClientRect();
+		for (const [type, x, y] of [
+			['pointerdown', rect.left, rect.top],
+			['pointermove', rect.right, rect.bottom],
+			['pointerup', rect.right, rect.bottom]
+		] as const) {
+			panArea.dispatchEvent(
+				new PointerEvent(type, { bubbles: true, pointerId: 1, clientX: x, clientY: y })
+			);
+		}
+		await expect.poll(() => onPhotoReplaced.mock.calls.length).toBe(1);
+		const pixelatedId = state.vehicle.photoIds[0];
+		await expect.element(page.getByRole('button', { name: 'Rückgängig' })).toBeEnabled();
+
+		await userEvent.click(page.getByRole('button', { name: 'Nächstes Foto' }));
+		await expect.element(page.getByRole('img', { name: 'Beweisfoto 2 von 2' })).toBeVisible();
+		await expect.element(page.getByRole('button', { name: 'Rückgängig' })).toBeDisabled();
+
+		await userEvent.click(page.getByRole('button', { name: 'Vorheriges Foto' }));
+		await userEvent.click(page.getByRole('button', { name: 'Rückgängig' }));
+
+		await expect.poll(() => state.vehicle.photoIds).toEqual(['p1', 'p2']);
+		expect(onPhotoReplaced).toHaveBeenLastCalledWith(
+			pixelatedId,
+			expect.objectContaining({ id: 'p1' })
+		);
+		await expect.element(page.getByRole('img', { name: 'Beweisfoto 1 von 2' })).toBeVisible();
+	});
+
+	it('öffnet die Lightbox nicht erneut, wenn sie während des Verpixelns geschlossen wurde', async () => {
+		const original: PhotoEntry = {
+			...makePhoto('p1'),
+			blob: new Blob([PNG_BYTES], { type: 'image/png' })
+		};
+		const state = $state({
+			pool: [original],
+			vehicle: makeCompleteVehicle({ photoIds: ['p1'] })
+		});
+		const onPhotoReplaced = vi.fn((previousPhotoId: string, replacement: PhotoEntry) => {
+			state.pool = state.pool.map((photo) => (photo.id === previousPhotoId ? replacement : photo));
+			state.vehicle.photoIds = state.vehicle.photoIds.map((id) =>
+				id === previousPhotoId ? replacement.id : id
+			);
+		});
+		let finishPixelate: (blob: Blob) => void = () => {};
+		vi.mocked(pixelatePhoto).mockImplementationOnce(
+			() => new Promise<Blob>((resolve) => (finishPixelate = resolve))
+		);
+		await render(VehicleBlock, {
+			...baseProps(),
+			get vehicle() {
+				return state.vehicle;
+			},
+			get pool() {
+				return state.pool;
+			},
+			onPhotoReplaced,
+			open: false
+		});
+
+		await userEvent.click(page.getByRole('button', { name: 'Beweisfoto 1 von 1 vergrößern' }));
+		const image = page.getByRole('img', { name: 'Beweisfoto 1 von 1' });
+		await expect.poll(() => (image.element() as HTMLImageElement).naturalWidth).toBe(2);
+		await userEvent.click(page.getByRole('button', { name: 'Verpixeln' }));
+		const panArea = document.querySelector<HTMLElement>('dialog [role="presentation"]')!;
+		panArea.setPointerCapture = vi.fn();
+		const rect = panArea.getBoundingClientRect();
+		for (const [type, x, y] of [
+			['pointerdown', rect.left, rect.top],
+			['pointermove', rect.right, rect.bottom],
+			['pointerup', rect.right, rect.bottom]
+		] as const) {
+			panArea.dispatchEvent(
+				new PointerEvent(type, { bubbles: true, pointerId: 1, clientX: x, clientY: y })
+			);
+		}
+		await expect.poll(() => pixelatePhoto).toHaveBeenCalled();
+		await userEvent.click(page.getByRole('button', { name: 'Vorschau schließen' }));
+		await expect.element(page.getByRole('dialog')).not.toBeInTheDocument();
+
+		finishPixelate(new Blob([PNG_BYTES], { type: 'image/png' }));
+
+		await expect.poll(() => onPhotoReplaced.mock.calls.length).toBe(1);
+		expect(state.vehicle.photoIds[0]).not.toBe('p1');
+		await expect.element(page.getByRole('dialog')).not.toBeInTheDocument();
 	});
 
 	it('bietet ohne onPhotoReplaced kein Verpixeln an', async () => {
@@ -856,6 +978,96 @@ describe('VehicleBlock', () => {
 		await expect.element(page.getByRole('button', { name: 'Fertig' })).toBeInTheDocument();
 		await expect.element(page.getByLabelText('Kennzeichen')).toBeInTheDocument();
 	});
+	it('kennzeichnet die Fotoauswahl für Screenreader als Pflichtfeld', async () => {
+		await render(VehicleBlock, { ...baseProps(), vehicle: makeCompleteVehicle() });
+
+		const heading = page.getByText('Fotos mit diesem Fahrzeug', { exact: false }).first();
+		await expect.element(heading).toMatchTextContent('(Pflichtfeld)');
+		expect(document.querySelector('p [aria-hidden="true"]')?.textContent).toBe('*');
+	});
+
+	describe('Erwähnung früherer Meldungen', () => {
+		const report = {
+			date: '2026-12-03',
+			time: '18:15',
+			location: 'Domkloster 4, 50667 Köln',
+			source: 'incident' as const
+		};
+		const finder = { find: vi.fn().mockResolvedValue([report]) };
+
+		it('behält die Einwilligung beim ersten Lauf, etwa nach dem Wiederherstellen eines Entwurfs', async () => {
+			const vehicle = $state(makeCompleteVehicle({ mentionPreviousReports: true }));
+			await render(VehicleBlock, {
+				...baseProps(),
+				get vehicle() {
+					return vehicle;
+				},
+				previousReportFinder: finder
+			});
+
+			await expect.element(page.getByRole('checkbox', { name: /Frühere Anzeigen/ })).toBeChecked();
+			expect(vehicle.mentionPreviousReports).toBe(true);
+		});
+
+		it('protokolliert einen Fehler bei der Suche und bietet dann keine Einwilligung an', async () => {
+			const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+			const failure = new Error('Historie nicht lesbar');
+			const failingFinder = { find: vi.fn().mockRejectedValue(failure) };
+			const vehicle = $state(makeCompleteVehicle());
+			await render(VehicleBlock, {
+				...baseProps(),
+				get vehicle() {
+					return vehicle;
+				},
+				previousReportFinder: failingFinder
+			});
+
+			await expect
+				.poll(() => consoleError.mock.calls.map((call) => call[0]))
+				.toContain('Frühere Meldungen konnten nicht ermittelt werden');
+			expect(consoleError).toHaveBeenCalledWith(
+				'Frühere Meldungen konnten nicht ermittelt werden',
+				failure
+			);
+			expect(page.getByRole('checkbox', { name: /Frühere Anzeigen/ }).query()).toBeNull();
+			consoleError.mockRestore();
+		});
+
+		it('setzt die Einwilligung zurück, sobald das Kennzeichen ein anderes Fahrzeug meint', async () => {
+			const vehicle = $state(makeCompleteVehicle({ mentionPreviousReports: true }));
+			await render(VehicleBlock, {
+				...baseProps(),
+				get vehicle() {
+					return vehicle;
+				},
+				previousReportFinder: finder
+			});
+			await expect.element(page.getByRole('checkbox', { name: /Frühere Anzeigen/ })).toBeChecked();
+
+			vehicle.licensePlate = 'M-XY9876';
+
+			await expect.poll(() => vehicle.mentionPreviousReports).toBe(false);
+		});
+
+		it('behält die Einwilligung, wenn sich nur die Schreibweise desselben Kennzeichens ändert', async () => {
+			const vehicle = $state(makeCompleteVehicle({ mentionPreviousReports: true }));
+			await render(VehicleBlock, {
+				...baseProps(),
+				get vehicle() {
+					return vehicle;
+				},
+				previousReportFinder: finder
+			});
+			await expect.element(page.getByRole('checkbox', { name: /Frühere Anzeigen/ })).toBeChecked();
+
+			vehicle.licensePlate = 'k ab 1234';
+			// tick() lässt den Effekt zum Zurücksetzen laufen, bevor geprüft wird.
+			await tick();
+
+			expect(vehicle.mentionPreviousReports).toBe(true);
+		});
+	});
+
 	describe('open (bindbar)', () => {
 		it('ist ohne Vorgabe aufgeklappt', async () => {
 			const vehicle = $state(makeCompleteVehicle());

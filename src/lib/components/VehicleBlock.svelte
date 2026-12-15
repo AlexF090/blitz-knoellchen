@@ -20,8 +20,15 @@
 	import type { VisibleRegion } from '#lib/ocr/visibleImageRegion.ts';
 	import { blobSrc } from '#lib/photo/blobSrc.ts';
 	import { pixelatePhoto } from '#lib/photo/pixelatePhoto.ts';
+	import {
+		appendPixelateStep,
+		findUndoStep,
+		removePixelateStep,
+		type PixelateStep
+	} from '#lib/photo/pixelateSteps.ts';
 	import { restorePhotoOriginal, toPixelatedPhoto } from '#lib/photo/photoOriginal.ts';
 	import { buildVehicleSummaryRows } from '#lib/report/vehicleSummary.ts';
+	import { requiredMark } from '#lib/ui/inputStyles.ts';
 	import { buttonDestructive, buttonPrimary, buttonSecondary } from '#lib/ui/buttonStyles.ts';
 	import { onEnterKey } from '#lib/ui/onEnterKey.ts';
 	import type {
@@ -42,6 +49,7 @@
 	import PlateLightboxFooter from './PlateLightboxFooter.svelte';
 	import SummaryList from './SummaryList.svelte';
 	import type { HistoryEntry } from '#lib/history/db.ts';
+	import { plateIdentityKey } from '#lib/history/plateIdentity.ts';
 	import type { PreviousReportFinder } from '#lib/history/findPreviousReports.ts';
 	import type { PreviousReport } from '#lib/history/previousReport.ts';
 	import VehicleDetailsFieldset from './VehicleDetailsFieldset.svelte';
@@ -119,6 +127,17 @@
 		};
 	});
 
+	// Das Einverständnis, frühere Meldungen zu erwähnen, gilt für ein bestimmtes Fahrzeug. Wechselt
+	// das Kennzeichen oder Land zu einem anderen Fahrzeug, fällt es zurück. Der erste Lauf (auch nach
+	// dem Wiederherstellen eines Entwurfs) merkt sich nur den Schlüssel.
+	let previousPlateKey: string | undefined;
+	$effect(() => {
+		const key = plateIdentityKey(vehicle.licensePlate, vehicle.licensePlateCountry);
+		const isOtherVehicle = previousPlateKey !== undefined && previousPlateKey !== key;
+		previousPlateKey = key;
+		if (isOtherVehicle) vehicle.mentionPreviousReports = false;
+	});
+
 	let resetDialog = $state<HTMLDialogElement | undefined>(undefined);
 	let previewDialog = $state<HTMLDialogElement | undefined>(undefined);
 
@@ -184,11 +203,6 @@
 		lightboxPhoto = { blob, alt };
 	};
 
-	interface PixelateStep {
-		before: PhotoEntry;
-		after: PhotoEntry;
-	}
-
 	// Schrittweise Rücknahme nur, solange die Lightbox offen ist; danach bleibt nur „Verpixelung
 	// entfernen“, das auf das gespeicherte Original zurückgeht.
 	let pixelateSteps = $state.raw<PixelateStep[]>([]);
@@ -197,6 +211,9 @@
 	const lightboxPoolPhoto = $derived(
 		lightboxPhoto ? pool.find((entry) => entry.blob === lightboxPhoto?.blob) : undefined
 	);
+
+	/** Der Schritt, den „Rückgängig“ für das gezeigte Foto zurücknimmt. */
+	const undoStep = $derived(findUndoStep(pixelateSteps, lightboxPoolPhoto?.id));
 
 	/** Schließt die Lightbox und verwirft die Verpixelungsschritte. */
 	const closeLightbox = () => {
@@ -207,7 +224,7 @@
 	/** Ersetzt das gezeigte Foto überall und merkt sich den Schritt für „Rückgängig“. */
 	const replaceLightboxPhoto = (before: PhotoEntry, after: PhotoEntry) => {
 		onPhotoReplaced?.(before.id, after);
-		pixelateSteps = [...pixelateSteps, { before, after }];
+		pixelateSteps = appendPixelateStep(pixelateSteps, { before, after });
 		lightboxPhoto = { blob: after.blob, alt: lightboxPhoto?.alt };
 	};
 
@@ -216,24 +233,34 @@
 		const before = pool.find((entry) => entry.blob === photo.blob);
 		if (!before || !onPhotoReplaced) return;
 		const blob = await pixelatePhoto(before.blob, rectangle);
-		replaceLightboxPhoto(before, toPixelatedPhoto(before, blob, crypto.randomUUID()));
+		const after = toPixelatedPhoto(before, blob, crypto.randomUUID());
+		// Wurde die Lightbox währenddessen geschlossen oder zeigt ein anderes Foto, bleibt sie
+		// unverändert; nur das Foto im Formular wird ersetzt.
+		if (lightboxPhoto?.blob !== photo.blob) {
+			onPhotoReplaced(before.id, after);
+			return;
+		}
+		replaceLightboxPhoto(before, after);
 	};
 
-	/** Stellt das Foto vor dem letzten Schritt wieder her und zeigt es. */
-	const undoLastPixelate = () => {
-		const step = pixelateSteps.at(-1);
-		if (!step || !onPhotoReplaced) return;
+	/** Stellt das gezeigte Foto vor seinem letzten Schritt wieder her und zeigt es. */
+	const undoLastPixelate = (): boolean => {
+		const step = undoStep;
+		if (!step || !onPhotoReplaced) return false;
 		onPhotoReplaced(step.after.id, step.before);
-		pixelateSteps = pixelateSteps.slice(0, -1);
+		pixelateSteps = removePixelateStep(pixelateSteps, step);
 		lightboxPhoto = { blob: step.before.blob, alt: lightboxPhoto?.alt };
+		return true;
 	};
 
 	/** Ersetzt das gezeigte Foto überall durch sein unverpixeltes Original. */
-	const restoreLightboxOriginal = () => {
+	const restoreLightboxOriginal = (): boolean => {
 		const before = lightboxPoolPhoto;
 		const restored = before && restorePhotoOriginal(before);
+		if (!before || !restored) return false;
 		// Als Schritt gemerkt: „Rückgängig“ kann auch das Wiederherstellen zurücknehmen.
-		if (before && restored) replaceLightboxPhoto(before, restored);
+		replaceLightboxPhoto(before, restored);
+		return true;
 	};
 
 	/** Nimmt ein Foto in die Auswahl dieses Fahrzeugs auf oder entfernt es wieder. */
@@ -332,7 +359,11 @@
 				<p class="text-lg font-medium text-ink">
 					Fotos mit diesem Fahrzeug
 					<span class="whitespace-nowrap">
-						(max. {maxPhotos}) <span class="text-error-fg">*</span>
+						(max. {maxPhotos}) <span class={requiredMark} aria-hidden="true">*</span><span
+							class="sr-only"
+						>
+							(Pflichtfeld)
+						</span>
 					</span>
 				</p>
 				{#if pool.length === 0}
@@ -569,7 +600,7 @@
 	bind:getVisibleRegion={lightboxVisibleRegion}
 	onPixelate={onPhotoReplaced ? pixelateLightboxPhoto : undefined}
 	onUndoPixelate={undoLastPixelate}
-	canUndoPixelate={pixelateSteps.length > 0}
+	canUndoPixelate={undoStep !== undefined}
 	onRestoreOriginal={onPhotoReplaced ? restoreLightboxOriginal : undefined}
 	hasOriginal={lightboxPoolPhoto?.original !== undefined}
 >

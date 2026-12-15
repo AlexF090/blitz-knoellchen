@@ -10,8 +10,23 @@
 	 * Finger oder Maus gezogenes Rechteck wird statt einer Verschiebung an den Aufrufer gemeldet.
 	 * Mit `onRestoreOriginal` lässt sich die Verpixelung eines Fotos mit Original ganz entfernen.
 	 */
-	import { browser } from '$app/env';
+	import { transitionDuration } from '#lib/motion/reducedMotion.ts';
 	import type { PixelRectangle } from '#lib/image/rasterImages.ts';
+	import {
+		anchoredTranslation,
+		clampScale,
+		clampTranslation,
+		keyboardPanTranslation,
+		type PanKey,
+		DOUBLE_TAP_SCALE,
+		MAX_SCALE,
+		MIN_SCALE,
+		pinchScaleRatio,
+		pointDistance,
+		pointMidpoint,
+		rectangleBetween,
+		wheelZoomFactor
+	} from '#lib/image/lightboxZoom.ts';
 	import {
 		selectionToImageRectangle,
 		type ContainerPoint
@@ -55,12 +70,18 @@
 		 * Der Aufrufer ersetzt daraufhin `photo`, Zoom und Verschiebung bleiben dabei erhalten.
 		 */
 		onPixelate?: (photo: LightboxPhoto, rectangle: PixelRectangle) => Promise<void>;
-		/** Macht das zuletzt verpixelte Foto rückgängig; der Aufrufer ersetzt daraufhin `photo`. */
-		onUndoPixelate?: () => void;
+		/**
+		 * Macht den letzten Verpixelungsschritt des gezeigten Fotos rückgängig; der Aufrufer ersetzt
+		 * daraufhin `photo` und meldet mit `true`, dass er es ersetzt hat.
+		 */
+		onUndoPixelate?: () => boolean;
 		/** Ob es einen Verpixelungsschritt gibt, den „Rückgängig“ zurücknehmen kann. */
 		canUndoPixelate?: boolean;
-		/** Ersetzt `photo` durch sein unverpixeltes Original; ohne Angabe fehlt der Button. */
-		onRestoreOriginal?: () => void;
+		/**
+		 * Ersetzt `photo` durch sein unverpixeltes Original und meldet mit `true`, dass es ersetzt
+		 * wurde; ohne Angabe fehlt der Button.
+		 */
+		onRestoreOriginal?: () => boolean;
 		/** Ob es zum gezeigten Foto ein Original gibt, das „Verpixelung entfernen“ zurückholt. */
 		hasOriginal?: boolean;
 	}
@@ -84,7 +105,7 @@
 		'bg-photo-scrim text-on-primary ring-1 ring-on-primary/40 backdrop-blur-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-on-primary';
 	/** Buttons in der schwebenden Leiste; die Leiste selbst trägt den abgedunkelten Grund. */
 	const toolbarButton =
-		'text-on-primary hover:bg-on-primary/15 focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-on-primary disabled:opacity-40 disabled:hover:bg-transparent';
+		'text-on-primary hover:bg-on-primary/15 focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-on-primary disabled:opacity-40 disabled:hover:bg-transparent aria-disabled:opacity-40 aria-disabled:hover:bg-transparent';
 
 	let dialog: HTMLDialogElement | undefined;
 	let container: HTMLDivElement | undefined = $state();
@@ -98,11 +119,7 @@
 	let translateY = $state(0);
 	let snapping = $state(false);
 
-	const MIN_SCALE = 1;
-	const MAX_SCALE = 5;
-	const DOUBLE_TAP_SCALE = 3;
-	const SNAP_DURATION_MS =
-		browser && window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 200;
+	const SNAP_DURATION_MS = 200;
 
 	let baseSize = { width: 0, height: 0 };
 
@@ -126,15 +143,23 @@
 	const photoIndex = $derived(photo ? photos.findIndex((entry) => entry.blob === photo.blob) : -1);
 	const canNavigate = $derived(photos.length > 1 && photoIndex >= 0);
 
-	/** Wechselt zum Foto davor (`-1`) bzw. danach (`1`); an den Enden passiert nichts. */
+	/**
+	 * Wechselt zum Foto davor (`-1`) bzw. danach (`1`); an den Enden passiert nichts. Beim
+	 * Verpixeln bleibt das Foto stehen, damit das Ergebnis nicht auf einem anderen Foto landet.
+	 */
 	const navigate = (step: -1 | 1) => {
+		if (isPixelating) return;
 		const target = photos[photoIndex + step];
 		if (canNavigate && target) onSelect?.(target);
 	};
 
+	const PAN_KEYS: readonly string[] = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'];
+	const isPanKey = (key: string): key is PanKey => PAN_KEYS.includes(key);
+
 	/**
 	 * Escape verlässt zuerst den Modus „Verpixeln“ statt die Lightbox zu schließen. Pfeiltasten
-	 * blättern, außer sie bewegen gerade den Cursor in einem Eingabefeld.
+	 * verschieben das gezoomte Foto, sonst blättern sie; in einem Eingabefeld bewegen sie nur den
+	 * Cursor.
 	 */
 	const handleKeydown = (event: KeyboardEvent) => {
 		if (event.key === 'Escape' && isPixelateMode) {
@@ -142,10 +167,31 @@
 			leavePixelateMode();
 			return;
 		}
-		if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+		if (!isPanKey(event.key)) return;
 		if (event.target instanceof Element && event.target.closest('input, textarea, select')) return;
+		if (scale > MIN_SCALE) {
+			event.preventDefault();
+			panByKey(event.key);
+			return;
+		}
+		if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
 		event.preventDefault();
 		navigate(event.key === 'ArrowLeft' ? -1 : 1);
+	};
+
+	/** Verschiebt das gezoomte Foto um einen Tastaturschritt. */
+	const panByKey = (key: PanKey) => {
+		if (!container || baseSize.width === 0) return;
+		const rect = container.getBoundingClientRect();
+		const panned = keyboardPanTranslation(
+			{ x: translateX, y: translateY },
+			key,
+			baseSize,
+			rect,
+			scale
+		);
+		translateX = panned.x;
+		translateY = panned.y;
 	};
 
 	/** Setzt Zoom und Verschiebung auf die Ausgangsansicht zurück. */
@@ -155,17 +201,13 @@
 		translateY = 0;
 	};
 
-	/** Begrenzt einen Zoomfaktor auf den erlaubten Bereich. */
-	const clampScale = (value: number) => Math.min(MAX_SCALE, Math.max(MIN_SCALE, value));
-
 	/** Hält die Verschiebung so, dass der Bildrand nie in den Container hineinwandert. */
 	const clampTranslate = () => {
 		if (!container || baseSize.width === 0) return;
 		const rect = container.getBoundingClientRect();
-		const maxX = Math.max(0, (baseSize.width * scale - rect.width) / 2);
-		const maxY = Math.max(0, (baseSize.height * scale - rect.height) / 2);
-		translateX = Math.min(maxX, Math.max(-maxX, translateX));
-		translateY = Math.min(maxY, Math.max(-maxY, translateY));
+		const clamped = clampTranslation({ x: translateX, y: translateY }, baseSize, rect, scale);
+		translateX = clamped.x;
+		translateY = clamped.y;
 	};
 
 	/**
@@ -178,11 +220,13 @@
 			return;
 		}
 		const rect = container.getBoundingClientRect();
-		const anchorX = clientX - (rect.left + rect.width / 2);
-		const anchorY = clientY - (rect.top + rect.height / 2);
-		const ratio = newScale / scale;
-		translateX = anchorX - ratio * (anchorX - translateX);
-		translateY = anchorY - ratio * (anchorY - translateY);
+		const anchor = {
+			x: clientX - (rect.left + rect.width / 2),
+			y: clientY - (rect.top + rect.height / 2)
+		};
+		const anchored = anchoredTranslation({ x: translateX, y: translateY }, anchor, scale, newScale);
+		translateX = anchored.x;
+		translateY = anchored.y;
 		scale = newScale;
 		clampTranslate();
 	};
@@ -196,7 +240,7 @@
 			zoomAt(newScale, clientX, clientY);
 		}
 		clearTimeout(snapTimeout);
-		snapTimeout = setTimeout(() => (snapping = false), SNAP_DURATION_MS);
+		snapTimeout = setTimeout(() => (snapping = false), transitionDuration(SNAP_DURATION_MS));
 	};
 
 	/** Misst, wie groß das Bild bei Zoomstufe 1 im Container dargestellt wird (object-contain). */
@@ -256,6 +300,9 @@
 			}
 			if (!dialog.open) dialog.showModal();
 		} else {
+			// Ein Verpixeln, das beim Schließen noch lief, darf die Ansicht nicht ins nächste
+			// Öffnen tragen.
+			keepViewOnNextPhoto = false;
 			leavePixelateMode();
 			if (dialog.open) dialog.close();
 		}
@@ -327,35 +374,27 @@
 
 	/** Nimmt den letzten Verpixelungsschritt zurück, ohne die Ansicht zurückzusetzen. */
 	const undoPixelate = () => {
-		keepViewOnNextPhoto = true;
+		if (isPixelating) return;
 		pixelateFailed = false;
-		onUndoPixelate?.();
+		keepViewOnNextPhoto = onUndoPixelate?.() ?? false;
 	};
 
 	/** Ersetzt das Foto durch sein Original, ohne die Ansicht zurückzusetzen. */
 	const restoreOriginal = () => {
-		keepViewOnNextPhoto = true;
+		if (isPixelating) return;
 		pixelateFailed = false;
-		onRestoreOriginal?.();
+		keepViewOnNextPhoto = onRestoreOriginal?.() ?? false;
 	};
 
 	/** Das gezogene Rechteck in Bildschirmpixeln der Anzeigefläche. */
-	const selectionBox = $derived(
-		selection && {
-			left: Math.min(selection.start.x, selection.end.x),
-			top: Math.min(selection.start.y, selection.end.y),
-			width: Math.abs(selection.end.x - selection.start.x),
-			height: Math.abs(selection.end.y - selection.start.y)
-		}
-	);
+	const selectionBox = $derived(selection && rectangleBetween(selection.start, selection.end));
 
 	/** Mausrad- und Trackpad-Zoom auf die Zeigerposition. */
 	const handleWheel = (event: WheelEvent) => {
 		event.preventDefault();
 		// Trackpad-Pinch liefert wheel-Events mit ctrlKey und braucht mehr Empfindlichkeit als ein
 		// klassisches Mausrad, damit sich beides gleich "kräftig" anfühlt.
-		const intensity = event.ctrlKey ? 0.02 : 0.01;
-		const factor = Math.exp(-event.deltaY * intensity);
+		const factor = wheelZoomFactor(event.deltaY, event.ctrlKey);
 		zoomAt(clampScale(scale * factor), event.clientX, event.clientY);
 	};
 
@@ -386,13 +425,13 @@
 	/** Mittelpunkt zwischen den beiden aktiven Pinch-Fingern. */
 	const pinchMidpoint = () => {
 		const [a, b] = [...activePointers.values()];
-		return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+		return pointMidpoint(a, b);
 	};
 
 	/** Abstand zwischen den beiden aktiven Pinch-Fingern. */
 	const pinchDistance = () => {
 		const [a, b] = [...activePointers.values()];
-		return Math.hypot(a.x - b.x, a.y - b.y);
+		return pointDistance(a, b);
 	};
 
 	/**
@@ -439,7 +478,7 @@
 				translateY += mid.y - lastPinchMid.y;
 			}
 			if (lastPinchDistance > 0) {
-				zoomAt(clampScale(scale * (distance / lastPinchDistance)), mid.x, mid.y);
+				zoomAt(clampScale(scale * pinchScaleRatio(distance, lastPinchDistance)), mid.x, mid.y);
 			}
 			clampTranslate();
 
@@ -528,7 +567,7 @@
 					alt={photo.alt ?? 'Beweisfoto'}
 					class="size-full object-contain will-change-transform"
 					style="transform: translate({translateX}px, {translateY}px) scale({scale}); transition: {snapping
-						? `transform ${SNAP_DURATION_MS}ms ease-out`
+						? `transform ${transitionDuration(SNAP_DURATION_MS)}ms ease-out`
 						: 'none'};"
 					draggable="false"
 					onload={handleImageLoad}
@@ -542,7 +581,7 @@
 				{/if}
 				{#if canNavigate}
 					<span
-						class="pointer-events-none absolute top-2 left-2 flex h-11 items-center rounded-full bg-photo-scrim px-3 text-base font-medium text-on-primary backdrop-blur-sm"
+						class="pointer-events-none absolute top-viewer-top left-2 flex h-11 items-center rounded-full bg-photo-scrim px-3 text-base font-medium text-on-primary backdrop-blur-sm"
 						aria-live="polite"
 					>
 						{photoIndex + 1} / {photos.length}
@@ -553,10 +592,11 @@
 							type="button"
 							onclick={() => navigate(step)}
 							{disabled}
+							aria-disabled={isPixelating || undefined}
 							aria-label={step === -1 ? 'Vorheriges Foto' : 'Nächstes Foto'}
 							onpointerdown={(event) => event.stopPropagation()}
 							ondblclick={(event) => event.stopPropagation()}
-							class="absolute top-1/2 flex size-11 -translate-y-1/2 items-center justify-center rounded-full {scrimControl} disabled:opacity-40 {step ===
+							class="absolute top-1/2 flex size-11 -translate-y-1/2 items-center justify-center rounded-full {scrimControl} disabled:opacity-40 aria-disabled:opacity-40 {step ===
 							-1
 								? 'left-2'
 								: 'right-2'}"
@@ -575,7 +615,7 @@
 					aria-label="Vorschau schließen"
 					onpointerdown={(event) => event.stopPropagation()}
 					ondblclick={(event) => event.stopPropagation()}
-					class="absolute top-2 right-2 flex size-11 items-center justify-center rounded-full {scrimControl}"
+					class="absolute top-viewer-top right-viewer-right flex size-11 items-center justify-center rounded-full {scrimControl}"
 				>
 					<X class="size-6" strokeWidth={2.5} aria-hidden="true" />
 				</button>
@@ -641,7 +681,8 @@
 								<button
 									type="button"
 									onclick={undoPixelate}
-									disabled={!canUndoPixelate || isPixelating}
+									disabled={!canUndoPixelate}
+									aria-disabled={isPixelating || undefined}
 									aria-label="Rückgängig"
 									title="Letzten Schritt rückgängig machen"
 									class="flex size-11 items-center justify-center rounded-full {toolbarButton}"
@@ -653,7 +694,7 @@
 								<button
 									type="button"
 									onclick={restoreOriginal}
-									disabled={isPixelating}
+									aria-disabled={isPixelating || undefined}
 									aria-label="Verpixelung entfernen"
 									title="Verpixelung entfernen und Original wiederherstellen"
 									class="flex h-11 min-w-11 items-center justify-center gap-2 rounded-full px-3 {toolbarButton}"

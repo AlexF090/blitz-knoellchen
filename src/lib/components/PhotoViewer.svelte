@@ -218,7 +218,7 @@
 					type="button"
 					onclick={onClose}
 					aria-label="Bild schließen"
-					class="absolute top-2 right-2 flex size-11 items-center justify-center rounded-full bg-photo-scrim text-on-primary ring-1 ring-on-primary/40 backdrop-blur-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-on-primary"
+					class="absolute top-viewer-top right-viewer-right flex size-11 items-center justify-center rounded-full bg-photo-scrim text-on-primary ring-1 ring-on-primary/40 backdrop-blur-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-on-primary"
 				>
 					<X class="size-6" strokeWidth={2.5} aria-hidden="true" />
 				</button>

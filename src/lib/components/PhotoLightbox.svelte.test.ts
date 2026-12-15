@@ -582,6 +582,24 @@ describe('PhotoLightbox', () => {
 			expect(onSelect).toHaveBeenLastCalledWith(photos[0]);
 		});
 
+		it('zoomt bei einem Doppelklick auf einen Blätter-Pfeil nicht', async () => {
+			const photos = threePhotos();
+			const { container } = await render(PhotoLightbox, {
+				photo: photos[1],
+				photos,
+				onClose: vi.fn()
+			});
+			const img = container.querySelector('img');
+			await waitForImageLoad(img);
+
+			for (const label of ['Vorheriges Foto', 'Nächstes Foto']) {
+				arrow(container, label)?.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+			}
+
+			await new Promise((resolve) => setTimeout(resolve, 50));
+			expect(img?.style.transform).toContain('scale(1)');
+		});
+
 		it('deaktiviert den Pfeil am ersten und letzten Foto', async () => {
 			const photos = threePhotos();
 			const { container, rerender } = await render(PhotoLightbox, {
@@ -641,6 +659,28 @@ describe('PhotoLightbox', () => {
 			await expect
 				.poll(() => container.querySelector('img')?.style.transform)
 				.toContain('scale(1)');
+		});
+		it('verschiebt ein gezoomtes Foto per Pfeiltasten, statt zu blättern', async () => {
+			const photos = threePhotos();
+			const onSelect = vi.fn();
+			const { container } = await render(PhotoLightbox, {
+				photo: photos[1],
+				photos,
+				onSelect,
+				onClose: vi.fn()
+			});
+			await waitForImageLoad(container.querySelector('img'));
+			const dialog = container.querySelector('dialog')!;
+			const image = () => container.querySelector('img');
+			for (let zoom = 0; zoom < 4; zoom += 1) {
+				container.querySelector<HTMLButtonElement>('button[aria-label="Vergrößern"]')?.click();
+			}
+			await expect.poll(() => image()?.style.transform).toContain('scale(5)');
+
+			dialog.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }));
+
+			await expect.poll(() => image()?.style.transform).not.toContain('translate(0px, 0px)');
+			expect(onSelect).not.toHaveBeenCalled();
 		});
 	});
 
@@ -773,6 +813,83 @@ describe('PhotoLightbox', () => {
 			await expect.poll(() => img()?.style.transform).toContain('scale(1.5)');
 		});
 
+		it('beginnt nach dem Schließen während des Verpixelns wieder ungezoomt', async () => {
+			const onPixelate = vi.fn(() => new Promise<void>(() => {}));
+			const { container, panArea, rerender } = await renderInPixelateMode({ onPixelate });
+			button(container, 'Vergrößern')!.click();
+			const img = () => container.querySelector('img');
+			await expect.poll(() => img()?.style.transform).toContain('scale(1.5)');
+			const { width, height } = panArea.getBoundingClientRect();
+			drag(panArea, { x: width / 4, y: height / 4 }, { x: width / 2, y: height / 2 });
+			await expect.poll(() => onPixelate.mock.calls.length).toBe(1);
+
+			await rerender({ photo: null });
+			await rerender({ photo: makePhoto() });
+
+			await expect.poll(() => img()?.style.transform).toContain('scale(1)');
+		});
+
+		it('behält den Fokus auf „Rückgängig“ und ignoriert Klicks, solange verpixelt wird', async () => {
+			const onUndoPixelate = vi.fn(() => true);
+			const { container, panArea } = await renderInPixelateMode({
+				canUndoPixelate: true,
+				onUndoPixelate,
+				onPixelate: vi.fn(() => new Promise<void>(() => {}))
+			});
+			const undo = button(container, 'Rückgängig')!;
+			undo.focus();
+			const { width, height } = panArea.getBoundingClientRect();
+
+			drag(panArea, { x: 0, y: 0 }, { x: width, y: height });
+			await expect.poll(() => undo.getAttribute('aria-disabled')).toBe('true');
+			undo.click();
+
+			expect(undo.disabled).toBe(false);
+			expect(document.activeElement).toBe(undo);
+			expect(onUndoPixelate).not.toHaveBeenCalled();
+		});
+
+		it('blättert nicht, solange ein Bereich verpixelt wird', async () => {
+			const photos = [makePhoto(), makePhoto()];
+			const onSelect = vi.fn();
+			const { container, panArea } = await renderInPixelateMode({
+				photo: photos[0],
+				photos,
+				onSelect,
+				onPixelate: vi.fn(() => new Promise<void>(() => {}))
+			});
+			const { width, height } = panArea.getBoundingClientRect();
+
+			drag(panArea, { x: 0, y: 0 }, { x: width, y: height });
+			await expect
+				.poll(() => button(container, 'Nächstes Foto')?.getAttribute('aria-disabled'))
+				.toBe('true');
+			container
+				.querySelector('dialog')!
+				.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+
+			expect(onSelect).not.toHaveBeenCalled();
+		});
+
+		it('setzt den Zoom beim nächsten Foto zurück, wenn „Verpixelung entfernen“ nichts ersetzt hat', async () => {
+			const { container, rerender } = await render(PhotoLightbox, {
+				photo: makePhoto(),
+				onClose: vi.fn(),
+				onPixelate: vi.fn(),
+				onRestoreOriginal: vi.fn(() => false),
+				hasOriginal: true
+			});
+			await waitForImageLoad(container.querySelector('img'));
+			button(container, 'Vergrößern')!.click();
+			const img = () => container.querySelector('img');
+			await expect.poll(() => img()?.style.transform).toContain('scale(1.5)');
+
+			button(container, 'Verpixelung entfernen')!.click();
+			await rerender({ photo: makePhoto() });
+
+			await expect.poll(() => img()?.style.transform).toContain('scale(1)');
+		});
+
 		it('meldet einen Fehler beim Verpixeln in der Statuszeile', async () => {
 			const error = vi.spyOn(console, 'error').mockImplementation(() => {});
 			const { container, panArea } = await renderInPixelateMode({
@@ -789,7 +906,7 @@ describe('PhotoLightbox', () => {
 		});
 
 		it('ruft bei vorhandenem Schritt onUndoPixelate über Rückgängig auf', async () => {
-			const onUndoPixelate = vi.fn();
+			const onUndoPixelate = vi.fn(() => true);
 			const { container } = await render(PhotoLightbox, {
 				photo: makePhoto(),
 				onClose: vi.fn(),
@@ -806,7 +923,7 @@ describe('PhotoLightbox', () => {
 		});
 
 		it('bietet „Verpixelung entfernen“ nur für ein Foto mit Original an und behält den Zoom', async () => {
-			const onRestoreOriginal = vi.fn();
+			const onRestoreOriginal = vi.fn(() => true);
 			const { container, rerender } = await render(PhotoLightbox, {
 				photo: makePhoto(),
 				onClose: vi.fn(),

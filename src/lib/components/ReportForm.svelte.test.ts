@@ -6,6 +6,7 @@ import {
 	clearDraft,
 	getDraft,
 	getProfile,
+	listEntries,
 	saveDraft,
 	saveProfile,
 	type LoadedDraft
@@ -22,6 +23,7 @@ vi.mock('#lib/history/db.ts', () => ({
 	saveDraft: vi.fn(),
 	clearDraft: vi.fn(),
 	addEntry: vi.fn(),
+	listEntries: vi.fn(),
 	getProfile: vi.fn(),
 	saveProfile: vi.fn()
 }));
@@ -64,6 +66,7 @@ const mockedSaveDraft = vi.mocked(saveDraft);
 const mockedClearDraft = vi.mocked(clearDraft);
 const mockedAddEntry = vi.mocked(addEntry);
 const mockedGetProfile = vi.mocked(getProfile);
+const mockedListEntries = vi.mocked(listEntries);
 const mockedSaveProfile = vi.mocked(saveProfile);
 const mockedFetchAddress = vi.mocked(fetchAddress);
 const mockedSendVehicleReport = vi.mocked(sendVehicleReport);
@@ -136,6 +139,7 @@ const setDefaultMocks = () => {
 	mockedSaveDraft.mockResolvedValue(undefined);
 	mockedClearDraft.mockResolvedValue(undefined);
 	mockedAddEntry.mockResolvedValue(undefined);
+	mockedListEntries.mockResolvedValue([]);
 	mockedFetchAddress.mockResolvedValue(null);
 	mockedFetchAddressSuggestions.mockResolvedValue({ suggestions: [], failed: false });
 	mockedSendVehicleReport.mockResolvedValue(true);
@@ -260,6 +264,69 @@ describe('ReportForm', () => {
 		// wird überhaupt ein Netzwerkaufruf ausgelöst.
 		expect(document.querySelector<HTMLInputElement>('[id^="locationStreet-"]')?.value).toBe('');
 		expect(mockedFetchAddress).not.toHaveBeenCalled();
+	});
+
+	it('protokolliert einen Fehler bei der Adresssuche, statt das Foto zu verwerfen', async () => {
+		setDefaultMocks();
+		const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+		const failure = new Error('Geocoding nicht erreichbar');
+		mockedCreatePhotoEntry.mockResolvedValue({
+			id: 'photo-geocode-fails',
+			blob: new Blob(['x'], { type: 'image/jpeg' }),
+			fileName: 'geocode-fails.jpg',
+			gps: { lat: 50.9413, lon: 6.9583 },
+			date: '2024-05-01',
+			time: '14:30'
+		});
+		mockedFetchAddress.mockRejectedValue(failure);
+
+		await renderForm();
+		await expect.element(page.getByRole('button', { name: 'Absenden' })).toBeInTheDocument();
+		uploadPhoto(new File(['x'], 'geocode-fails.jpg', { type: 'image/jpeg' }));
+
+		await expect
+			.poll(() => consoleError.mock.calls.map((call) => call[0]))
+			.toContain('Fehler beim Übernehmen der Fotodaten:');
+		expect(consoleError).toHaveBeenCalledWith('Fehler beim Übernehmen der Fotodaten:', failure);
+		await expect.element(page.getByLabelText('Datum')).toHaveValue('2024-05-01');
+		consoleError.mockRestore();
+	});
+
+	it('hängt frühere Meldungen desselben Fahrzeugs an den Versand, wenn der Melder zugestimmt hat', async () => {
+		setDefaultMocks();
+		mockedGetProfile.mockResolvedValue(validProfile);
+		mockedListEntries.mockResolvedValue([
+			{
+				id: 'history-1',
+				timestamp: Date.UTC(2026, 11, 3, 12),
+				firstName: 'Erika',
+				lastName: 'Musterfrau',
+				locationAddress: 'Domkloster 4, 50667 Köln',
+				incidentTypeLabels: ['Halteverbot'],
+				licensePlate: 'K-AA1111',
+				licensePlateCountry: 'D',
+				thumbnails: []
+			}
+		]);
+		mockDraft({
+			vehicles: [makeVehicle({ id: 'veh-1', mentionPreviousReports: true })],
+			photos: [makePhoto('photo-1')]
+		});
+
+		await renderForm();
+		await resumeDraft();
+		await expect.element(page.getByLabelText('Kennzeichen')).toHaveValue('K-AA1111');
+		await submitForm();
+
+		await expect
+			.element(page.getByRole('dialog', { name: 'Anzeige erfolgreich versendet' }))
+			.toBeInTheDocument();
+		const previousReports = JSON.parse(
+			String(mockedSendVehicleReport.mock.calls[0][0].get('previousReports'))
+		);
+		expect(previousReports).toEqual([
+			{ date: '2026-12-03', location: 'Domkloster 4, 50667 Köln', source: 'submission' }
+		]);
 	});
 
 	it('sperrt Zurücksetzen, solange Fotos verarbeitet werden', async () => {

@@ -26,7 +26,7 @@
 	import { createDraftAutosave, DRAFT_AUTOSAVE_DELAY_MS } from '#lib/history/draftAutosave.ts';
 	import { transitionDuration } from '#lib/motion/reducedMotion.ts';
 	import { decideAutoAssignment } from '#lib/photo/autoAssign.ts';
-	import { discardPhotoOriginals } from '#lib/photo/photoOriginal.ts';
+	import { discardPhotoOriginals, photoIdsToDiscardAfterSend } from '#lib/photo/photoOriginal.ts';
 	import { createPhotoEntry } from '#lib/photo/createPhotoEntry.ts';
 	import { processPhotoQueue, type PhotoQueueProgress } from '#lib/photo/processPhotoQueue.ts';
 	import { createProfileStore } from '#lib/profile/profileStore.svelte.ts';
@@ -675,12 +675,10 @@
 			const succeededIds = new Set(results.filter((r) => r.ok).map((r) => r.vehicleId));
 			// Verpixelt versendete Fotos lassen sich nicht mehr zurücknehmen; ihre Originale sollen
 			// nicht länger als nötig auf dem Gerät liegen.
-			const sentPhotoIds = new Set(
-				form.vehicles
-					.filter((vehicle) => succeededIds.has(vehicle.id))
-					.flatMap((vehicle) => vehicle.photoIds)
+			form.photos = discardPhotoOriginals(
+				form.photos,
+				photoIdsToDiscardAfterSend(form.vehicles, succeededIds)
 			);
-			form.photos = discardPhotoOriginals(form.photos, sentPhotoIds);
 			form.vehicles = form.vehicles.filter((vehicle) => !succeededIds.has(vehicle.id));
 
 			if (form.vehicles.length === 0) {

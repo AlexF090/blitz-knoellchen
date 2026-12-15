@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import type { PhotoEntry } from '#lib/validation/formSchema.ts';
-import { discardPhotoOriginals, restorePhotoOriginal, toPixelatedPhoto } from './photoOriginal';
+import type { PhotoEntry, VehicleEntry } from '#lib/validation/formSchema.ts';
+import { createEmptyVehicle } from '#lib/validation/emptyForm.ts';
+import {
+	discardPhotoOriginals,
+	photoIdsToDiscardAfterSend,
+	restorePhotoOriginal,
+	toPixelatedPhoto
+} from './photoOriginal';
 
 const originalBlob = new Blob(['original']);
 const firstPixelated = new Blob(['verpixelt 1']);
@@ -57,5 +63,33 @@ describe('discardPhotoOriginals', () => {
 
 	it('lässt Fotos ohne Original unverändert', () => {
 		expect(discardPhotoOriginals([photo], new Set(['p0']))[0]).toBe(photo);
+	});
+});
+
+describe('photoIdsToDiscardAfterSend', () => {
+	const vehicle = (id: string, photoIds: string[]): VehicleEntry => ({
+		...createEmptyVehicle(id),
+		photoIds
+	});
+
+	it('liefert die Fotos versendeter Fahrzeuge', () => {
+		const vehicles = [vehicle('a', ['p1', 'p2']), vehicle('b', ['p3'])];
+		expect(photoIdsToDiscardAfterSend(vehicles, new Set(['a']))).toEqual(new Set(['p1', 'p2']));
+	});
+
+	it('behält Fotos, die ein noch nicht versendetes Fahrzeug weiter verwendet', () => {
+		const vehicles = [vehicle('a', ['p1', 'p2']), vehicle('b', ['p1'])];
+		expect(photoIdsToDiscardAfterSend(vehicles, new Set(['a']))).toEqual(new Set(['p2']));
+	});
+
+	it('liefert nach einem vollständigen Versand alle Fotos', () => {
+		const vehicles = [vehicle('a', ['p1']), vehicle('b', ['p1', 'p2'])];
+		expect(photoIdsToDiscardAfterSend(vehicles, new Set(['a', 'b']))).toEqual(
+			new Set(['p1', 'p2'])
+		);
+	});
+
+	it('liefert nichts, wenn kein Fahrzeug versendet wurde', () => {
+		expect(photoIdsToDiscardAfterSend([vehicle('a', ['p1'])], new Set())).toEqual(new Set());
 	});
 });

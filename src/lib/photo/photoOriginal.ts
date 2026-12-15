@@ -1,4 +1,4 @@
-import type { PhotoEntry } from '#lib/validation/formSchema.ts';
+import type { PhotoEntry, VehicleEntry } from '#lib/validation/formSchema.ts';
 
 /**
  * Die verpixelte Fassung eines Fotos unter neuer id. Das Original vor dem ersten Verpixeln
@@ -35,3 +35,26 @@ export const discardPhotoOriginals = (
 		const { original, ...metadata } = photo;
 		return metadata;
 	});
+
+/**
+ * Die ids der Fotos, deren Original nach einem Versand entfallen kann: Fotos versendeter
+ * Fahrzeuge, die kein noch nicht versendetes Fahrzeug mehr verwendet.
+ */
+// Ein Foto kann mehreren Fahrzeugen zugeordnet sein; nach einem Teilerfolg muss es für das
+// verbliebene Fahrzeug weiter entpixelbar sein.
+export const photoIdsToDiscardAfterSend = (
+	vehicles: VehicleEntry[],
+	sentVehicleIds: ReadonlySet<string>
+): Set<string> => {
+	const stillNeeded = new Set(
+		vehicles
+			.filter((vehicle) => !sentVehicleIds.has(vehicle.id))
+			.flatMap((vehicle) => vehicle.photoIds)
+	);
+	return new Set(
+		vehicles
+			.filter((vehicle) => sentVehicleIds.has(vehicle.id))
+			.flatMap((vehicle) => vehicle.photoIds)
+			.filter((photoId) => !stillNeeded.has(photoId))
+	);
+};
