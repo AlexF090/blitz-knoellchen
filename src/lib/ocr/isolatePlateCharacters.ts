@@ -66,8 +66,8 @@ const heightOf = (component: Component): number => component.bottom - component.
 const widthOf = (component: Component): number => component.right - component.left + 1;
 
 /**
- * Löscht dunkle Strecken ab `minimumLength` Bildpunkten aus der Maske, die entlang der Achse
- * `step` (1 = waagerecht, Breite = senkrecht) laufen.
+ * Löscht dunkle Strecken ab `minimumLength` Bildpunkten aus der Maske, die in Richtung
+ * `direction` (waagerecht oder senkrecht) laufen.
  */
 const removeLongRuns = (
 	ink: Uint8Array,
@@ -203,7 +203,7 @@ export const isolatePlateCharacters = (
 	if (characters.length < MIN_CHARACTERS) return null;
 	const edges = cutEdgesOf(image, plate);
 	if (isCutOff(characters, edges, height)) return null;
-	const characterHeight = median(characters.map(heightOf));
+	const medianCharacterHeight = median(characters.map(heightOf));
 	const textLeft = Math.min(...characters.map((component) => component.left));
 	const textRight = Math.max(...characters.map((component) => component.right));
 	const textTop = Math.min(...characters.map((component) => component.top));
@@ -219,7 +219,7 @@ export const isolatePlateCharacters = (
 			}
 		}
 	});
-	const margin = Math.round(MARGIN_IN_CHARACTER_HEIGHTS * characterHeight);
+	const margin = Math.round(MARGIN_IN_CHARACTER_HEIGHTS * medianCharacterHeight);
 	const outputWidth = textRight - textLeft + 1 + 2 * margin;
 	const outputHeight = textBottom - textTop + 1 + 2 * margin;
 	const output = new Uint8ClampedArray(outputWidth * outputHeight).fill(255);

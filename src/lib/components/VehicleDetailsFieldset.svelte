@@ -7,7 +7,11 @@
 	import { ChevronDown, ScanText } from '@lucide/svelte';
 	import { ariaFieldProps } from '#lib/validation/ariaField.ts';
 	import type { VehicleEntry, VehicleErrors } from '#lib/validation/formSchema.ts';
-	import { normalizeLicensePlate, validateVehicleFields } from '#lib/validation/formSchema.ts';
+	import {
+		isGermanLicensePlateCountry,
+		normalizeLicensePlate,
+		validateVehicleFields
+	} from '#lib/validation/formSchema.ts';
 	import { buildVehicleDetailsSummaryRows } from '#lib/report/vehicleSummary.ts';
 	import { formatPreviousReportLine, type PreviousReport } from '#lib/history/previousReport.ts';
 	import Checkbox from './Checkbox.svelte';
@@ -69,12 +73,16 @@
 		vehicle.licensePlateCountry = lettersOnly;
 	};
 
+	// Die Texterkennung kennt nur das deutsche Kennzeichenschema.
+	const canReadPlateFromPhoto = $derived(isGermanLicensePlateCountry(vehicle.licensePlateCountry));
+
 	/**
-	 * Bringt das Kennzeichen beim Verlassen des Feldes ins kanonische Format ("K AB 1234" →
-	 * "K-AB1234"). Dieselbe Normalisierung läuft beim Absenden noch einmal; hier dient sie nur
-	 * dem sichtbaren Feedback.
+	 * Normalisiert das Kennzeichen für das aktuell eingetragene Land ("K AB 1234" → "K-AB1234" bei
+	 * „D“, sonst nur getrimmt und großgeschrieben). Läuft beim Verlassen des Länderfeldes, weil
+	 * ein anderes Land die Normalisierung ändert. Dieselbe Normalisierung läuft beim Absenden noch
+	 * einmal; hier dient sie nur dem sichtbaren Feedback.
 	 */
-	const onLicensePlateBlur = () => {
+	const normalizeLicensePlateForCountry = () => {
 		vehicle.licensePlate = normalizeLicensePlate(vehicle.licensePlate, vehicle.licensePlateCountry);
 	};
 </script>
@@ -108,7 +116,7 @@
 					oninput={onLicensePlateCountryInput}
 					onfocus={context.onfocus}
 					onblur={() => {
-						onLicensePlateBlur();
+						normalizeLicensePlateForCountry();
 						context.onblur();
 					}}
 					maxlength="3"
@@ -131,7 +139,7 @@
 			liveValidation
 		>
 			{#snippet trailing()}
-				{#if onReadPlateFromPhoto}
+				{#if onReadPlateFromPhoto && canReadPlateFromPhoto}
 					<button
 						type="button"
 						onclick={onReadPlateFromPhoto}
@@ -187,7 +195,9 @@
 	<!-- Immer vorhanden, damit Screenreader den später erscheinenden Hinweis ansagen. -->
 	<div aria-live="polite">
 		{#if previousReports.length > 0}
-			<div class="mt-2 rounded-lg border border-border bg-surface-sunken p-3 text-base text-ink">
+			<div
+				class="mt-2 rounded-control border border-border bg-surface-sunken p-3 text-base text-ink"
+			>
 				<p>Dieses Fahrzeug hast du bereits gemeldet:</p>
 				<ul class="mt-1 list-disc pl-5" aria-label="Frühere Meldungen">
 					{#each recentReports as report, reportIndex (reportIndex)}

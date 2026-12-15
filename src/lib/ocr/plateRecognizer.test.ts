@@ -188,6 +188,14 @@ describe('createPlateRecognizerWith', () => {
 		expect(worker.terminate).toHaveBeenCalledTimes(1);
 	});
 
+	it('räumt den Start-Timeout nach erfolgreichem Start ab', async () => {
+		const { loadTesseract } = makeModule(Promise.resolve(makeWorker()));
+
+		await createPlateRecognizerWith(dependencies(loadTesseract));
+
+		expect(vi.getTimerCount()).toBe(0);
+	});
+
 	it('übersteht, dass das Beenden eines verspäteten Workers fehlschlägt', async () => {
 		const worker = makeWorker({
 			terminate: vi.fn<OcrWorker['terminate']>().mockRejectedValue(new Error('schon weg'))

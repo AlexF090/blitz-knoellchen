@@ -1,6 +1,7 @@
 <script lang="ts">
 	/**
-	 * Untere Leiste der Foto-Vorschau eines Fahrzeugs: das Kennzeichenfeld und „Aus Foto lesen“.
+	 * Untere Leiste der Foto-Vorschau eines Fahrzeugs: das Kennzeichenfeld und, bei deutschen
+	 * Kennzeichen, „Aus Foto lesen“.
 	 * Ein Klick liest den Teil des Fotos, der in der Vorschau gerade sichtbar ist (also die
 	 * aktuelle Zoom- und Pan-Ansicht). Die Texterkennung läuft lokal im Browser. Ihr Ergebnis
 	 * steht direkt im Kennzeichenfeld, das an das Fahrzeug gebunden ist; dort lässt es sich
@@ -11,6 +12,7 @@
 	import { readPlateFromPhoto } from '#lib/ocr/readPlateFromPhoto.ts';
 	import type { VisibleRegion } from '#lib/ocr/visibleImageRegion.ts';
 	import { buttonSecondary } from '#lib/ui/buttonStyles.ts';
+	import { isGermanLicensePlateCountry } from '#lib/validation/formSchema.ts';
 	import { ScanText } from '@lucide/svelte';
 	import { onDestroy, tick } from 'svelte';
 	import LicensePlateInput from './LicensePlateInput.svelte';
@@ -40,7 +42,8 @@
 		createRecognizer = createPlateRecognizer
 	}: Props = $props();
 
-	type Phase = 'idle' | 'loading' | 'reading' | 'recognized' | 'nothing-found' | 'failed';
+	type Phase =
+		'idle' | 'loading' | 'reading' | 'recognized' | 'nothing-found' | 'offline' | 'failed';
 
 	let phase = $state<Phase>('idle');
 	let plateInput = $state<HTMLInputElement>();
@@ -55,6 +58,7 @@
 		reading: 'Kennzeichen wird gelesen …',
 		recognized: 'Kennzeichen erkannt, bitte prüfen',
 		'nothing-found': 'Kein Kennzeichen erkannt – näher heranzoomen und erneut versuchen',
+		offline: 'Die Texterkennung braucht eine Internetverbindung.',
 		failed:
 			'Die Texterkennung hat nicht funktioniert. Prüfe die Internetverbindung und versuche es noch einmal oder trage das Kennzeichen von Hand ein.'
 	};
@@ -65,6 +69,15 @@
 	});
 
 	const readPlate = async () => {
+		// Statt `disabled` sperrt `aria-disabled` den Button: Der Fokus bleibt beim Laden und nach
+		// einem Fehlschlag auf ihm, statt auf den Seitenanfang zu fallen.
+		if (isBusy) return;
+		// Die Erkennung lädt beim ersten Mal einige MB nach; ein bereits gestarteter Worker liest
+		// auch offline.
+		if (!recognizer && navigator.onLine === false) {
+			phase = 'offline';
+			return;
+		}
 		// Der Ausschnitt gilt für den Moment des Klicks, nicht für das Ende des Ladens. Ohne Ansicht
 		// gilt das ganze Foto.
 		const region = getVisibleRegion?.() ?? null;
@@ -88,7 +101,8 @@
 			await tick();
 			plateInput?.focus();
 			plateInput?.select();
-		} catch {
+		} catch (error) {
+			console.error('Kennzeichen konnte nicht aus dem Foto gelesen werden', error);
 			if (isDestroyed) return;
 			// Ein halb gestarteter Worker wird beim nächsten Versuch neu angelegt.
 			void recognizer?.terminate().catch(() => {});
@@ -108,16 +122,19 @@
 			bind:input={plateInput}
 		/>
 	</div>
-	<button
-		type="button"
-		onclick={readPlate}
-		disabled={isBusy}
-		aria-busy={isBusy}
-		class="{buttonSecondary} inline-flex min-h-11 shrink-0 items-center gap-2 disabled:opacity-50"
-	>
-		<ScanText class="size-5" aria-hidden="true" />
-		{isBusy ? 'Liest …' : 'Aus Foto lesen'}
-	</button>
+	<!-- Die Texterkennung kennt nur das deutsche Kennzeichenschema. -->
+	{#if isGermanLicensePlateCountry(licensePlateCountry)}
+		<button
+			type="button"
+			onclick={readPlate}
+			aria-disabled={isBusy}
+			aria-busy={isBusy}
+			class="{buttonSecondary} inline-flex min-h-11 shrink-0 items-center gap-2 aria-disabled:opacity-50"
+		>
+			<ScanText class="size-5" aria-hidden="true" />
+			{isBusy ? 'Liest …' : 'Aus Foto lesen'}
+		</button>
+	{/if}
 </div>
 
 <p

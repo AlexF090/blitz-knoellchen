@@ -107,6 +107,20 @@ describe('VehicleDetailsFieldset', () => {
 		expect(onReadPlateFromPhoto).toHaveBeenCalledTimes(1);
 	});
 
+	it.each([
+		['D', true],
+		['DE', true],
+		['', true],
+		['NL', false]
+	])('zeigt „Aus Foto lesen“ beim Land „%s“: %s', async (country, isShown) => {
+		const vehicle = makeVehicle('v-land', { licensePlateCountry: country });
+		await render(VehicleDetailsFieldset, { vehicle, onReadPlateFromPhoto: vi.fn() });
+
+		const button = page.getByRole('button', { name: 'Aus Foto lesen' });
+		if (isShown) await expect.element(button).toBeInTheDocument();
+		else await expect.element(button).not.toBeInTheDocument();
+	});
+
 	describe('frühere Meldungen', () => {
 		const makeReport = (day: string, time = '18:15'): PreviousReport => ({
 			date: `2026-12-${day}`,

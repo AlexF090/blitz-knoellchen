@@ -31,6 +31,7 @@ const makeRecognizer = (text: string) => {
 
 interface FooterOptions {
 	licensePlate?: string;
+	licensePlateCountry?: string;
 	error?: string;
 	getVisibleRegion?: () => VisibleRegion | null;
 }
@@ -44,7 +45,7 @@ const renderFooter = async (
 	const view = await render(PlateLightboxFooter, {
 		photo: await makePhoto(),
 		fieldId: 'plate-test',
-		licensePlateCountry: 'D',
+		licensePlateCountry: options.licensePlateCountry ?? 'D',
 		error: options.error,
 		getVisibleRegion: options.getVisibleRegion,
 		createRecognizer,
@@ -129,7 +130,7 @@ describe('PlateLightboxFooter', () => {
 		await userEvent.click(readButton());
 
 		const busy = page.getByRole('button', { name: 'Liest …' });
-		await expect.element(busy).toBeDisabled();
+		await expect.element(busy).toHaveAttribute('aria-disabled', 'true');
 		await expect.element(busy).toHaveAttribute('aria-busy', 'true');
 		await expect.element(page.getByRole('status')).toMatchTextContent('Texterkennung wird geladen');
 
@@ -137,6 +138,64 @@ describe('PlateLightboxFooter', () => {
 		await expect.element(page.getByLabelText('Kennzeichen')).toHaveValue('K-AB1234');
 		await expect.element(page.getByRole('button', { name: 'Aus Foto lesen' })).toBeEnabled();
 		await unmount();
+	});
+
+	it('behält den Fokus auf dem Button, ignoriert Klicks beim Laden und behält ihn nach einem Fehler', async () => {
+		const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+		let failLoading: (error: Error) => void = () => {};
+		const createRecognizer = vi.fn(
+			() =>
+				new Promise<PlateRecognizer>((_, reject) => {
+					failLoading = reject;
+				})
+		);
+		await renderFooter(createRecognizer);
+		const button = readButton().element() as HTMLButtonElement;
+		button.focus();
+
+		await userEvent.click(readButton());
+		await expect.element(page.getByRole('status')).toMatchTextContent('Texterkennung wird geladen');
+		button.click();
+		expect(document.activeElement).toBe(button);
+		expect(createRecognizer).toHaveBeenCalledTimes(1);
+
+		failLoading(new Error('offline'));
+		await expect
+			.element(page.getByRole('status'))
+			.toMatchTextContent('Die Texterkennung hat nicht funktioniert');
+		expect(document.activeElement).toBe(button);
+		consoleError.mockRestore();
+	});
+
+	it('meldet offline vorab, dass die Texterkennung eine Internetverbindung braucht', async () => {
+		const onLine = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+		const createRecognizer = vi.fn<() => Promise<PlateRecognizer>>();
+		await renderFooter(createRecognizer);
+
+		await userEvent.click(readButton());
+
+		await expect
+			.element(page.getByRole('status'))
+			.toMatchTextContent('Die Texterkennung braucht eine Internetverbindung.');
+		expect(createRecognizer).not.toHaveBeenCalled();
+		onLine.mockRestore();
+	});
+
+	it('protokolliert den Fehler, wenn das Laden scheitert', async () => {
+		const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+		const failure = new Error('kaputt');
+		await renderFooter(() => Promise.reject(failure));
+
+		await userEvent.click(readButton());
+
+		await expect
+			.element(page.getByRole('status'))
+			.toMatchTextContent('Die Texterkennung hat nicht funktioniert');
+		expect(consoleError).toHaveBeenCalledWith(
+			'Kennzeichen konnte nicht aus dem Foto gelesen werden',
+			failure
+		);
+		consoleError.mockRestore();
 	});
 
 	it('lässt das Feld unverändert und rät zum Heranzoomen, wenn nichts erkannt wurde', async () => {
@@ -316,5 +375,21 @@ describe('PlateLightboxFooter', () => {
 		await renderFooter(async () => recognizer, { error: 'Bitte Kennzeichen angeben.' });
 
 		await expect.element(page.getByRole('alert')).toHaveTextContent('Bitte Kennzeichen angeben.');
+	});
+
+	it.each([
+		['D', true],
+		['DE', true],
+		['', true],
+		['NL', false]
+	])('zeigt „Aus Foto lesen“ beim Land „%s“: %s', async (licensePlateCountry, isShown) => {
+		const { recognizer } = makeRecognizer('');
+		await renderFooter(async () => recognizer, { licensePlateCountry });
+
+		if (isShown) {
+			await expect.element(readButton()).toBeInTheDocument();
+		} else {
+			await expect.element(readButton()).not.toBeInTheDocument();
+		}
 	});
 });

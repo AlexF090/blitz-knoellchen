@@ -78,15 +78,21 @@ const PLATE_CHARACTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 -';
 
 // Scheitert der Worker beim Start (z. B. durch eine Sicherheitsrichtlinie), meldet die Bibliothek
 // das nicht an den wartenden Aufruf. Der Timeout verhindert ein endloses „wird geladen“.
-const DEFAULT_STARTUP_TIMEOUT_MS = 90_000;
+const DEFAULT_STARTUP_TIMEOUT_MILLISECONDS = 90_000;
 
-const rejectAfter = (milliseconds: number): Promise<never> =>
-	new Promise((_, reject) =>
-		setTimeout(
+/** Zeitüberschreitung samt Abbruchfunktion, damit der Timer nach dem Start nicht weiterläuft. */
+const createStartupTimeout = (
+	milliseconds: number
+): { promise: Promise<never>; cancel: () => void } => {
+	let timer: ReturnType<typeof setTimeout> | undefined;
+	const promise = new Promise<never>((_, reject) => {
+		timer = setTimeout(
 			() => reject(new Error('Zeitüberschreitung beim Laden der Texterkennung.')),
 			milliseconds
-		)
-	);
+		);
+	});
+	return { promise, cancel: () => clearTimeout(timer) };
+};
 
 /**
  * Startet den Worker mit den selbst ausgelieferten Dateien aus `/ocr/` (kein CDN, die Bilder
@@ -112,13 +118,14 @@ export const createPlateRecognizerWith = async ({
 		// Ohne Handler wirft die Bibliothek Startfehler zusätzlich asynchron aus dem Message-Handler.
 		errorHandler: () => {}
 	});
-	const worker = await Promise.race([workerPromise, rejectAfter(startupTimeoutMilliseconds)]).catch(
-		(error: unknown) => {
+	const startupTimeout = createStartupTimeout(startupTimeoutMilliseconds);
+	const worker = await Promise.race([workerPromise, startupTimeout.promise])
+		.catch((error: unknown) => {
 			// Ein später doch noch gestarteter Worker darf nicht offen bleiben.
 			void workerPromise.then((late) => late.terminate()).catch(() => {});
 			throw error;
-		}
-	);
+		})
+		.finally(startupTimeout.cancel);
 	try {
 		await worker.setParameters({ tessedit_char_whitelist: PLATE_CHARACTERS });
 	} catch (error) {
@@ -163,5 +170,5 @@ export const createPlateRecognizer: CreatePlateRecognizer = () =>
 	createPlateRecognizerWith({
 		loadTesseract: () => import('tesseract.js'),
 		origin: location.origin,
-		startupTimeoutMilliseconds: DEFAULT_STARTUP_TIMEOUT_MS
+		startupTimeoutMilliseconds: DEFAULT_STARTUP_TIMEOUT_MILLISECONDS
 	});
