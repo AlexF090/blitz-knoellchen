@@ -456,15 +456,41 @@ describe('PhotoLightbox', () => {
 	});
 
 	describe('Leisten und Auswahlmodus', () => {
-		it('zeigt Verkleinern, Vergrößern und rechts das Schließen gemeinsam in der oberen Leiste', async () => {
-			const { container } = await render(PhotoLightbox, { photo: makePhoto(), onClose: vi.fn() });
+		it('legt Zoom und Verpixeln als Leiste unten auf das Foto, das Schließen oben rechts', async () => {
+			const { container } = await render(PhotoLightbox, {
+				photo: makePhoto(),
+				onClose: vi.fn(),
+				onPixelate: vi.fn()
+			});
+			await waitForImageLoad(container.querySelector('img'));
 
+			const stage = container.querySelector<HTMLElement>('[role="presentation"]')!;
+			const toolbar = container.querySelector<HTMLElement>('[role="group"]')!;
 			const closeButton = container.querySelector('[aria-label="Vorschau schließen"]')!;
-			const topBar = closeButton.parentElement!;
-			expect(closeButton.querySelector('svg')).not.toBeNull();
-			expect(topBar.lastElementChild).toBe(closeButton);
-			expect(topBar.querySelector('[aria-label="Verkleinern"]')).not.toBeNull();
-			expect(topBar.querySelector('[aria-label="Vergrößern"]')).not.toBeNull();
+			expect(toolbar.getAttribute('aria-label')).toBe('Ansicht und Verpixeln');
+			expect(stage.contains(toolbar)).toBe(true);
+			expect(stage.contains(closeButton)).toBe(true);
+			expect([...toolbar.querySelectorAll('button')].map((element) => element.ariaLabel)).toEqual([
+				'Verkleinern',
+				'Vergrößern',
+				'Verpixeln'
+			]);
+
+			// Die Position selbst kommt aus Tailwind-Klassen, die Komponententests nicht laden;
+			// sie prüft e2e/pixelate.e2e.ts.
+		});
+
+		it('passt die Höhe der Bildfläche an das Seitenverhältnis des Fotos an', async () => {
+			const { container } = await render(PhotoLightbox, { photo: makePhoto(), onClose: vi.fn() });
+			const stage = container.querySelector<HTMLElement>('[role="presentation"]')!;
+			const heightBeforeLoad = stage.getBoundingClientRect().height;
+			await waitForImageLoad(container.querySelector('img'));
+
+			// Quadratisches Foto: Die Fläche liegt zwischen Fotohöhe und voller Höhe.
+			await expect.poll(() => stage.style.getPropertyValue('--image-aspect-ratio')).toBe('1');
+			const { width, height } = stage.getBoundingClientRect();
+			expect(height).toBeLessThanOrEqual(heightBeforeLoad);
+			expect(height).toBeGreaterThanOrEqual(Math.min(width, heightBeforeLoad) - 1);
 		});
 
 		it('rendert den footer nur, wenn er übergeben wird', async () => {
@@ -777,6 +803,87 @@ describe('PhotoLightbox', () => {
 			undo.click();
 
 			expect(onUndoPixelate).toHaveBeenCalledOnce();
+		});
+
+		it('bietet „Verpixelung entfernen“ nur für ein Foto mit Original an und behält den Zoom', async () => {
+			const onRestoreOriginal = vi.fn();
+			const { container, rerender } = await render(PhotoLightbox, {
+				photo: makePhoto(),
+				onClose: vi.fn(),
+				onPixelate: vi.fn(),
+				onRestoreOriginal,
+				hasOriginal: false
+			});
+			await waitForImageLoad(container.querySelector('img'));
+			expect(button(container, 'Verpixelung entfernen')).toBeNull();
+
+			await rerender({ hasOriginal: true });
+			button(container, 'Vergrößern')!.click();
+			const img = () => container.querySelector('img');
+			await expect.poll(() => img()?.style.transform).toContain('scale(1.5)');
+
+			const restore = button(container, 'Verpixelung entfernen')!;
+			expect(restore.closest('[role="group"]')).not.toBeNull();
+			restore.click();
+			expect(onRestoreOriginal).toHaveBeenCalledOnce();
+
+			await rerender({ photo: makePhoto(), hasOriginal: false });
+			await expect.poll(() => img()?.style.transform).toContain('scale(1.5)');
+			expect(button(container, 'Verpixelung entfernen')).toBeNull();
+		});
+
+		it('zeigt „Verpixelung entfernen“ ohne onRestoreOriginal nicht', async () => {
+			const { container } = await render(PhotoLightbox, {
+				photo: makePhoto(),
+				onClose: vi.fn(),
+				onPixelate: vi.fn(),
+				hasOriginal: true
+			});
+
+			expect(button(container, 'Verpixelung entfernen')).toBeNull();
+		});
+
+		it('startet auf der Leiste weder Auswahl noch Verschiebung', async () => {
+			const { container, onPixelate } = await renderInPixelateMode();
+			const toolbar = container.querySelector<HTMLElement>('[role="group"]')!;
+			const rect = toolbar.getBoundingClientRect();
+			const pointer = (type: string, x: number) =>
+				toolbar.dispatchEvent(
+					new PointerEvent(type, {
+						bubbles: true,
+						pointerId: 9,
+						clientX: rect.left + x,
+						clientY: rect.top + 2
+					})
+				);
+
+			pointer('pointerdown', 2);
+			pointer('pointermove', rect.width - 2);
+			pointer('pointerup', rect.width - 2);
+
+			await new Promise((resolve) => setTimeout(resolve, 50));
+			expect(container.querySelector('[data-testid="pixelate-selection"]')).toBeNull();
+			expect(onPixelate).not.toHaveBeenCalled();
+		});
+
+		it('zoomt bei einem Doppelklick auf Leiste oder Schließen-Button nicht', async () => {
+			const { container } = await render(PhotoLightbox, {
+				photo: makePhoto(),
+				onClose: vi.fn(),
+				onPixelate: vi.fn()
+			});
+			const img = container.querySelector('img');
+			await waitForImageLoad(img);
+
+			for (const target of [
+				container.querySelector('[role="group"]')!,
+				button(container, 'Vorschau schließen')!
+			]) {
+				target.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+			}
+
+			await new Promise((resolve) => setTimeout(resolve, 50));
+			expect(img?.style.transform).toContain('scale(1)');
 		});
 
 		it('verlässt mit Escape zuerst den Modus, ohne zu schließen', async () => {

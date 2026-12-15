@@ -309,6 +309,7 @@ describe('VehicleBlock', () => {
 		expect(onPhotoReplaced.mock.calls[0][0]).toBe('p1');
 		expect(replacement.id).not.toBe('p1');
 		expect(replacement.fileName).toBe('p1.jpg');
+		expect(replacement.original).toEqual({ id: 'p1', blob: original.blob });
 		expect(state.vehicle.photoIds).toEqual([replacement.id]);
 
 		await userEvent.click(page.getByRole('button', { name: 'Rückgängig' }));
@@ -316,6 +317,56 @@ describe('VehicleBlock', () => {
 		await expect.poll(() => state.vehicle.photoIds).toEqual(['p1']);
 		expect(state.pool[0].blob).toBe(original.blob);
 		await expect.element(page.getByRole('button', { name: 'Rückgängig' })).toBeDisabled();
+	});
+
+	it('entfernt die Verpixelung auch nach dem Schließen über das gemerkte Original', async () => {
+		const original: PhotoEntry = {
+			...makePhoto('p1'),
+			blob: new Blob([PNG_BYTES], { type: 'image/png' })
+		};
+		const pixelated: PhotoEntry = {
+			...original,
+			id: 'p2',
+			blob: new Blob([PNG_BYTES], { type: 'image/png' }),
+			original: { id: 'p1', blob: original.blob }
+		};
+		const state = $state({
+			pool: [pixelated],
+			vehicle: makeCompleteVehicle({ photoIds: ['p2'] })
+		});
+		const onPhotoReplaced = vi.fn((previousPhotoId: string, replacement: PhotoEntry) => {
+			state.pool = state.pool.map((photo) => (photo.id === previousPhotoId ? replacement : photo));
+			state.vehicle.photoIds = state.vehicle.photoIds.map((id) =>
+				id === previousPhotoId ? replacement.id : id
+			);
+		});
+		await render(VehicleBlock, {
+			...baseProps(),
+			get vehicle() {
+				return state.vehicle;
+			},
+			get pool() {
+				return state.pool;
+			},
+			onPhotoReplaced,
+			open: false
+		});
+
+		await userEvent.click(page.getByRole('button', { name: 'Beweisfoto 1 von 1 vergrößern' }));
+		await expect.element(page.getByRole('button', { name: 'Rückgängig' })).not.toBeInTheDocument();
+		await userEvent.click(page.getByRole('button', { name: 'Verpixelung entfernen' }));
+
+		await expect.poll(() => state.vehicle.photoIds).toEqual(['p1']);
+		expect(state.pool[0].blob).toBe(original.blob);
+		expect(state.pool[0]).not.toHaveProperty('original');
+		await expect
+			.element(page.getByRole('button', { name: 'Verpixelung entfernen' }))
+			.not.toBeInTheDocument();
+
+		// Auch das Wiederherstellen ist ein Schritt, den „Rückgängig“ zurücknimmt.
+		await userEvent.click(page.getByRole('button', { name: 'Rückgängig' }));
+		await expect.poll(() => state.vehicle.photoIds).toEqual(['p2']);
+		expect(state.pool[0].original?.id).toBe('p1');
 	});
 
 	it('bietet ohne onPhotoReplaced kein Verpixeln an', async () => {

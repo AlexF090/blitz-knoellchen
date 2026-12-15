@@ -292,12 +292,15 @@
 
 {#snippet personenUnkenntlichSnippet()}
 	<p>
-		Tippe im Vorfall auf ein Foto und dort oben auf „Verpixeln“. Zieh dann mit dem Finger oder der
-		Maus ein Rechteck über das Gesicht oder die Person; der Bereich wird grob verpixelt. Zum genauen
-		Treffen kannst du vorher heranzoomen. „Rückgängig“ nimmt den letzten Schritt zurück, solange die
-		Ansicht offen ist. Danach gibt es nur noch das verpixelte Foto: Es ersetzt das Original überall,
-		auch im gespeicherten Entwurf und in der Anzeige. Datum, Uhrzeit und Standort des Fotos bleiben
-		erhalten. Das Kennzeichen sollte natürlich sichtbar bleiben.
+		Tippe im Vorfall auf ein Foto und in der Leiste unten auf dem Foto auf „Verpixeln“. Zieh dann
+		mit dem Finger oder der Maus ein Rechteck über das Gesicht oder die Person; der Bereich wird
+		grob verpixelt. Zum genauen Treffen kannst du vorher heranzoomen. „Rückgängig“ nimmt den letzten
+		Schritt zurück, solange die Ansicht offen ist. Das verpixelte Foto ersetzt das Original überall,
+		in der Vorschau und in der Anzeige. Bis zum Absenden kannst du die Verpixelung mit „Verpixelung
+		entfernen“ wieder aufheben, auch später oder nach einem Neuladen: Dafür bleibt das Original nur
+		lokal im gespeicherten Entwurf auf deinem Gerät. Versendet wird ausschließlich die verpixelte
+		Fassung; nach dem Absenden wird das Original gelöscht. Datum, Uhrzeit und Standort des Fotos
+		bleiben in beiden Fassungen erhalten. Das Kennzeichen sollte natürlich sichtbar bleiben.
 	</p>
 {/snippet}
 

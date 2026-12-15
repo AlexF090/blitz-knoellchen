@@ -4,6 +4,7 @@ import ExifReader from 'exifreader';
 import type { Locator, Page } from '@playwright/test';
 import { chooseAppMode } from './helpers/appMode';
 import { photoPool } from './helpers/photoPool';
+import { submitReport } from './helpers/submitReport';
 import { test, expect } from './fixtures';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -82,30 +83,45 @@ const drawRectangle = async (
 	await session.detach();
 };
 
-/** Liest die Bytes des einzigen Fotos im gespeicherten Entwurf. */
-const readDraftPhotoBytes = (page: Page) =>
+interface DraftPhotoBytes {
+	/** Bytes des Fotos im Pool. */
+	photo: number[];
+	/** Bytes des gemerkten Originals; `null` ohne Original. */
+	original: number[] | null;
+	/** Anzahl aller Blobs im Foto-Store des Entwurfs. */
+	blobCount: number;
+}
+
+/** Liest Foto und Original des einzigen Fotos im gespeicherten Entwurf; `null` ohne Entwurf. */
+const readDraftPhoto = (page: Page) =>
 	page.evaluate(
 		() =>
-			new Promise<number[] | null>((resolve) => {
+			new Promise<DraftPhotoBytes | null>((resolve) => {
 				const request = indexedDB.open('blitz-knoellchen');
 				request.onsuccess = () => {
-					const read = request.result
-						.transaction('draftPhotos')
-						.objectStore('draftPhotos')
-						.getAll();
-					read.onsuccess = async () => {
-						const photos = read.result as { blob: Blob }[];
-						if (photos.length !== 1) return resolve(null);
-						resolve(Array.from(new Uint8Array(await photos[0].blob.arrayBuffer())));
+					const transaction = request.result.transaction(['draft', 'draftPhotos']);
+					const readDraft = transaction.objectStore('draft').get('default');
+					const readBlobs = transaction.objectStore('draftPhotos').getAll();
+					transaction.oncomplete = async () => {
+						const draft = readDraft.result as
+							{ photos: { id: string; originalId?: string }[] } | undefined;
+						const blobs = readBlobs.result as { id: string; blob: Blob }[];
+						if (draft?.photos.length !== 1) return resolve(null);
+						const bytesOf = async (id: string | undefined) => {
+							const entry = blobs.find((candidate) => candidate.id === id);
+							return entry ? Array.from(new Uint8Array(await entry.blob.arrayBuffer())) : null;
+						};
+						const [{ id, originalId }] = draft.photos;
+						const photo = await bytesOf(id);
+						if (!photo) return resolve(null);
+						resolve({ photo, original: await bytesOf(originalId), blobCount: blobs.length });
 					};
 				};
 			})
 	);
 
-test('verpixelt einen gezogenen Bereich, nimmt ihn zurück und behält Datum und GPS', async ({
-	page,
-	isMobile
-}) => {
+/** Öffnet die Lightbox über das Foto in der Karte des Vorfalls. */
+const openVehicleLightbox = async (page: Page) => {
 	// Die Karte des Vorfalls steht nach dem Pool, ihr „vergrößern“-Button öffnet die Lightbox.
 	await page
 		.getByRole('button', { name: /vergrößern/ })
@@ -113,6 +129,33 @@ test('verpixelt einen gezogenen Bereich, nimmt ihn zurück und behält Datum und
 		.click();
 	const dialog = page.getByRole('dialog', { name: 'Foto-Vorschau' });
 	const image = dialog.getByRole('img');
+	await expect
+		.poll(() => image.evaluate((element: HTMLImageElement) => element.naturalWidth))
+		.toBeGreaterThan(0);
+	return { dialog, image };
+};
+
+/** Verpixelt den Bereich um PROBE und schließt die Lightbox wieder. */
+const pixelateAndClose = async (page: Page, isMobile: boolean) => {
+	const { dialog, image } = await openVehicleLightbox(page);
+	await dialog.getByRole('button', { name: 'Verpixeln' }).click();
+	await drawRectangle(page, image, isMobile, { x: 150, y: 100 }, { x: 300, y: 300 });
+	await expect.poll(() => redAt(image, PROBE)).toBeLessThan(220);
+	await dialog.getByRole('button', { name: 'Vorschau schließen' }).click();
+	await expect(dialog).toBeHidden();
+};
+
+/** Das Foto im Pool. */
+const poolImage = (page: Page) =>
+	photoPool(page)
+		.getByRole('button', { name: /vergrößern/ })
+		.locator('img');
+
+test('verpixelt einen gezogenen Bereich, nimmt ihn zurück und behält Datum und GPS', async ({
+	page,
+	isMobile
+}) => {
+	const { dialog, image } = await openVehicleLightbox(page);
 	await expect.poll(() => redAt(image, PROBE)).toBeGreaterThan(240);
 
 	await dialog.getByRole('button', { name: 'Verpixeln' }).click();
@@ -135,31 +178,172 @@ test('verpixelt einen gezogenen Bereich, nimmt ihn zurück und behält Datum und
 	await expect(dialog).toBeHidden();
 
 	// Das verpixelte Foto ersetzt das Original auch im Pool.
-	const poolImage = photoPool(page)
-		.getByRole('button', { name: /vergrößern/ })
-		.locator('img');
-	await expect.poll(() => redAt(poolImage, PROBE)).toBeLessThan(220);
+	await expect.poll(() => redAt(poolImage(page), PROBE)).toBeLessThan(220);
 
-	// Im Entwurf liegt nur noch die verpixelte Fassung, mit Aufnahmedatum und GPS-Position.
-	let bytes: number[] | null = null;
+	// Im Entwurf liegen die verpixelte Fassung und das Original, beide mit Aufnahmedatum und GPS.
+	let stored: DraftPhotoBytes | null = null;
 	await expect
 		.poll(async () => {
-			bytes = await readDraftPhotoBytes(page);
-			return bytes?.length ?? 0;
+			stored = await readDraftPhoto(page);
+			return stored?.original?.length ?? 0;
 		})
 		.toBeGreaterThan(0);
-	const tags = ExifReader.load(new Uint8Array(bytes!).buffer, { expanded: true });
-	expect(tags.exif?.DateTimeOriginal?.description).toBe('2026:03:01 14:30:00');
-	expect(tags.gps?.Latitude).toBeCloseTo(50.9375, 3);
-	expect(tags.gps?.Longitude).toBeCloseTo(6.9603, 3);
+	for (const bytes of [stored!.photo, stored!.original!]) {
+		const tags = ExifReader.load(new Uint8Array(bytes).buffer, { expanded: true });
+		expect(tags.exif?.DateTimeOriginal?.description).toBe('2026:03:01 14:30:00');
+		expect(tags.gps?.Latitude).toBeCloseTo(50.9375, 3);
+		expect(tags.gps?.Longitude).toBeCloseTo(6.9603, 3);
+	}
+});
+
+test('legt die Werkzeugleiste unten auf das Foto, über das Kennzeichenfeld', async ({ page }) => {
+	const { dialog } = await openVehicleLightbox(page);
+	const stage = dialog.locator('[role="presentation"]');
+	const toolbar = dialog.getByRole('group', { name: 'Ansicht und Verpixeln' });
+	await dialog.getByRole('button', { name: 'Verpixeln' }).click();
+	await expect(dialog.getByTestId('pixelate-status')).toHaveText('Rechteck über Personen ziehen');
+
+	const stageBox = (await stage.boundingBox())!;
+	const toolbarBox = (await toolbar.boundingBox())!;
+	const hintBox = (await dialog.getByTestId('pixelate-status').boundingBox())!;
+	const plateBox = (await dialog.getByLabel('Kennzeichen').boundingBox())!;
+	const closeBox = (await dialog
+		.getByRole('button', { name: 'Vorschau schließen' })
+		.boundingBox())!;
+
+	// Leiste vollständig auf der Bildfläche, mittig, unten und über dem Kennzeichenfeld.
+	expect(toolbarBox.y).toBeGreaterThanOrEqual(stageBox.y);
+	expect(toolbarBox.y + toolbarBox.height).toBeLessThanOrEqual(stageBox.y + stageBox.height);
+	expect(toolbarBox.y + toolbarBox.height).toBeGreaterThan(stageBox.y + stageBox.height - 16);
+	expect(
+		Math.abs(toolbarBox.x + toolbarBox.width / 2 - (stageBox.x + stageBox.width / 2))
+	).toBeLessThan(1);
+	expect(toolbarBox.y + toolbarBox.height).toBeLessThanOrEqual(plateBox.y);
+	// Der Hinweis steht einzeilig über der Leiste, das Schließen oben rechts.
+	expect(hintBox.y + hintBox.height).toBeLessThanOrEqual(toolbarBox.y);
+	expect(hintBox.height).toBeLessThan(48);
+	expect(closeBox.y).toBeLessThan(stageBox.y + 16);
+	expect(closeBox.x + closeBox.width).toBeGreaterThan(stageBox.x + stageBox.width - 16);
+	for (const name of ['Verkleinern', 'Vergrößern', 'Verpixeln', 'Rückgängig']) {
+		const box = (await toolbar.getByRole('button', { name }).boundingBox())!;
+		expect(box.height).toBeGreaterThanOrEqual(44);
+		expect(box.width).toBeGreaterThanOrEqual(44);
+	}
+
+	// Die Box schmiegt sich an das Foto: Der dunkle Rand ober- und unterhalb ist höchstens halb so
+	// hoch wie bei einer Box in voller Höhe (92 dvh mobil, 85 dvh ab 640 px Breite).
+	const viewport = page.viewportSize()!;
+	const dialogBox = (await dialog.locator('.lightbox-box').boundingBox())!;
+	const footerHeight = dialogBox.height - stageBox.height;
+	const fullStageHeight = viewport.height * (viewport.width >= 640 ? 0.85 : 0.92) - footerHeight;
+	const photoHeight = Math.min(stageBox.width * (400 / 600), fullStageHeight);
+	expect(stageBox.height - photoHeight).toBeLessThanOrEqual(
+		(fullStageHeight - photoHeight) / 2 + 2
+	);
+});
+
+test('entfernt die Verpixelung nach dem Schließen und nach dem Neuladen', async ({
+	page,
+	isMobile
+}) => {
+	await pixelateAndClose(page, isMobile);
+
+	// Nach dem Schließen: Das Original kommt zurück, im Pool und im Entwurf.
+	let { dialog, image } = await openVehicleLightbox(page);
+	await expect(dialog.getByRole('button', { name: 'Rückgängig' })).toHaveCount(0);
+	await dialog.getByRole('button', { name: 'Verpixelung entfernen' }).click();
+	await expect.poll(() => redAt(image, PROBE)).toBeGreaterThan(240);
+	await expect(dialog.getByRole('button', { name: 'Verpixelung entfernen' })).toHaveCount(0);
+	await dialog.getByRole('button', { name: 'Vorschau schließen' }).click();
+	await expect.poll(() => redAt(poolImage(page), PROBE)).toBeGreaterThan(240);
+	await expect
+		.poll(async () => {
+			const stored = await readDraftPhoto(page);
+			return stored && { hasOriginal: stored.original !== null, blobCount: stored.blobCount };
+		})
+		.toEqual({ hasOriginal: false, blobCount: 1 });
+
+	// Nach dem Neuladen: Das Original liegt weiter im Entwurf.
+	await pixelateAndClose(page, isMobile);
+	await expect.poll(async () => (await readDraftPhoto(page))?.blobCount).toBe(2);
+	await page.reload();
+	await page.getByRole('button', { name: 'Fortsetzen' }).click();
+	await expect.poll(() => redAt(poolImage(page), PROBE)).toBeLessThan(220);
+
+	({ dialog, image } = await openVehicleLightbox(page));
+	await dialog.getByRole('button', { name: 'Verpixelung entfernen' }).focus();
+	await page.keyboard.press('Enter');
+	await expect.poll(() => redAt(image, PROBE)).toBeGreaterThan(240);
+	await dialog.getByRole('button', { name: 'Vorschau schließen' }).click();
+	await expect.poll(() => redAt(poolImage(page), PROBE)).toBeGreaterThan(240);
+	await expect.poll(async () => (await readDraftPhoto(page))?.blobCount).toBe(1);
+});
+
+test('sendet nur die verpixelte Fassung und löscht das Original danach', async ({
+	page,
+	isMobile
+}) => {
+	const sentBodies: Buffer[] = [];
+	await page.route('**/api/send', async (route) => {
+		sentBodies.push(route.request().postDataBuffer() ?? Buffer.alloc(0));
+		await route.fulfill({ json: { ok: true } });
+	});
+
+	await page.locator('#firstName').fill('Max');
+	await page.locator('#lastName').fill('Mustermann');
+	await page.locator('#addressStreet').fill('Musterstraße 1');
+	await page.locator('#addressPostcode').fill('50667');
+	await page.locator('#addressCity').fill('Köln');
+	await page.locator('#email').fill('max@example.com');
+	await page.locator('[id^="locationStreet-"]').fill('Domkloster');
+	await page.locator('[id^="locationPostcode-"]').fill('50667');
+	await page.locator('[id^="locationCity-"]').fill('Köln');
+	await page.getByLabel('Halten/Parken auf dem Gehweg').check();
+	await page.getByLabel('Kennzeichen').fill('K AB 1234');
+	await page.getByLabel('Fahrzeugart').selectOption('PKW');
+	await page.getByRole('button', { name: 'Unbekannt', exact: true }).click();
+	await page.getByLabel('Farbe').fill('Rot');
+
+	await pixelateAndClose(page, isMobile);
+	let stored: DraftPhotoBytes | null = null;
+	await expect
+		.poll(async () => {
+			stored = await readDraftPhoto(page);
+			return stored?.original?.length ?? 0;
+		})
+		.toBeGreaterThan(0);
+
+	await submitReport(page);
+	await expect(page.getByRole('dialog', { name: 'Anzeige erfolgreich versendet' })).toBeVisible();
+
+	expect(sentBodies).toHaveLength(1);
+	const [body] = sentBodies;
+	expect(body.includes(Buffer.from(stored!.photo))).toBe(true);
+	expect(body.includes(Buffer.from(stored!.original!))).toBe(false);
+
+	// Nach dem Versand liegt weder Entwurf noch Original auf dem Gerät.
+	await expect.poll(() => readDraftPhoto(page)).toBeNull();
+	await expect
+		.poll(() =>
+			page.evaluate(
+				() =>
+					new Promise<number>((resolve) => {
+						const request = indexedDB.open('blitz-knoellchen');
+						request.onsuccess = () => {
+							const count = request.result
+								.transaction('draftPhotos')
+								.objectStore('draftPhotos')
+								.count();
+							count.onsuccess = () => resolve(count.result);
+						};
+					})
+			)
+		)
+		.toBe(0);
 });
 
 test('Escape verlässt erst den Verpixeln-Modus, dann die Lightbox', async ({ page }) => {
-	await page
-		.getByRole('button', { name: /vergrößern/ })
-		.last()
-		.click();
-	const dialog = page.getByRole('dialog', { name: 'Foto-Vorschau' });
+	const { dialog } = await openVehicleLightbox(page);
 	const toggle = dialog.getByRole('button', { name: 'Verpixeln' });
 	await toggle.focus();
 	await page.keyboard.press('Enter');

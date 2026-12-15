@@ -1,12 +1,14 @@
 <script lang="ts">
 	/**
 	 * Vorschau eines Fotos mit Zoom und Pan per Doppeltipp, Pinch, Mausrad und Tastatur. Der Dialog
-	 * ist offen, solange `photo` gesetzt ist. Oben und unten sitzen feste graue Leisten (Schließen,
-	 * Zoom); der `footer` erscheint in der unteren Leiste. Über `getVisibleRegion` erfährt der
+	 * ist offen, solange `photo` gesetzt ist, und schmiegt sich an das Seitenverhältnis des Fotos.
+	 * Schließen und Position liegen oben auf dem Foto, Zoom und Verpixeln als schwebende Leiste
+	 * unten in der Mitte; der `footer` folgt unter dem Foto. Über `getVisibleRegion` erfährt der
 	 * Aufrufer, welchen Teil des Fotos die aktuelle Zoom- und Pan-Ansicht zeigt. Gibt es in `photos`
 	 * mehr als ein Foto, blättern Pfeil-Buttons und die Pfeiltasten durch; das gezeigte Foto bestimmt
 	 * weiterhin der Aufrufer über `photo`. Mit `onPixelate` gibt es den Modus „Verpixeln“: Ein mit
 	 * Finger oder Maus gezogenes Rechteck wird statt einer Verschiebung an den Aufrufer gemeldet.
+	 * Mit `onRestoreOriginal` lässt sich die Verpixelung eines Fotos mit Original ganz entfernen.
 	 */
 	import { browser } from '$app/env';
 	import type { PixelRectangle } from '#lib/image/rasterImages.ts';
@@ -19,7 +21,16 @@
 		type ViewState,
 		type VisibleRegion
 	} from '#lib/ocr/visibleImageRegion.ts';
-	import { ChevronLeft, ChevronRight, Grid3x3, Minus, Plus, Undo2, X } from '@lucide/svelte';
+	import {
+		ChevronLeft,
+		ChevronRight,
+		Eraser,
+		Grid3x3,
+		Minus,
+		Plus,
+		Undo2,
+		X
+	} from '@lucide/svelte';
 	import type { Snippet } from 'svelte';
 
 	export interface LightboxPhoto {
@@ -35,7 +46,7 @@
 		photos?: LightboxPhoto[];
 		/** Wird beim Blättern mit dem neuen Foto aufgerufen; der Aufrufer setzt es als `photo`. */
 		onSelect?: (photo: LightboxPhoto) => void;
-		/** Inhalt der unteren Leiste über den Zoom-Buttons, z. B. ein Eingabefeld. */
+		/** Inhalt der Leiste unter dem Foto, z. B. ein Eingabefeld. */
 		footer?: Snippet<[LightboxPhoto]>;
 		/** Wird von der Vorschau gesetzt: liefert den sichtbaren Teil des Fotos, solange es geladen ist. */
 		getVisibleRegion?: () => VisibleRegion | null;
@@ -48,6 +59,10 @@
 		onUndoPixelate?: () => void;
 		/** Ob es einen Verpixelungsschritt gibt, den „Rückgängig“ zurücknehmen kann. */
 		canUndoPixelate?: boolean;
+		/** Ersetzt `photo` durch sein unverpixeltes Original; ohne Angabe fehlt der Button. */
+		onRestoreOriginal?: () => void;
+		/** Ob es zum gezeigten Foto ein Original gibt, das „Verpixelung entfernen“ zurückholt. */
+		hasOriginal?: boolean;
 	}
 
 	let {
@@ -59,13 +74,24 @@
 		getVisibleRegion = $bindable(),
 		onPixelate,
 		onUndoPixelate,
-		canUndoPixelate = false
+		canUndoPixelate = false,
+		onRestoreOriginal,
+		hasOriginal = false
 	}: Props = $props();
+
+	/** Gemeinsames Aussehen der Bedienelemente, die direkt auf dem Foto liegen. */
+	const scrimControl =
+		'bg-photo-scrim text-on-primary ring-1 ring-on-primary/40 backdrop-blur-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-on-primary';
+	/** Buttons in der schwebenden Leiste; die Leiste selbst trägt den abgedunkelten Grund. */
+	const toolbarButton =
+		'text-on-primary hover:bg-on-primary/15 focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-on-primary disabled:opacity-40 disabled:hover:bg-transparent';
 
 	let dialog: HTMLDialogElement | undefined;
 	let container: HTMLDivElement | undefined = $state();
 	let imgEl: HTMLImageElement | undefined = $state();
 	let objectUrl: string | null = $state(null);
+	/** Breite durch Höhe des geladenen Fotos; bestimmt die Höhe der Bildfläche. */
+	let imageAspectRatio: number | null = $state(null);
 
 	let scale = $state(1);
 	let translateX = $state(0);
@@ -91,8 +117,8 @@
 
 	const pixelateStatus = $derived.by(() => {
 		if (isPixelating) return 'Wird verpixelt …';
-		if (pixelateFailed) return 'Verpixeln hat nicht funktioniert. Bitte noch einmal versuchen.';
-		if (isPixelateMode) return 'Rechteck über Personen ziehen, um sie unkenntlich zu machen';
+		if (pixelateFailed) return 'Verpixeln hat nicht funktioniert. Bitte neu ziehen.';
+		if (isPixelateMode) return 'Rechteck über Personen ziehen';
 		return '';
 	});
 	let snapTimeout: ReturnType<typeof setTimeout> | undefined;
@@ -184,6 +210,26 @@
 				? { width: rect.width, height: rect.width / naturalRatio }
 				: { width: rect.height * naturalRatio, height: rect.height };
 	};
+
+	/** Merkt sich das Seitenverhältnis des geladenen Fotos und misst die Einpassung neu. */
+	const handleImageLoad = () => {
+		if (imgEl?.naturalWidth && imgEl.naturalHeight) {
+			imageAspectRatio = imgEl.naturalWidth / imgEl.naturalHeight;
+		}
+		updateBaseSize();
+	};
+
+	// Die Bildfläche ändert ihre Größe nicht nur mit dem Fenster, sondern auch, sobald das
+	// Seitenverhältnis eines neuen Fotos bekannt ist; die Einpassung muss dann neu gemessen werden.
+	$effect(() => {
+		if (!container) return;
+		const observer = new ResizeObserver(() => {
+			updateBaseSize();
+			clampTranslate();
+		});
+		observer.observe(container);
+		return () => observer.disconnect();
+	});
 
 	// Object-URL lebt genau so lange wie das angezeigte Foto — die Cleanup-Funktion des Effekts
 	// gibt ihn bei jedem Wechsel und beim Schließen wieder frei.
@@ -284,6 +330,13 @@
 		keepViewOnNextPhoto = true;
 		pixelateFailed = false;
 		onUndoPixelate?.();
+	};
+
+	/** Ersetzt das Foto durch sein Original, ohne die Ansicht zurückzusetzen. */
+	const restoreOriginal = () => {
+		keepViewOnNextPhoto = true;
+		pixelateFailed = false;
+		onRestoreOriginal?.();
 	};
 
 	/** Das gezogene Rechteck in Bildschirmpixeln der Anzeigefläche. */
@@ -442,8 +495,6 @@
 	};
 </script>
 
-<svelte:window onresize={updateBaseSize} />
-
 <dialog
 	bind:this={dialog}
 	onclose={onClose}
@@ -453,77 +504,15 @@
 	class="lightbox m-auto max-h-none max-w-none overflow-hidden rounded-card bg-surface p-0 shadow-card backdrop:bg-viewer-scrim"
 >
 	{#if photo && objectUrl}
-		<!-- dvh statt vh: die Höhe folgt der sichtbaren Fläche, auch wenn die Browserleiste einfährt. -->
-		<div class="flex h-[92dvh] w-[94vw] flex-col sm:h-[85dvh] sm:w-[90vw] sm:max-w-3xl">
-			<div class="flex shrink-0 items-center justify-between bg-surface-sunken px-3 py-2">
-				<div class="flex gap-1.5 sm:gap-2">
-					<button
-						type="button"
-						onclick={() => zoomByStep(1 / ZOOM_STEP)}
-						disabled={scale <= MIN_SCALE}
-						aria-label="Verkleinern"
-						class="flex size-11 items-center justify-center rounded-full bg-surface text-ink shadow-card disabled:opacity-50"
-					>
-						<Minus class="size-5" aria-hidden="true" />
-					</button>
-					<button
-						type="button"
-						onclick={() => zoomByStep(ZOOM_STEP)}
-						disabled={scale >= MAX_SCALE}
-						aria-label="Vergrößern"
-						class="flex size-11 items-center justify-center rounded-full bg-surface text-ink shadow-card disabled:opacity-50"
-					>
-						<Plus class="size-5" aria-hidden="true" />
-					</button>
-					{#if onPixelate}
-						<button
-							type="button"
-							onclick={togglePixelateMode}
-							aria-pressed={isPixelateMode}
-							aria-label="Verpixeln"
-							title="Personen verpixeln"
-							class="flex h-11 min-w-11 items-center justify-center gap-2 rounded-full px-3 shadow-card focus-visible:outline-2 focus-visible:outline-offset-2 {isPixelateMode
-								? 'bg-primary-button text-on-primary'
-								: 'bg-surface text-ink'}"
-						>
-							<Grid3x3 class="size-5" aria-hidden="true" />
-							<span class="hidden text-base font-medium sm:inline" aria-hidden="true">
-								Verpixeln
-							</span>
-						</button>
-						{#if isPixelateMode || canUndoPixelate}
-							<button
-								type="button"
-								onclick={undoPixelate}
-								disabled={!canUndoPixelate || isPixelating}
-								aria-label="Rückgängig"
-								title="Letztes Verpixeln rückgängig machen"
-								class="flex size-11 items-center justify-center rounded-full bg-surface text-ink shadow-card disabled:opacity-50"
-							>
-								<Undo2 class="size-5" aria-hidden="true" />
-							</button>
-						{/if}
-					{/if}
-				</div>
-				{#if canNavigate}
-					<span class="text-base font-medium text-ink-muted" aria-live="polite">
-						{photoIndex + 1} / {photos.length}
-					</span>
-				{/if}
-				<button
-					type="button"
-					onclick={onClose}
-					aria-label="Vorschau schließen"
-					class="flex size-11 items-center justify-center rounded-full bg-surface text-ink shadow-card"
-				>
-					<X class="size-5" aria-hidden="true" />
-				</button>
-			</div>
+		<!-- dvh statt vh: Die Höhe folgt der sichtbaren Fläche, auch wenn die Browserleiste einfährt.
+		     Ist die Box höher als erlaubt, schrumpft die Bildfläche (min-h-0), nicht der footer. -->
+		<div class="lightbox-box flex max-h-[92dvh] flex-col sm:max-h-[85dvh]">
 			<div
 				bind:this={container}
-				class="relative min-h-0 flex-1 touch-none overflow-hidden bg-viewer-stage {isPixelateMode
+				class="lightbox-stage relative min-h-0 shrink touch-none overflow-hidden bg-viewer-stage {isPixelateMode
 					? 'cursor-crosshair'
 					: ''}"
+				style={imageAspectRatio ? `--image-aspect-ratio: ${imageAspectRatio};` : undefined}
 				role="presentation"
 				onwheel={handleWheel}
 				ondblclick={handleDoubleClick}
@@ -542,7 +531,7 @@
 						? `transform ${SNAP_DURATION_MS}ms ease-out`
 						: 'none'};"
 					draggable="false"
-					onload={updateBaseSize}
+					onload={handleImageLoad}
 				/>
 				{#if selectionBox}
 					<div
@@ -551,18 +540,13 @@
 						data-testid="pixelate-selection"
 					></div>
 				{/if}
-				<!-- aria-live statt role="status": Die Statuszeile der Texterkennung im footer ist die
-				     Statusmeldung der Lightbox, diese Zeile nur ein Hinweis zum Modus. -->
-				<p
-					aria-live="polite"
-					data-testid="pixelate-status"
-					class="pointer-events-none absolute inset-x-2 top-2 text-center text-base text-on-primary {pixelateStatus
-						? 'rounded-control bg-photo-scrim px-3 py-2'
-						: 'sr-only'}"
-				>
-					{pixelateStatus}
-				</p>
 				{#if canNavigate}
+					<span
+						class="pointer-events-none absolute top-2 left-2 flex h-11 items-center rounded-full bg-photo-scrim px-3 text-base font-medium text-on-primary backdrop-blur-sm"
+						aria-live="polite"
+					>
+						{photoIndex + 1} / {photos.length}
+					</span>
 					{#each [-1, 1] as const as step (step)}
 						{@const disabled = photoIndex + step < 0 || photoIndex + step >= photos.length}
 						<button
@@ -572,7 +556,7 @@
 							aria-label={step === -1 ? 'Vorheriges Foto' : 'Nächstes Foto'}
 							onpointerdown={(event) => event.stopPropagation()}
 							ondblclick={(event) => event.stopPropagation()}
-							class="absolute top-1/2 flex size-11 -translate-y-1/2 items-center justify-center rounded-full bg-photo-scrim text-on-primary ring-1 ring-on-primary/40 backdrop-blur-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-on-primary disabled:opacity-40 {step ===
+							class="absolute top-1/2 flex size-11 -translate-y-1/2 items-center justify-center rounded-full {scrimControl} disabled:opacity-40 {step ===
 							-1
 								? 'left-2'
 								: 'right-2'}"
@@ -585,6 +569,104 @@
 						</button>
 					{/each}
 				{/if}
+				<button
+					type="button"
+					onclick={onClose}
+					aria-label="Vorschau schließen"
+					onpointerdown={(event) => event.stopPropagation()}
+					ondblclick={(event) => event.stopPropagation()}
+					class="absolute top-2 right-2 flex size-11 items-center justify-center rounded-full {scrimControl}"
+				>
+					<X class="size-6" strokeWidth={2.5} aria-hidden="true" />
+				</button>
+				<!-- Hinweis und Werkzeuge stapeln sich unten in der Mitte, in Daumenreichweite und
+				     ohne sich zu überdecken. -->
+				<div
+					class="pointer-events-none absolute inset-x-2 bottom-2 flex flex-col items-center gap-2"
+				>
+					<!-- aria-live statt role="status": Die Statuszeile der Texterkennung im footer ist die
+					     Statusmeldung der Lightbox, diese Zeile nur ein Hinweis zum Modus. -->
+					<p
+						aria-live="polite"
+						data-testid="pixelate-status"
+						class="max-w-full text-center text-base text-on-primary {pixelateStatus
+							? 'rounded-control bg-photo-scrim px-3 py-1.5 backdrop-blur-sm'
+							: 'sr-only'}"
+					>
+						{pixelateStatus}
+					</p>
+					<!-- Gesten auf der Leiste sollen weder verschieben noch auswählen noch zoomen. -->
+					<div
+						role="group"
+						aria-label="Ansicht und Verpixeln"
+						class="pointer-events-auto flex gap-1 rounded-full bg-photo-scrim p-1 ring-1 ring-on-primary/40 backdrop-blur-sm"
+						onpointerdown={(event) => event.stopPropagation()}
+						ondblclick={(event) => event.stopPropagation()}
+					>
+						<button
+							type="button"
+							onclick={() => zoomByStep(1 / ZOOM_STEP)}
+							disabled={scale <= MIN_SCALE}
+							aria-label="Verkleinern"
+							class="flex size-11 items-center justify-center rounded-full {toolbarButton}"
+						>
+							<Minus class="size-5" aria-hidden="true" />
+						</button>
+						<button
+							type="button"
+							onclick={() => zoomByStep(ZOOM_STEP)}
+							disabled={scale >= MAX_SCALE}
+							aria-label="Vergrößern"
+							class="flex size-11 items-center justify-center rounded-full {toolbarButton}"
+						>
+							<Plus class="size-5" aria-hidden="true" />
+						</button>
+						{#if onPixelate}
+							<button
+								type="button"
+								onclick={togglePixelateMode}
+								aria-pressed={isPixelateMode}
+								aria-label="Verpixeln"
+								title="Personen verpixeln"
+								class="flex h-11 min-w-11 items-center justify-center gap-2 rounded-full px-3 {toolbarButton} {isPixelateMode
+									? 'bg-primary-button hover:bg-primary-button'
+									: ''}"
+							>
+								<Grid3x3 class="size-5" aria-hidden="true" />
+								<span class="hidden text-base font-medium sm:inline" aria-hidden="true">
+									Verpixeln
+								</span>
+							</button>
+							{#if isPixelateMode || canUndoPixelate}
+								<button
+									type="button"
+									onclick={undoPixelate}
+									disabled={!canUndoPixelate || isPixelating}
+									aria-label="Rückgängig"
+									title="Letzten Schritt rückgängig machen"
+									class="flex size-11 items-center justify-center rounded-full {toolbarButton}"
+								>
+									<Undo2 class="size-5" aria-hidden="true" />
+								</button>
+							{/if}
+							{#if hasOriginal && onRestoreOriginal}
+								<button
+									type="button"
+									onclick={restoreOriginal}
+									disabled={isPixelating}
+									aria-label="Verpixelung entfernen"
+									title="Verpixelung entfernen und Original wiederherstellen"
+									class="flex h-11 min-w-11 items-center justify-center gap-2 rounded-full px-3 {toolbarButton}"
+								>
+									<Eraser class="size-5" aria-hidden="true" />
+									<span class="hidden text-base font-medium sm:inline" aria-hidden="true">
+										Verpixelung entfernen
+									</span>
+								</button>
+							{/if}
+						{/if}
+					</div>
+				</div>
 			</div>
 			{#if footer}
 				<div class="shrink-0 bg-surface-sunken px-3 pt-2 pb-sheet-bottom">
@@ -604,6 +686,36 @@
 
 	.lightbox[open] {
 		transition-duration: 250ms;
+	}
+
+	/* Die Bildfläche liegt in der Höhe genau zwischen dem eingepassten Foto und der vollen
+	   verfügbaren Höhe: Der dunkle Rand ober- und unterhalb des Fotos ist halb so hoch wie bei voller
+	   Höhe, die Box schmiegt sich an das Foto. 9.5rem lassen Platz für den footer. Die Breite steht
+	   hier statt als Utility, weil die Containment-Abfrage (`cqw`) eine feste Breite voraussetzt:
+	   Ohne sie wäre die Box null Pixel breit. */
+	.lightbox-box {
+		container-type: inline-size;
+		width: 94vw;
+		--stage-max-height: calc(92dvh - 9.5rem);
+	}
+
+	@media (width >= 40rem) {
+		.lightbox-box {
+			width: min(90vw, var(--container-3xl, 48rem));
+			--stage-max-height: calc(85dvh - 9.5rem);
+		}
+	}
+
+	/* Solange das Seitenverhältnis fehlt, macht der winzige Ersatzwert das Foto rechnerisch
+	   unendlich hoch: Die Bildfläche nutzt dann die volle Höhe. */
+	.lightbox-stage {
+		height: calc(
+			(
+					var(--stage-max-height) +
+						min(var(--stage-max-height), 100cqw / var(--image-aspect-ratio, 0.001))
+				) /
+				2
+		);
 	}
 
 	@media (prefers-reduced-motion: reduce) {

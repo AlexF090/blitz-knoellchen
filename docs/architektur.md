@@ -392,8 +392,9 @@ er Tage alt ist oder aus einem früheren Vorgang stammt.
   (`flush`). `ReportForm.svelte` ruft `flush` bei `pagehide` und bei `visibilitychange` auf
   `hidden` auf und beim Verlassen der Seite (z. B. Wechsel zur Historie).
 - Der Entwurf speichert neben Fahrzeugen und Fotos den Ansichtszustand (zugeklappte Karten,
-  Scrollposition, Adress-Hinweise). Die Fotos liegen in einem eigenen Store `draftPhotos`; ein
-  Speichern schreibt nur die Metadaten neu und legt die Blobs unbekannter Fotos an
+  Scrollposition, Adress-Hinweise). Die Fotos (samt Originalen verpixelter Fotos) liegen in
+  einem eigenen Store `draftPhotos`; ein Speichern schreibt nur die Metadaten neu und legt die
+  Blobs unbekannter Fotos an
   (`src/lib/history/db.ts`, Schema und Validierung in `src/lib/history/draftSchema.ts`).
 - Beim Öffnen wird ein vorhandener Entwurf nicht still wiederhergestellt: `DraftResumeBanner.svelte`
   fragt „Fortsetzen oder Verwerfen“. Bis zur Entscheidung ist der Autosave ausgeschaltet, und
@@ -594,11 +595,15 @@ Das Install-Skript von `tesseract.js` (opencollective-Werbung) wird in `allowScr
 (`"tesseract.js@7.0.0": false`); Installieren mit `--ignore-scripts`, dann
 `npm install-scripts deny tesseract.js`.
 
-**Bedienung:** Die Kennzeichen-Lightbox (`PhotoLightbox.svelte`) hat feste graue Leisten oben und
-unten; der Grund direkt hinter dem Foto ist in beiden Farbmodi dunkel (`--color-viewer-stage`).
-Oben links liegen die Zoom-Buttons (und „Verpixeln“/„Rückgängig“, s. ADR „Personen verpixeln“),
-oben rechts das X, unten das Kennzeichenfeld (`PlateLightboxFooter.svelte`, gebunden an
-`vehicle.licensePlate`) und genau ein Button „Aus Foto lesen“. Der Button
+**Bedienung:** Die Kennzeichen-Lightbox (`PhotoLightbox.svelte`) schmiegt sich an das Foto: Die
+Bildfläche ist so hoch wie das eingepasste Foto plus die Hälfte des Rests bis zur vollen
+verfügbaren Höhe (CSS mit `cqw` und dem Seitenverhältnis des geladenen Fotos), der Grund dahinter
+ist in beiden Farbmodi dunkel (`--color-viewer-stage`). Auf dem Foto liegen oben rechts das X,
+oben links die Position („2 / 3“), links und rechts die Blätter-Pfeile und unten in der Mitte eine
+schwebende Leiste mit Zoom, „Verpixeln“, „Rückgängig“ und „Verpixelung entfernen“ (s. ADR
+„Personen verpixeln“), einhändig mit dem Daumen erreichbar. Darunter folgt das Kennzeichenfeld
+(`PlateLightboxFooter.svelte`, gebunden an `vehicle.licensePlate`) mit genau einem Button „Aus
+Foto lesen“. Ein `ResizeObserver` misst die Einpassung neu, sobald sich die Bildfläche ändert. Der Button
 liest **exakt den gerade sichtbaren Bildausschnitt** (Zoom und Verschieben). Es gibt keine
 Rechteck-Auswahl: Zoom per Button bzw. Mausrad ersetzt sie und erfüllt WCAG 2.5.7 (Alternative
 zu Ziehgesten) ohne zusätzliche Bedienlogik. Dieselbe Lightbox öffnet auch der Button „Aus Foto
@@ -716,7 +721,8 @@ versendet wird, auf dem Handy wie am Desktop.
 
 **Entscheidung.**
 
-- Der Button „Verpixeln“ in der oberen Leiste (`aria-pressed`) schaltet einen Modus um. Darin
+- Der Button „Verpixeln“ in der schwebenden Leiste unten auf dem Foto (`aria-pressed`) schaltet
+  einen Modus um. Ein einzeiliger Hinweis steht darüber, nie unter der Leiste. Darin
   zeichnet ein Ziehen mit Finger oder Maus (Pointer Events, `touch-action: none`) ein Rechteck
   statt zu verschieben; zwei Finger zoomen weiterhin. Auswahlen unter 8 Bildschirmpixeln gelten
   als Versehen. Escape verlässt zuerst den Modus, erst das nächste Escape schließt. Das Zeichnen
@@ -732,14 +738,35 @@ versendet wird, auf dem Handy wie am Desktop.
 - Das verpixelte Foto **ersetzt** das Original unter einer neuen id im Pool und in allen
   Fahrzeugen (`replacePhoto` in `ReportForm.svelte`). Damit nutzen Vorschau, Entwurf, E-Mail
   und „Aus Foto lesen“ automatisch die verpixelte Fassung; der Entwurfsspeicher legt den Blob an,
-  weil die id neu ist. Das Original wird nicht aufbewahrt (Datenschutz). „Rückgängig“ nimmt
-  Schritte nur zurück, solange die Lightbox offen ist; beim Schließen verwirft `VehicleBlock`
-  den Verlauf. Zoom und Verschiebung bleiben beim Ersetzen erhalten.
+  weil die id neu ist. Zoom und Verschiebung bleiben beim Ersetzen erhalten.
+- **Original bis zum Absenden:** Das Foto vor dem ersten Verpixeln hängt als
+  `PhotoEntry.original` (`{ id, blob }`, alte id) am verpixelten Foto (`toPixelatedPhoto` in
+  `src/lib/photo/photoOriginal.ts`). „Verpixelung entfernen“ in der Leiste (nur bei vorhandenem
+  Original) ersetzt das Foto überall wieder durch das Original unter seiner alten id
+  (`restorePhotoOriginal`), auch nach dem Schließen der Lightbox und nach einem Neuladen.
+  „Rückgängig“ nimmt einzelne Schritte (auch das Wiederherstellen) zurück, solange die Lightbox
+  offen ist; beim Schließen verwirft `VehicleBlock` diesen Verlauf.
+- Der Entwurf speichert das Original wie ein Foto im Store `draftPhotos` unter seiner alten id,
+  die Metadaten tragen nur `originalId`; keine Datenbank-Migration, alte Entwürfe bleiben gültig.
+  Ein id-Blob-Paar ändert sich so nie, und ein Original ohne Foto, das es trägt, löscht der
+  nächste Autosave. `joinPhotoBlobs`/`parseStoredDraft` setzen das Original wieder an und
+  verwerfen ein unvollständiges Original, ohne das verpixelte Foto zu verlieren.
+- Versendet wird nur `blob`, nie `original` (`submitVehicleReports`); die Historie speichert nur
+  Vorschaubilder der versendeten Fassung. Nach einem erfolgreichen Versand entfernt
+  `discardPhotoOriginals` die Originale der versendeten Fotos. Entfernen eines Fotos sowie
+  Verwerfen oder Zurücksetzen des Entwurfs löschen das Original mit.
+
+**Konsequenzen.** Bis zum Absenden liegt eine unverpixelte Fassung lokal in der IndexedDB
+(höchstens sieben Tage wie der ganze Entwurf); die Datenschutzerklärung nennt das. Ein Entwurf
+mit verpixelten Fotos braucht bis zu doppelt so viel Speicher.
 
 **Tests:** Unit (`pixelateRegion`, `selectionToImageRectangle`), Browser (`pixelatePhoto` mit
 EXIF-Erhalt), Komponenten (Lightbox-Modus, VehicleBlock, ReportForm) und
 `e2e/pixelate.e2e.ts` (Maus am Desktop, echte Touch-Ereignisse mobil; Pixel im Pool, Rückgängig,
-EXIF im gespeicherten Entwurf).
+EXIF in Foto und Original im Entwurf, Lage der Leiste, „Verpixelung entfernen“ nach Schließen und
+Neuladen, Versand nur der verpixelten Fassung über ein gemocktes `/api/send`, Original danach
+gelöscht). Unit: `photoOriginal`, `draftSchema` (Original anhängen und bereinigen), `db` (Blobs
+von Foto und Original).
 
 ### Formularabschnitte auf- und zuklappbar
 
@@ -798,6 +825,7 @@ und ließ jeden Commit `package.json` berühren. Der Hook führt jetzt nur noch 
 | `src/lib/image/pixelateRegion.ts`                    | Reine Funktion: Mosaik über einem Rechteck, Blockgröße relativ zur Bildgröße                                                                                    |
 | `src/lib/image/selectionToImageRectangle.ts`         | Reine Funktion: gezogene Auswahl (Bildschirm, Zoom, Verschiebung) → Rechteck in Bildpunkten                                                                     |
 | `src/lib/photo/pixelatePhoto.ts`                     | Verpixelt einen Bereich eines Fotos und kodiert es mit Datum/GPS neu als JPEG                                                                                   |
+| `src/lib/photo/photoOriginal.ts`                     | Reine Funktionen: Original beim Verpixeln merken, wiederherstellen, nach dem Versand verwerfen                                                                  |
 | `src/lib/image/resizeGrayImage.ts`                   | Reine Funktion: bikubische Skalierung von Graustufen, browserunabhängig                                                                                         |
 | `src/lib/image/binarizeSauvola.ts`                   | Reine Funktion: lokal adaptive Binarisierung nach Sauvola (gegen ungleichmäßige Beleuchtung)                                                                    |
 | `src/lib/image/otsuThreshold.ts`                     | Reine Funktion: Histogramm und globale Schwelle nach Otsu                                                                                                       |

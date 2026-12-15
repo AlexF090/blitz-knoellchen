@@ -16,6 +16,17 @@ export interface PhotoEntry {
 	// Cache des Reverse-Geocoding-Ergebnisses: undefined = noch nicht versucht,
 	// null = versucht, aber fehlgeschlagen/unvollständig.
 	resolvedAddress?: GeocodeAddress | null;
+	/**
+	 * Unverpixelte Fassung eines verpixelten Fotos. Sie bleibt nur lokal im Entwurf, bis die
+	 * Anzeige abgesendet ist, und wird nie versendet.
+	 */
+	original?: PhotoOriginal;
+}
+
+/** Ein Foto vor dem ersten Verpixeln, mit seiner damaligen id. */
+export interface PhotoOriginal {
+	id: string;
+	blob: Blob;
 }
 
 /** Höchstzahl Fotos, die einem einzelnen Fahrzeug zugeordnet werden dürfen. */

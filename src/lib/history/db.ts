@@ -108,8 +108,13 @@ export interface LoadedDraft extends DraftFormData {
 	savedAt: number;
 }
 
-/** Foto-Metadaten im Entwurfsdatensatz; der Blob liegt separat im Store `draftPhotos`. */
-type StoredDraftPhoto = Omit<PhotoEntry, 'blob'>;
+/**
+ * Foto-Metadaten im Entwurfsdatensatz. Die Blobs von Foto und Original liegen separat im Store
+ * `draftPhotos`, das Original unter `originalId`.
+ */
+interface StoredDraftPhoto extends Omit<PhotoEntry, 'blob' | 'original'> {
+	originalId?: string;
+}
 
 interface StoredDraft {
 	id: string;
@@ -275,22 +280,27 @@ export const getDraft = async (): Promise<LoadedDraft | undefined> => {
 /**
  * Speichert den aktuellen Formularstand als Entwurf und aktualisiert dessen Zeitstempel.
  * Fotos liegen in einem eigenen Store: Der Autosave schreibt nur Metadaten neu und legt die
- * Blobs bislang unbekannter Fotos an.
+ * Blobs bislang unbekannter Fotos und Originale an; nicht mehr referenzierte Blobs löscht er.
  */
 export const saveDraft = async ({ vehicles, photos, ui }: DraftFormData): Promise<void> => {
 	const db = await getDb();
 	const transaction = db.transaction([DRAFT_STORE_NAME, DRAFT_PHOTO_STORE_NAME], 'readwrite');
 	const photoStore = transaction.objectStore(DRAFT_PHOTO_STORE_NAME);
 
-	// Alles außer dem Blob ist Metadaten, neue Felder von `PhotoEntry` werden so mitgespeichert.
+	// Alles außer den Blobs ist Metadaten, neue Felder von `PhotoEntry` werden so mitgespeichert.
 	const photoMetadata: StoredDraftPhoto[] = photos.map((photo) => {
 		// Der Blob wird nur zum Abtrennen aus dem Rest-Objekt benannt.
 		// eslint-disable-next-line @typescript-eslint/no-unused-vars
-		const { blob, ...metadata } = photo;
-		return metadata;
+		const { blob, original, ...metadata } = photo;
+		return original ? { ...metadata, originalId: original.id } : metadata;
 	});
+	// Das Original eines verpixelten Fotos liegt wie ein eigenes Foto unter seiner alten id.
+	const blobsToStore = photos.flatMap((photo) => [
+		{ id: photo.id, blob: photo.blob },
+		...(photo.original ? [{ id: photo.original.id, blob: photo.original.blob }] : [])
+	]);
 	const storedIds = new Set(await photoStore.getAllKeys());
-	const currentIds = new Set(photos.map((photo) => photo.id));
+	const currentIds = new Set(blobsToStore.map((photoBlob) => photoBlob.id));
 
 	await Promise.all([
 		transaction.objectStore(DRAFT_STORE_NAME).put({
@@ -300,11 +310,13 @@ export const saveDraft = async ({ vehicles, photos, ui }: DraftFormData): Promis
 			ui,
 			savedAt: Date.now()
 		}),
-		// Der Blob eines Fotos ändert sich pro id nie (`createPhotoEntry` vergibt für jede
-		// Verarbeitung eine neue id), ein vorhandener Eintrag muss also nicht neu geschrieben werden.
-		...photos
-			.filter((photo) => !storedIds.has(photo.id))
-			.map((photo) => photoStore.put({ id: photo.id, blob: photo.blob })),
+		// Der Blob ändert sich pro id nie (`createPhotoEntry` vergibt für jede Verarbeitung eine
+		// neue id, ein wiederhergestelltes Original trägt wieder seine alte), ein vorhandener
+		// Eintrag muss also nicht neu geschrieben werden.
+		...blobsToStore
+			.filter((photoBlob) => !storedIds.has(photoBlob.id))
+			.map((photoBlob) => photoStore.put(photoBlob)),
+		// Damit verschwinden auch Originale, sobald ihr Foto abgesendet oder entfernt ist.
 		...[...storedIds].filter((id) => !currentIds.has(id)).map((id) => photoStore.delete(id)),
 		transaction.done
 	]);

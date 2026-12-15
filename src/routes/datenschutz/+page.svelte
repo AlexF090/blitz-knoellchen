@@ -151,7 +151,10 @@
 				vorausgefüllt ist. Ein noch nicht abgesendeter Formularentwurf wird ebenfalls lokal in der
 				<em>IndexedDB</em>
 				zwischengespeichert, bis du ihn absendest oder verwirfst, höchstens aber sieben Tage. Er umfasst
-				die Formularinhalte, die Fotos und den Ansichtszustand (zugeklappte Karten, Scrollposition). Beim
+				die Formularinhalte, die Fotos und den Ansichtszustand (zugeklappte Karten, Scrollposition). Hast
+				du ein Foto verpixelt, bleibt zusätzlich die unverpixelte Fassung im Entwurf, damit du die Verpixelung
+				bis zum Absenden aufheben kannst; versendet wird nur die verpixelte Fassung, und das Original
+				wird nach dem Absenden, beim Entfernen des Fotos oder beim Verwerfen des Entwurfs gelöscht. Beim
 				Öffnen der App wirst du gefragt, ob du den Entwurf fortsetzen oder verwerfen möchtest.
 			</p>
 			<p class="mt-2">
@@ -284,7 +287,7 @@
 			<h2>12. Änderungen dieser Datenschutzerklärung</h2>
 			<p>
 				Diese Datenschutzerklärung wird bei Bedarf angepasst, wenn sich die Datenverarbeitung in der
-				App ändert. Stand: November 2026.
+				App ändert. Stand: Dezember 2026.
 			</p>
 		</section>
 	</div>

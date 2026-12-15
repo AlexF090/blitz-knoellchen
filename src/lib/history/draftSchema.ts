@@ -38,6 +38,24 @@ const isValidPhoto = (value: unknown): value is PhotoEntry => {
 };
 
 /**
+ * Behält das Original eines Fotos nur, wenn es vollständig ist. Fehlt es oder ist es beschädigt,
+ * bleibt das verpixelte Foto ohne Original gültig.
+ */
+const withValidOriginal = (photo: PhotoEntry): PhotoEntry => {
+	// Der Typ verspricht ein gültiges Original, der Rohwert aus IndexedDB nicht.
+	const { original, ...metadata }: { original?: unknown } & Omit<PhotoEntry, 'original'> = photo;
+	if (
+		isRecord(original) &&
+		typeof original.id === 'string' &&
+		original.id !== photo.id &&
+		original.blob instanceof Blob
+	) {
+		return { ...metadata, original: { id: original.id, blob: original.blob } };
+	}
+	return metadata;
+};
+
+/**
  * Normalisiert die gespeicherte Oberflächen-Ansicht. Fehlende oder ungültige Teile ergeben
  * Standardwerte; Einträge zu nicht (mehr) vorhandenen Fahrzeugen fallen weg.
  */
@@ -97,15 +115,16 @@ export const parseStoredDraft = (
 
 	return {
 		vehicles: normalizedVehicles,
-		photos,
+		photos: photos.map(withValidOriginal),
 		ui: parseUiState(raw.ui, normalizedVehicles),
 		savedAt
 	};
 };
 
 /**
- * Setzt die Blobs aus dem Foto-Store wieder an die Foto-Metadaten des Entwurfs. Ein Foto, das
- * bereits ein Blob trägt (Entwurf im alten Format mit eingebetteten Blobs), bleibt unverändert.
+ * Setzt die Blobs aus dem Foto-Store wieder an die Foto-Metadaten des Entwurfs, das Original
+ * eines verpixelten Fotos aus `originalId`. Ein Foto, das bereits ein Blob trägt (Entwurf im
+ * alten Format mit eingebetteten Blobs), behält es.
  */
 // Fehlt der Blob eines referenzierten Fotos, bleibt das Foto ohne Blob. `parseStoredDraft`
 // verwirft den ganzen Entwurf dann als ungültig: Ein Entwurf mit Lücke wäre verwirrender als
@@ -114,11 +133,19 @@ export const joinPhotoBlobs = (raw: unknown, blobsById: ReadonlyMap<string, Blob
 	if (!isRecord(raw) || !Array.isArray(raw.photos)) return raw;
 
 	const photos = raw.photos.map((photo: unknown) => {
-		if (!isRecord(photo) || photo.blob instanceof Blob || typeof photo.id !== 'string') {
-			return photo;
+		if (!isRecord(photo)) return photo;
+		const { originalId, ...metadata } = photo;
+		const originalBlob = typeof originalId === 'string' ? blobsById.get(originalId) : undefined;
+		// Ohne Blob im Store fällt nur das Original weg; das verpixelte Foto bleibt nutzbar.
+		const withOriginal =
+			typeof originalId === 'string' && originalBlob
+				? { ...metadata, original: { id: originalId, blob: originalBlob } }
+				: metadata;
+		if (withOriginal.blob instanceof Blob || typeof withOriginal.id !== 'string') {
+			return withOriginal;
 		}
-		const blob = blobsById.get(photo.id);
-		return blob ? { ...photo, blob } : photo;
+		const blob = blobsById.get(withOriginal.id);
+		return blob ? { ...withOriginal, blob } : withOriginal;
 	});
 	return { ...raw, photos };
 };

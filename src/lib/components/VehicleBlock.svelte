@@ -16,6 +16,7 @@
 	import type { VisibleRegion } from '#lib/ocr/visibleImageRegion.ts';
 	import { blobSrc } from '#lib/photo/blobSrc.ts';
 	import { pixelatePhoto } from '#lib/photo/pixelatePhoto.ts';
+	import { restorePhotoOriginal, toPixelatedPhoto } from '#lib/photo/photoOriginal.ts';
 	import { buildVehicleSummaryRows } from '#lib/report/vehicleSummary.ts';
 	import { buttonDestructive, buttonPrimary, buttonSecondary } from '#lib/ui/buttonStyles.ts';
 	import { onEnterKey } from '#lib/ui/onEnterKey.ts';
@@ -184,9 +185,14 @@
 		after: PhotoEntry;
 	}
 
-	// Rücknahme nur, solange die Lightbox offen ist: Danach soll die unverpixelte Fassung nicht
-	// mehr im Speicher liegen.
+	// Schrittweise Rücknahme nur, solange die Lightbox offen ist; danach bleibt nur „Verpixelung
+	// entfernen“, das auf das gespeicherte Original zurückgeht.
 	let pixelateSteps = $state.raw<PixelateStep[]>([]);
+
+	/** Das gezeigte Foto im Pool; `undefined`, solange die Lightbox geschlossen ist. */
+	const lightboxPoolPhoto = $derived(
+		lightboxPhoto ? pool.find((entry) => entry.blob === lightboxPhoto?.blob) : undefined
+	);
 
 	/** Schließt die Lightbox und verwirft die Verpixelungsschritte. */
 	const closeLightbox = () => {
@@ -194,26 +200,36 @@
 		pixelateSteps = [];
 	};
 
+	/** Ersetzt das gezeigte Foto überall und merkt sich den Schritt für „Rückgängig“. */
+	const replaceLightboxPhoto = (before: PhotoEntry, after: PhotoEntry) => {
+		onPhotoReplaced?.(before.id, after);
+		pixelateSteps = [...pixelateSteps, { before, after }];
+		lightboxPhoto = { blob: after.blob, alt: lightboxPhoto?.alt };
+	};
+
 	/** Verpixelt den Bereich des gezeigten Fotos und ersetzt das Foto überall durch das Ergebnis. */
 	const pixelateLightboxPhoto = async (photo: LightboxPhoto, rectangle: PixelRectangle) => {
 		const before = pool.find((entry) => entry.blob === photo.blob);
 		if (!before || !onPhotoReplaced) return;
 		const blob = await pixelatePhoto(before.blob, rectangle);
-		// Neue id statt neuem Blob unter alter id: Der Entwurfsspeicher schreibt Blobs nur für
-		// unbekannte ids und erkennt die Änderung so ohne Vergleich der Bilddaten.
-		const after: PhotoEntry = { ...before, id: crypto.randomUUID(), blob };
-		onPhotoReplaced(before.id, after);
-		pixelateSteps = [...pixelateSteps, { before, after }];
-		lightboxPhoto = { blob, alt: photo.alt };
+		replaceLightboxPhoto(before, toPixelatedPhoto(before, blob, crypto.randomUUID()));
 	};
 
-	/** Stellt das Foto vor dem letzten Verpixeln wieder her und zeigt es. */
+	/** Stellt das Foto vor dem letzten Schritt wieder her und zeigt es. */
 	const undoLastPixelate = () => {
 		const step = pixelateSteps.at(-1);
 		if (!step || !onPhotoReplaced) return;
 		onPhotoReplaced(step.after.id, step.before);
 		pixelateSteps = pixelateSteps.slice(0, -1);
 		lightboxPhoto = { blob: step.before.blob, alt: lightboxPhoto?.alt };
+	};
+
+	/** Ersetzt das gezeigte Foto überall durch sein unverpixeltes Original. */
+	const restoreLightboxOriginal = () => {
+		const before = lightboxPoolPhoto;
+		const restored = before && restorePhotoOriginal(before);
+		// Als Schritt gemerkt: „Rückgängig“ kann auch das Wiederherstellen zurücknehmen.
+		if (before && restored) replaceLightboxPhoto(before, restored);
 	};
 
 	/** Nimmt ein Foto in die Auswahl dieses Fahrzeugs auf oder entfernt es wieder. */
@@ -548,6 +564,8 @@
 	onPixelate={onPhotoReplaced ? pixelateLightboxPhoto : undefined}
 	onUndoPixelate={undoLastPixelate}
 	canUndoPixelate={pixelateSteps.length > 0}
+	onRestoreOriginal={onPhotoReplaced ? restoreLightboxOriginal : undefined}
+	hasOriginal={lightboxPoolPhoto?.original !== undefined}
 >
 	{#snippet footer(photo)}
 		<PlateLightboxFooter
