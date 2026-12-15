@@ -37,7 +37,10 @@ test('Sende-Fehler: Formulardaten bleiben erhalten', async ({ page }) => {
 
 	await submitReport(page);
 
-	await expect(page.getByRole('alert')).toContainText('Der Versand ist fehlgeschlagen');
+	// Beim Wechsel der Meldung blendet die vorige Meldung noch kurz aus; beide tragen role="alert".
+	await expect(
+		page.getByRole('alert').filter({ hasText: 'Der Versand ist fehlgeschlagen' })
+	).toBeVisible();
 
 	await expect(page.locator('#firstName')).toHaveValue('Max');
 	await expect(page.locator('#lastName')).toHaveValue('Mustermann');
