@@ -9,6 +9,14 @@ const FIXTURE = path.join(__dirname, 'fixtures/photo-with-gps.jpg');
 test('Felder werden nach dem Verlassen grün, Fehler erscheinen erst beim Verlassen und verschwinden bei Korrektur', async ({
 	page
 }) => {
+	await page.route('**/api/geocode**', (route) =>
+		route.fulfill({
+			json: {
+				address: { street: 'Domkloster', houseNumber: '4', postcode: '50667', city: 'Köln' }
+			}
+		})
+	);
+
 	await page.goto('/');
 	await chooseAppMode(page);
 	await page.locator('#photo-pool-input').setInputFiles(FIXTURE);
