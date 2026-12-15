@@ -2,13 +2,11 @@
 {
 	"$schema": "./node_modules/wrangler/config-schema.json",
 	"name": "blitz-knoellchen",
-	// Ausgabe von @sveltejs/adapter-cloudflare. Ohne `main` und `assets` baut der Adapter für
-	// Cloudflare Pages statt für Workers.
-	"main": ".svelte-kit/cloudflare/_worker.js",
-	"assets": {
-		"binding": "ASSETS",
-		"directory": ".svelte-kit/cloudflare"
-	},
+	// Kein `main` und kein `assets`: @sveltejs/adapter-cloudflare setzt beides beim Build selbst
+	// und bricht ab, wenn `main` auf `.svelte-kit/cloudflare` zeigt. Er schreibt die vollständige
+	// Konfiguration nach `.svelte-kit/cloudflare/worker/wrangler.json`; `wrangler dev` und
+	// `wrangler deploy` finden sie über `.wrangler/deploy/config.json`. Nach Änderungen an dieser
+	// Datei deshalb neu bauen.
 	// Nicht neuer als das Release-Datum der installierten workerd-Version (s. package-lock.json),
 	// sonst warnt wrangler. Ab 2026-08-04 ist nodejs_compat standardmäßig aktiv.
 	"compatibility_date": "2026-11-17",

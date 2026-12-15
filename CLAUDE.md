@@ -68,6 +68,10 @@ npm run og-image                       # Link-Vorschaubild static/og-image.png n
 - Der Build verlangt alle Pflicht-Umgebungsvariablen, auch wenn sie erst zur Laufzeit gelesen
   werden (SvelteKit prüft sie beim „Analysing routes“). Workers Builds hat dafür Platzhalter als
   Build-Variablen; eine neue Pflicht-Variable muss dort ebenfalls eingetragen werden.
+- `wrangler.jsonc` enthält bewusst kein `main` und kein `assets`: `@sveltejs/adapter-cloudflare`
+  erzeugt die eigentliche Konfiguration beim Build (`.svelte-kit/cloudflare/worker/wrangler.json`,
+  Verweis in `.wrangler/deploy/config.json`). Änderungen an `wrangler.jsonc` greifen erst nach
+  `npm run build`.
 - `vite preview` funktioniert nicht: Es führt den Server in Node aus, und Node kann
   `cloudflare:workers` nicht laden (`ERR_UNSUPPORTED_ESM_URL_SCHEME`). `npm run preview` ist
   deshalb `wrangler dev`.
