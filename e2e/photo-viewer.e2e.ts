@@ -46,7 +46,9 @@ test('Klick auf Foto öffnet die Bildansicht in Viewport-Breite', async ({ page 
 	expect(box?.x).toBe((viewportWidth - expectedWidth) / 2);
 });
 
-test('Schließen-Button sitzt oben rechts und schließt die Bildansicht', async ({ page }) => {
+test('Schließen-Button liegt oben rechts auf dem Bild und schließt die Bildansicht', async ({
+	page
+}) => {
 	await openViewer(page);
 
 	const closeButton = page.getByRole('button', { name: 'Bild schließen' });
@@ -55,7 +57,15 @@ test('Schließen-Button sitzt oben rechts und schließt die Bildansicht', async 
 	expect(box?.width).toBeGreaterThanOrEqual(44);
 	expect(box?.height).toBeGreaterThanOrEqual(44);
 	expect((box?.x ?? 0) + (box?.width ?? 0)).toBeGreaterThan((viewport?.width ?? 0) / 2);
-	expect(box?.y).toBeLessThan((viewport?.height ?? 0) / 4);
+	const imageBox = await page.locator('dialog[open] img').boundingBox();
+	expect(box?.x).toBeGreaterThanOrEqual(imageBox?.x ?? 0);
+	expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(
+		(imageBox?.x ?? 0) + (imageBox?.width ?? 0)
+	);
+	expect(box?.y).toBeGreaterThanOrEqual(imageBox?.y ?? 0);
+	expect((box?.y ?? 0) + (box?.height ?? 0)).toBeLessThanOrEqual(
+		(imageBox?.y ?? 0) + (imageBox?.height ?? 0)
+	);
 
 	await closeButton.click();
 	await expect(page.locator('dialog[open]')).toHaveCount(0);
@@ -88,6 +98,7 @@ test('Entfernen-Button löst nicht die Bildansicht aus und funktioniert weiterhi
 	page
 }) => {
 	await page.getByRole('button', { name: /entfernen/ }).click();
+	await page.getByRole('dialog').getByRole('button', { name: 'Entfernen', exact: true }).click();
 
 	await expect(page.locator('dialog[open]')).toHaveCount(0);
 	await expect(photoPool(page).getByRole('button', { name: /vergrößern/ })).toHaveCount(0);

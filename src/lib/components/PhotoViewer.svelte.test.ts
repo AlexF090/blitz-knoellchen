@@ -56,6 +56,15 @@ describe('PhotoViewer', () => {
 		await expect.element(page.getByRole('button', { name: 'Bild schließen' })).toBeVisible();
 	});
 
+	it('setzt den Schließen-Button in denselben Container wie das Bild, damit er auf dem Bild liegt', async () => {
+		stubReducedMotion(true);
+		await render(PhotoViewer, { photo: makePhoto(), onClose: vi.fn() });
+
+		const button = await page.getByRole('button', { name: 'Bild schließen' }).element();
+		const image = await page.getByRole('img', { name: 'Testfoto' }).element();
+		expect(button.parentElement).toBe(image.parentElement);
+	});
+
 	it('meldet onClose beim Klick auf den Schließen-Button', async () => {
 		stubReducedMotion(true);
 		const onClose = vi.fn();

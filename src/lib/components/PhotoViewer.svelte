@@ -1,7 +1,7 @@
 <script lang="ts">
 	/**
 	 * Einfache Vollbild-Ansicht eines Fotos ohne Zoom und Verschieben: Das Bild füllt mobil die
-	 * Bildschirmbreite und wächst beim Öffnen aus dem angetippten Vorschaubild (FLIP, Shared-Element-
+	 * Bildschirmbreite (der Schließen-Button liegt oben rechts auf dem Bild) und wächst beim Öffnen aus dem angetippten Vorschaubild (FLIP, Shared-Element-
 	 * Transition); beim Schließen schrumpft es dorthin zurück. Der Dialog ist offen, solange
 	 * `photo` gesetzt ist — das Schließen läuft immer über den Aufrufer (`onClose`).
 	 */
@@ -204,23 +204,25 @@
 	{#if shown}
 		<div bind:this={scrim} class="absolute inset-0 bg-viewer-scrim"></div>
 		<div class="absolute inset-0 flex items-center justify-center">
-			<img
-				bind:this={image}
-				{@attach blobSrc(shown.blob)}
-				alt={shown.alt ?? 'Beweisfoto'}
-				draggable="false"
-				class="h-auto max-h-dvh w-full max-w-3xl object-contain select-none"
-				class:opacity-0={!imageVisible}
-			/>
+			<div class="relative w-full max-w-3xl">
+				<img
+					bind:this={image}
+					{@attach blobSrc(shown.blob)}
+					alt={shown.alt ?? 'Beweisfoto'}
+					draggable="false"
+					class="block h-auto max-h-dvh w-full object-contain select-none"
+					class:opacity-0={!imageVisible}
+				/>
+				<button
+					bind:this={closeButton}
+					type="button"
+					onclick={onClose}
+					aria-label="Bild schließen"
+					class="absolute top-2 right-2 flex size-11 items-center justify-center rounded-full bg-photo-scrim text-on-primary ring-1 ring-on-primary/40 backdrop-blur-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-on-primary"
+				>
+					<X class="size-6" strokeWidth={2.5} aria-hidden="true" />
+				</button>
+			</div>
 		</div>
-		<button
-			bind:this={closeButton}
-			type="button"
-			onclick={onClose}
-			aria-label="Bild schließen"
-			class="absolute top-viewer-top right-viewer-right flex size-11 items-center justify-center rounded-full bg-photo-scrim text-on-primary ring-1 ring-on-primary/40 backdrop-blur-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-on-primary"
-		>
-			<X class="size-6" strokeWidth={2.5} aria-hidden="true" />
-		</button>
 	{/if}
 </dialog>

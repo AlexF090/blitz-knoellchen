@@ -594,8 +594,9 @@ Das Install-Skript von `tesseract.js` (opencollective-Werbung) wird in `allowScr
 (`"tesseract.js@7.0.0": false`); Installieren mit `--ignore-scripts`, dann
 `npm install-scripts deny tesseract.js`.
 
-**Bedienung:** Die Kennzeichen-Lightbox (`PhotoLightbox.svelte`) hat feste graue Leisten, die
-zusammen mit dem Grund hinter dem Foto eine Fläche bilden. Oben links liegen die Zoom-Buttons,
+**Bedienung:** Die Kennzeichen-Lightbox (`PhotoLightbox.svelte`) hat feste graue Leisten oben und
+unten; der Grund direkt hinter dem Foto ist in beiden Farbmodi dunkel (`--color-viewer-stage`).
+Oben links liegen die Zoom-Buttons (und „Verpixeln“/„Rückgängig“, s. ADR „Personen verpixeln“),
 oben rechts das X, unten das Kennzeichenfeld (`PlateLightboxFooter.svelte`, gebunden an
 `vehicle.licensePlate`) und genau ein Button „Aus Foto lesen“. Der Button
 liest **exakt den gerade sichtbaren Bildausschnitt** (Zoom und Verschieben). Es gibt keine

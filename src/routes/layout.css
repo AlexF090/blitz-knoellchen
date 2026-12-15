@@ -61,8 +61,12 @@
 	/* Abdunkelnder Grund für Bedienelemente auf Fotos — Fotos sind in beiden Farbmodi gleich,
 	   daher kein Dark-Mode-Override. */
 	--color-photo-scrim: oklch(20% 0 0 / 0.6);
-	/* Hintergrund der Bildansicht: in beiden Farbmodi dunkel und deckend, damit nichts durchscheint. */
-	--color-viewer-scrim: oklch(12% 0 0);
+	/* Abdunkelnder, halbtransparenter Hintergrund hinter Foto-Ansichten (Bildansicht und Lightbox):
+	   in beiden Farbmodi dunkel, die Seite dahinter scheint noch durch. */
+	--color-viewer-scrim: oklch(12% 0 0 / 0.8);
+	/* Deckender Grund direkt hinter dem Foto in der Kennzeichen-Lightbox: in beiden Farbmodi
+	   dunkel, damit Fotoränder und Verpixelung nicht gegen eine helle Fläche flimmern. */
+	--color-viewer-stage: oklch(12% 0 0);
 
 	/* Fahrzeug-Akzentfarben — zur visuellen Unterscheidung mehrerer Karten */
 	--color-vehicle-1: oklch(47.22% 0.0874 247.81);

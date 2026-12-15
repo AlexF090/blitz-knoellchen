@@ -3,11 +3,23 @@
 	 * Vorschau eines Fotos mit Zoom und Pan per Doppeltipp, Pinch, Mausrad und Tastatur. Der Dialog
 	 * ist offen, solange `photo` gesetzt ist. Oben und unten sitzen feste graue Leisten (Schließen,
 	 * Zoom); der `footer` erscheint in der unteren Leiste. Über `getVisibleRegion` erfährt der
-	 * Aufrufer, welchen Teil des Fotos die aktuelle Zoom- und Pan-Ansicht zeigt.
+	 * Aufrufer, welchen Teil des Fotos die aktuelle Zoom- und Pan-Ansicht zeigt. Gibt es in `photos`
+	 * mehr als ein Foto, blättern Pfeil-Buttons und die Pfeiltasten durch; das gezeigte Foto bestimmt
+	 * weiterhin der Aufrufer über `photo`. Mit `onPixelate` gibt es den Modus „Verpixeln“: Ein mit
+	 * Finger oder Maus gezogenes Rechteck wird statt einer Verschiebung an den Aufrufer gemeldet.
 	 */
 	import { browser } from '$app/env';
-	import { visibleImageRegion, type VisibleRegion } from '#lib/ocr/visibleImageRegion.ts';
-	import { Minus, Plus, X } from '@lucide/svelte';
+	import type { PixelRectangle } from '#lib/image/rasterImages.ts';
+	import {
+		selectionToImageRectangle,
+		type ContainerPoint
+	} from '#lib/image/selectionToImageRectangle.ts';
+	import {
+		visibleImageRegion,
+		type ViewState,
+		type VisibleRegion
+	} from '#lib/ocr/visibleImageRegion.ts';
+	import { ChevronLeft, ChevronRight, Grid3x3, Minus, Plus, Undo2, X } from '@lucide/svelte';
 	import type { Snippet } from 'svelte';
 
 	export interface LightboxPhoto {
@@ -19,13 +31,36 @@
 		/** `null` schließt die Lightbox. */
 		photo: LightboxPhoto | null;
 		onClose: () => void;
+		/** Alle Fotos, durch die geblättert werden kann; `photo` muss darin enthalten sein. */
+		photos?: LightboxPhoto[];
+		/** Wird beim Blättern mit dem neuen Foto aufgerufen; der Aufrufer setzt es als `photo`. */
+		onSelect?: (photo: LightboxPhoto) => void;
 		/** Inhalt der unteren Leiste über den Zoom-Buttons, z. B. ein Eingabefeld. */
 		footer?: Snippet<[LightboxPhoto]>;
 		/** Wird von der Vorschau gesetzt: liefert den sichtbaren Teil des Fotos, solange es geladen ist. */
 		getVisibleRegion?: () => VisibleRegion | null;
+		/**
+		 * Verpixelt den Bereich des Fotos (in Bildpunkten); ohne Angabe fehlt der Modus „Verpixeln“.
+		 * Der Aufrufer ersetzt daraufhin `photo`, Zoom und Verschiebung bleiben dabei erhalten.
+		 */
+		onPixelate?: (photo: LightboxPhoto, rectangle: PixelRectangle) => Promise<void>;
+		/** Macht das zuletzt verpixelte Foto rückgängig; der Aufrufer ersetzt daraufhin `photo`. */
+		onUndoPixelate?: () => void;
+		/** Ob es einen Verpixelungsschritt gibt, den „Rückgängig“ zurücknehmen kann. */
+		canUndoPixelate?: boolean;
 	}
 
-	let { photo, onClose, footer, getVisibleRegion = $bindable() }: Props = $props();
+	let {
+		photo,
+		onClose,
+		photos = [],
+		onSelect,
+		footer,
+		getVisibleRegion = $bindable(),
+		onPixelate,
+		onUndoPixelate,
+		canUndoPixelate = false
+	}: Props = $props();
 
 	let dialog: HTMLDialogElement | undefined;
 	let container: HTMLDivElement | undefined = $state();
@@ -44,7 +79,48 @@
 		browser && window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 200;
 
 	let baseSize = { width: 0, height: 0 };
+
+	let isPixelateMode = $state(false);
+	let isPixelating = $state(false);
+	let pixelateFailed = $state(false);
+	let selection = $state<{ start: ContainerPoint; end: ContainerPoint } | null>(null);
+	let selectionPointerId: number | null = null;
+	// Ein verpixeltes oder zurückgenommenes Foto ersetzt `photo`; die Ansicht soll dann nicht
+	// auf ungezoomt zurückspringen, sonst müsste man für jede Person neu heranzoomen.
+	let keepViewOnNextPhoto = false;
+
+	const pixelateStatus = $derived.by(() => {
+		if (isPixelating) return 'Wird verpixelt …';
+		if (pixelateFailed) return 'Verpixeln hat nicht funktioniert. Bitte noch einmal versuchen.';
+		if (isPixelateMode) return 'Rechteck über Personen ziehen, um sie unkenntlich zu machen';
+		return '';
+	});
 	let snapTimeout: ReturnType<typeof setTimeout> | undefined;
+
+	const photoIndex = $derived(photo ? photos.findIndex((entry) => entry.blob === photo.blob) : -1);
+	const canNavigate = $derived(photos.length > 1 && photoIndex >= 0);
+
+	/** Wechselt zum Foto davor (`-1`) bzw. danach (`1`); an den Enden passiert nichts. */
+	const navigate = (step: -1 | 1) => {
+		const target = photos[photoIndex + step];
+		if (canNavigate && target) onSelect?.(target);
+	};
+
+	/**
+	 * Escape verlässt zuerst den Modus „Verpixeln“ statt die Lightbox zu schließen. Pfeiltasten
+	 * blättern, außer sie bewegen gerade den Cursor in einem Eingabefeld.
+	 */
+	const handleKeydown = (event: KeyboardEvent) => {
+		if (event.key === 'Escape' && isPixelateMode) {
+			event.preventDefault();
+			leavePixelateMode();
+			return;
+		}
+		if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+		if (event.target instanceof Element && event.target.closest('input, textarea, select')) return;
+		event.preventDefault();
+		navigate(event.key === 'ArrowLeft' ? -1 : 1);
+	};
 
 	/** Setzt Zoom und Verschiebung auf die Ausgangsansicht zurück. */
 	const resetTransform = () => {
@@ -124,25 +200,101 @@
 	$effect(() => {
 		if (!dialog) return;
 		if (photo) {
-			resetTransform();
-			baseSize = { width: 0, height: 0 };
+			// Bei jedem Fotowechsel beginnt die Ansicht wieder ungezoomt, außer das Foto ist nur
+			// verpixelt worden (gleiche Abmessungen).
+			if (keepViewOnNextPhoto) {
+				keepViewOnNextPhoto = false;
+			} else {
+				resetTransform();
+				baseSize = { width: 0, height: 0 };
+			}
 			if (!dialog.open) dialog.showModal();
-		} else if (dialog.open) {
-			dialog.close();
+		} else {
+			leavePixelateMode();
+			if (dialog.open) dialog.close();
 		}
 	});
 
-	getVisibleRegion = () => {
+	/** Größen, Zoom und Verschiebung der aktuellen Ansicht; `null`, solange das Foto lädt. */
+	const currentViewState = (): ViewState | null => {
 		if (!container || !imgEl?.naturalWidth) return null;
 		const { width, height } = container.getBoundingClientRect();
-		return visibleImageRegion({
+		return {
 			container: { width, height },
 			image: { width: imgEl.naturalWidth, height: imgEl.naturalHeight },
 			scale,
 			translateX,
 			translateY
-		});
+		};
 	};
+
+	getVisibleRegion = () => {
+		const view = currentViewState();
+		return view ? visibleImageRegion(view) : null;
+	};
+
+	/** Beendet den Modus „Verpixeln“ samt einer angefangenen Auswahl. */
+	const leavePixelateMode = () => {
+		isPixelateMode = false;
+		pixelateFailed = false;
+		selection = null;
+		selectionPointerId = null;
+	};
+
+	/** Schaltet den Modus „Verpixeln“ ein bzw. aus. */
+	const togglePixelateMode = () => {
+		if (isPixelateMode) {
+			leavePixelateMode();
+		} else {
+			isPixelateMode = true;
+		}
+	};
+
+	/** Position eines Zeigers relativ zur Anzeigefläche. */
+	const toContainerPoint = (event: PointerEvent): ContainerPoint => {
+		const rect = container?.getBoundingClientRect();
+		return { x: event.clientX - (rect?.left ?? 0), y: event.clientY - (rect?.top ?? 0) };
+	};
+
+	/** Meldet die fertig gezogene Auswahl als Bildbereich an den Aufrufer. */
+	const finishSelection = async () => {
+		const finished = selection;
+		const view = currentViewState();
+		selection = null;
+		if (!finished || !view || !photo || !onPixelate) return;
+		const rectangle = selectionToImageRectangle(view, finished.start, finished.end);
+		if (!rectangle) return;
+
+		isPixelating = true;
+		pixelateFailed = false;
+		keepViewOnNextPhoto = true;
+		try {
+			await onPixelate(photo, rectangle);
+		} catch (error) {
+			console.error('Verpixeln fehlgeschlagen', error);
+			keepViewOnNextPhoto = false;
+			pixelateFailed = true;
+		} finally {
+			isPixelating = false;
+		}
+	};
+
+	/** Nimmt den letzten Verpixelungsschritt zurück, ohne die Ansicht zurückzusetzen. */
+	const undoPixelate = () => {
+		keepViewOnNextPhoto = true;
+		pixelateFailed = false;
+		onUndoPixelate?.();
+	};
+
+	/** Das gezogene Rechteck in Bildschirmpixeln der Anzeigefläche. */
+	const selectionBox = $derived(
+		selection && {
+			left: Math.min(selection.start.x, selection.end.x),
+			top: Math.min(selection.start.y, selection.end.y),
+			width: Math.abs(selection.end.x - selection.start.x),
+			height: Math.abs(selection.end.y - selection.start.y)
+		}
+	);
 
 	/** Mausrad- und Trackpad-Zoom auf die Zeigerposition. */
 	const handleWheel = (event: WheelEvent) => {
@@ -156,6 +308,8 @@
 
 	/** Doppelklick/-tipp schaltet zwischen Ausgangsansicht und fester Zoomstufe um. */
 	const handleDoubleClick = (event: MouseEvent) => {
+		// Beim Verpixeln wären zwei kurze Auswahlversuche sonst ein ungewollter Zoom.
+		if (isPixelateMode) return;
 		if (scale > MIN_SCALE) {
 			snapTo(MIN_SCALE, event.clientX, event.clientY);
 		} else {
@@ -188,16 +342,27 @@
 		return Math.hypot(a.x - b.x, a.y - b.y);
 	};
 
-	/** Startet je nach Fingerzahl eine Pinch- oder (nur im gezoomten Zustand) eine Pan-Geste. */
+	/**
+	 * Startet je nach Fingerzahl eine Pinch-Geste, im Modus „Verpixeln“ eine Auswahl oder (nur im
+	 * gezoomten Zustand) eine Pan-Geste.
+	 */
 	const handlePointerDown = (event: PointerEvent) => {
 		snapping = false;
 		activePointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
 		(event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
 
 		if (activePointers.size === 2) {
+			// Ein zweiter Finger heißt Zoomen, nicht Auswählen.
+			selection = null;
+			selectionPointerId = null;
 			panPointerId = null;
 			lastPinchMid = pinchMidpoint();
 			lastPinchDistance = pinchDistance();
+		} else if (activePointers.size === 1 && isPixelateMode) {
+			if (isPixelating) return;
+			const point = toContainerPoint(event);
+			selectionPointerId = event.pointerId;
+			selection = { start: point, end: point };
 		} else if (activePointers.size === 1 && scale > MIN_SCALE) {
 			panPointerId = event.pointerId;
 			panStart = { x: event.clientX, y: event.clientY, translateX, translateY };
@@ -227,6 +392,8 @@
 
 			lastPinchMid = mid;
 			lastPinchDistance = distance;
+		} else if (selectionPointerId === event.pointerId && selection) {
+			selection = { start: selection.start, end: toContainerPoint(event) };
 		} else if (panPointerId === event.pointerId) {
 			translateX = panStart.translateX + (event.clientX - panStart.x);
 			translateY = panStart.translateY + (event.clientY - panStart.y);
@@ -234,9 +401,20 @@
 		}
 	};
 
-	/** Beendet einen Finger/Zeiger und verwirft den zugehörigen Gesten-Zustand. */
+	/**
+	 * Beendet einen Finger/Zeiger und verwirft den zugehörigen Gesten-Zustand. Nur ein Loslassen
+	 * schließt eine Auswahl ab, ein Abbruch verwirft sie.
+	 */
 	const endPointer = (event: PointerEvent) => {
 		activePointers.delete(event.pointerId);
+		if (selectionPointerId === event.pointerId) {
+			selectionPointerId = null;
+			if (event.type === 'pointerup') {
+				void finishSelection();
+			} else {
+				selection = null;
+			}
+		}
 		if (panPointerId === event.pointerId) panPointerId = null;
 		if (activePointers.size < 2) {
 			lastPinchMid = null;
@@ -270,14 +448,15 @@
 	bind:this={dialog}
 	onclose={onClose}
 	onclick={handleBackdropClick}
+	onkeydown={handleKeydown}
 	aria-label="Foto-Vorschau"
-	class="lightbox m-auto max-h-none max-w-none overflow-hidden rounded-card bg-surface p-0 shadow-card backdrop:bg-ink/70"
+	class="lightbox m-auto max-h-none max-w-none overflow-hidden rounded-card bg-surface p-0 shadow-card backdrop:bg-viewer-scrim"
 >
 	{#if photo && objectUrl}
 		<!-- dvh statt vh: die Höhe folgt der sichtbaren Fläche, auch wenn die Browserleiste einfährt. -->
 		<div class="flex h-[92dvh] w-[94vw] flex-col sm:h-[85dvh] sm:w-[90vw] sm:max-w-3xl">
 			<div class="flex shrink-0 items-center justify-between bg-surface-sunken px-3 py-2">
-				<div class="flex gap-2">
+				<div class="flex gap-1.5 sm:gap-2">
 					<button
 						type="button"
 						onclick={() => zoomByStep(1 / ZOOM_STEP)}
@@ -296,7 +475,41 @@
 					>
 						<Plus class="size-5" aria-hidden="true" />
 					</button>
+					{#if onPixelate}
+						<button
+							type="button"
+							onclick={togglePixelateMode}
+							aria-pressed={isPixelateMode}
+							aria-label="Verpixeln"
+							title="Personen verpixeln"
+							class="flex h-11 min-w-11 items-center justify-center gap-2 rounded-full px-3 shadow-card focus-visible:outline-2 focus-visible:outline-offset-2 {isPixelateMode
+								? 'bg-primary-button text-on-primary'
+								: 'bg-surface text-ink'}"
+						>
+							<Grid3x3 class="size-5" aria-hidden="true" />
+							<span class="hidden text-base font-medium sm:inline" aria-hidden="true">
+								Verpixeln
+							</span>
+						</button>
+						{#if isPixelateMode || canUndoPixelate}
+							<button
+								type="button"
+								onclick={undoPixelate}
+								disabled={!canUndoPixelate || isPixelating}
+								aria-label="Rückgängig"
+								title="Letztes Verpixeln rückgängig machen"
+								class="flex size-11 items-center justify-center rounded-full bg-surface text-ink shadow-card disabled:opacity-50"
+							>
+								<Undo2 class="size-5" aria-hidden="true" />
+							</button>
+						{/if}
+					{/if}
 				</div>
+				{#if canNavigate}
+					<span class="text-base font-medium text-ink-muted" aria-live="polite">
+						{photoIndex + 1} / {photos.length}
+					</span>
+				{/if}
 				<button
 					type="button"
 					onclick={onClose}
@@ -308,7 +521,9 @@
 			</div>
 			<div
 				bind:this={container}
-				class="relative min-h-0 flex-1 touch-none overflow-hidden bg-surface-sunken"
+				class="relative min-h-0 flex-1 touch-none overflow-hidden bg-viewer-stage {isPixelateMode
+					? 'cursor-crosshair'
+					: ''}"
 				role="presentation"
 				onwheel={handleWheel}
 				ondblclick={handleDoubleClick}
@@ -329,6 +544,47 @@
 					draggable="false"
 					onload={updateBaseSize}
 				/>
+				{#if selectionBox}
+					<div
+						class="pointer-events-none absolute border-2 border-dashed border-on-primary bg-on-primary/20 outline-1 outline-photo-scrim"
+						style="left: {selectionBox.left}px; top: {selectionBox.top}px; width: {selectionBox.width}px; height: {selectionBox.height}px;"
+						data-testid="pixelate-selection"
+					></div>
+				{/if}
+				<!-- aria-live statt role="status": Die Statuszeile der Texterkennung im footer ist die
+				     Statusmeldung der Lightbox, diese Zeile nur ein Hinweis zum Modus. -->
+				<p
+					aria-live="polite"
+					data-testid="pixelate-status"
+					class="pointer-events-none absolute inset-x-2 top-2 text-center text-base text-on-primary {pixelateStatus
+						? 'rounded-control bg-photo-scrim px-3 py-2'
+						: 'sr-only'}"
+				>
+					{pixelateStatus}
+				</p>
+				{#if canNavigate}
+					{#each [-1, 1] as const as step (step)}
+						{@const disabled = photoIndex + step < 0 || photoIndex + step >= photos.length}
+						<button
+							type="button"
+							onclick={() => navigate(step)}
+							{disabled}
+							aria-label={step === -1 ? 'Vorheriges Foto' : 'Nächstes Foto'}
+							onpointerdown={(event) => event.stopPropagation()}
+							ondblclick={(event) => event.stopPropagation()}
+							class="absolute top-1/2 flex size-11 -translate-y-1/2 items-center justify-center rounded-full bg-photo-scrim text-on-primary ring-1 ring-on-primary/40 backdrop-blur-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-on-primary disabled:opacity-40 {step ===
+							-1
+								? 'left-2'
+								: 'right-2'}"
+						>
+							{#if step === -1}
+								<ChevronLeft class="size-6" strokeWidth={2.5} aria-hidden="true" />
+							{:else}
+								<ChevronRight class="size-6" strokeWidth={2.5} aria-hidden="true" />
+							{/if}
+						</button>
+					{/each}
+				{/if}
 			</div>
 			{#if footer}
 				<div class="shrink-0 bg-surface-sunken px-3 pt-2 pb-sheet-bottom">
