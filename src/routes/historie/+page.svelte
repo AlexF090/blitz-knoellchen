@@ -5,6 +5,7 @@
 	 */
 	import { onDestroy, onMount } from 'svelte';
 	import { resolve } from '$app/paths';
+	import BackupSection from '#lib/components/BackupSection.svelte';
 	import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
 	import PageHeader from '#lib/components/PageHeader.svelte';
 	import PhotoLightbox, { type LightboxPhoto } from '#lib/components/PhotoLightbox.svelte';
@@ -31,7 +32,15 @@
 	// eslint-disable-next-line svelte/prefer-svelte-reactivity
 	const objectUrlsByEntry = new Map<string, string[]>();
 
-	onMount(async () => {
+	/** Gibt die Object-URLs eines Eintrags frei, sobald er aus der Liste verschwindet. */
+	const revokeEntryUrls = (entryId: string) => {
+		for (const url of objectUrlsByEntry.get(entryId) ?? []) URL.revokeObjectURL(url);
+		objectUrlsByEntry.delete(entryId);
+	};
+
+	/** Lädt die Historie und erzeugt die Object-URLs der Vorschaubilder neu. */
+	const loadEntries = async () => {
+		for (const entryId of [...objectUrlsByEntry.keys()]) revokeEntryUrls(entryId);
 		entries = await listEntries();
 		for (const entry of entries) {
 			objectUrlsByEntry.set(
@@ -40,7 +49,9 @@
 			);
 		}
 		loaded = true;
-	});
+	};
+
+	onMount(loadEntries);
 
 	onDestroy(() => {
 		for (const urls of objectUrlsByEntry.values()) {
@@ -76,12 +87,6 @@
 				: `Beweisfoto ${position}`
 		};
 	});
-
-	/** Gibt die Object-URLs eines Eintrags frei, sobald er aus der Liste verschwindet. */
-	const revokeEntryUrls = (entryId: string) => {
-		for (const url of objectUrlsByEntry.get(entryId) ?? []) URL.revokeObjectURL(url);
-		objectUrlsByEntry.delete(entryId);
-	};
 
 	/** Öffnet die Rückfrage vor dem Löschen eines einzelnen Eintrags. */
 	const openEntryDialog = (entry: HistoryEntry) => {
@@ -231,6 +236,8 @@
 			</p>
 		</section>
 	{/if}
+
+	<BackupSection onImported={loadEntries} />
 </main>
 
 <PhotoLightbox photo={lightboxPhoto} onClose={() => (lightboxTarget = null)} />

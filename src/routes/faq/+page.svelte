@@ -264,7 +264,9 @@
 		<a href={resolve('/datenschutz')} class="underline">Datenschutzerklärung, Abschnitt 5</a>).
 		Zusätzlich liegen dein Profil, die Historie und ein noch nicht abgesendeter Formularentwurf
 		(max. 7 Tage, beim Öffnen der App kannst du ihn fortsetzen oder verwerfen) lokal in der
-		IndexedDB deines Browsers, nicht auf einem Server. Details in der
+		IndexedDB deines Browsers, nicht auf einem Server. Wenn du Historie und Profil über „Sicherung
+		&amp; Abgleich“ als Datei sicherst, liegt diese Datei bei dir (sie enthält persönliche Daten und
+		Fotos) und wird nicht an uns übertragen. Details in der
 		<a href={resolve('/datenschutz')} class="underline">Datenschutzerklärung (Abschnitt 6)</a>.
 	</p>
 {/snippet}

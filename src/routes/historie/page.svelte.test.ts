@@ -8,10 +8,16 @@ const deleteEntryMock = vi.fn(async (id: string) => {
 	void id;
 });
 const clearEntriesMock = vi.fn(async () => {});
+const addEntryMock = vi.fn(async (entry: HistoryEntry) => {
+	void entry;
+});
 vi.mock('#lib/history/db.ts', () => ({
 	listEntries: () => listEntriesMock(),
 	deleteEntry: (id: string) => deleteEntryMock(id),
-	clearEntries: () => clearEntriesMock()
+	clearEntries: () => clearEntriesMock(),
+	addEntry: (entry: HistoryEntry) => addEntryMock(entry),
+	getProfile: async () => undefined,
+	saveProfile: async () => {}
 }));
 
 const makeEntry = (overrides: Partial<HistoryEntry> = {}): HistoryEntry => ({
@@ -189,6 +195,46 @@ describe('Historie-Seite', () => {
 
 		expect(clearEntriesMock).not.toHaveBeenCalled();
 		await expect.element(page.getByRole('button', { name: 'Alle löschen' })).toBeInTheDocument();
+	});
+
+	it('übernimmt beim Wiederherstellen neue Einträge und zeigt sie in der Liste', async () => {
+		const existing = makeEntry({ id: 'vorhanden' });
+		const imported = makeEntry({ id: 'neu', licensePlate: 'D-EF5678' });
+		listEntriesMock.mockResolvedValueOnce([existing]);
+		listEntriesMock.mockResolvedValueOnce([existing]);
+		listEntriesMock.mockResolvedValueOnce([imported, existing]);
+		const { default: HistoriePage } = await import('./+page.svelte');
+		const { serializeBackup } = await import('#lib/backup/backupSchema.ts');
+		const text = await serializeBackup([imported, existing], undefined);
+
+		await render(HistoriePage);
+		await userEvent.upload(
+			page.getByLabelText('Sicherungsdatei auswählen'),
+			new File([text], 'sicherung.json', { type: 'application/json' })
+		);
+
+		await expect
+			.element(page.getByRole('status').filter({ hasText: 'neue' }))
+			.toMatchTextContent('1 neue Meldung übernommen, 1 bereits vorhanden.');
+		await expect.element(page.getByText('D-EF5678 · BMW · Rot')).toBeInTheDocument();
+		expect(addEntryMock).toHaveBeenCalledTimes(1);
+		expect(addEntryMock).toHaveBeenCalledWith(expect.objectContaining({ id: 'neu' }));
+	});
+
+	it('zeigt bei einer kaputten Sicherungsdatei einen Fehler und schreibt nichts', async () => {
+		listEntriesMock.mockResolvedValue([]);
+		const { default: HistoriePage } = await import('./+page.svelte');
+
+		await render(HistoriePage);
+		await userEvent.upload(
+			page.getByLabelText('Sicherungsdatei auswählen'),
+			new File(['{kaputt'], 'sicherung.json', { type: 'application/json' })
+		);
+
+		await expect.element(page.getByRole('alert')).toMatchTextContent('keine gültige Sicherung');
+		expect(addEntryMock).not.toHaveBeenCalled();
+		listEntriesMock.mockReset();
+		listEntriesMock.mockImplementation(async () => []);
 	});
 
 	it('zeigt je Eintrag das geschätzte Bußgeld und unten die Summe aller Meldungen', async () => {

@@ -120,6 +120,30 @@ komprimiertes Foto-Thumbnail gespeichert, nie das Originalfoto. Das Nutzerprofil
 Adresse, E-Mail) liegt separat im Store `profile` derselben IndexedDB
 (`src/lib/profile/profileStore.svelte.ts`), damit es beim nächsten Öffnen sofort vorausgefüllt ist.
 
+### Abgleich per Datei statt Server/CloudKit
+
+Der Anbieter soll keinen Server betreiben, der für Nutzerdaten verantwortlich ist. Historie und
+Profil lassen sich deshalb als eine versionierte JSON-Datei sichern und auf einem anderen Gerät
+wieder einlesen (Abschnitt „Sicherung & Abgleich“ auf `/historie`, `src/lib/backup/`).
+
+- **Format:** `{ format: 'blitz-knoellchen-backup', version: 1, exportedAt, profile?, history }`.
+  Die Vorschaubilder stehen als Base64-Data-URL (mit MIME-Typ) in der Datei. Der Entwurf gehört
+  bewusst nicht dazu: Er ist flüchtig (höchstens sieben Tage) und enthält die Originalfotos.
+- **Teilen:** `navigator.share({ files })`, wenn `navigator.canShare({ files })` zutrifft (iOS:
+  „In Dateien sichern“, z. B. iCloud Drive), sonst Download über `<a download>`. Ein Abbruch im
+  Teilen-Menü löst keinen Download aus.
+- **Import:** `parseBackup` validiert per Type-Guards, ohne Dependency. Ein einziger fehlerhafter
+  Eintrag verwirft die ganze Datei, damit nie ein Teil einer beschädigten Sicherung landet.
+  `mergeHistory` übernimmt nur ids, die lokal fehlen; vorhandene Einträge bleiben unverändert.
+  Das Profil wird nur automatisch übernommen, wenn lokal keines existiert; weicht es ab, fragt ein
+  `ConfirmDialog`.
+- **Alternativen:** Ein eigener Sync-Server oder CloudKit scheiden aus: Beide machen den Anbieter
+  zum Verantwortlichen für personenbezogene Daten und Fotos und brächten Konten, Betrieb oder
+  eine Plattformbindung mit sich.
+- **Nachteil:** Der Abgleich ist manuell und kein Echtzeit-Sync. Die Datei enthält personenbezogene
+  Daten und Fotos unverschlüsselt und liegt in der Verantwortung des Nutzers (Hinweis in der UI,
+  der FAQ und der Datenschutzerklärung).
+
 ### Bildkompression über native Canvas API
 
 Vor dem Versand wird das Foto über `HTMLCanvasElement`/`toBlob` verkleinert
@@ -536,6 +560,12 @@ und ließ jeden Commit `package.json` berühren. Der Hook führt jetzt nur noch 
 | `src/lib/geocode/httpErrors.ts`                      | Gemeinsame HTTP-Fehlertext-Logik für Reverse-Geocode und Autocomplete                                                                                           |
 | `src/lib/geocode/rateLimiter.ts`                     | Gemeinsames Throttle-Modul (blocking + non-blocking) für beide Geocode-Proxys                                                                                   |
 | `src/lib/history/db.ts`                              | `idb`-Wrapper für Historie, Profil und Entwurf (Stores `entries`, `profile`, `draft`, `draftPhotos`)                                                            |
+| `src/lib/backup/backupSchema.ts`                     | Sicherungsdatei: `serializeBackup`, `parseBackup` (Type-Guard-Validierung, Ergebnis-Union), s. ADR „Abgleich per Datei“                                         |
+| `src/lib/backup/blobBase64.ts`                       | Blob ↔ Base64-Data-URL für die Vorschaubilder in der Sicherung                                                                                                  |
+| `src/lib/backup/mergeHistory.ts`                     | Führt importierte Einträge per id mit der lokalen Historie zusammen                                                                                             |
+| `src/lib/backup/isSameProfile.ts`                    | Vergleicht zwei Melderprofile (Entscheidung, ob nachgefragt wird)                                                                                               |
+| `src/lib/backup/shareBackup.ts`                      | Teilen-Menü (`navigator.share`) mit Download-Fallback                                                                                                           |
+| `src/lib/components/BackupSection.svelte`            | Abschnitt „Sicherung & Abgleich“ auf der Historie-Seite                                                                                                         |
 | `src/lib/components/DraftResumeBanner.svelte`        | Hinweis „Entwurf fortsetzen?“ beim Öffnen, s. ADR „Entwurf“ oben                                                                                                |
 | `src/lib/components/CheckboxGroupFieldset.svelte`    | Mehrfachauswahl als Checkbox-Gruppe (Ausmaß der Behinderung, gefährdete Personen)                                                                               |
 | `src/lib/config/impactOptions.ts`                    | Auswahllisten für „Ausmaß der Behinderung“ und „Gefährdete Personen“ samt E-Mail-Formulierung                                                                   |

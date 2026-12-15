@@ -153,6 +153,13 @@
 				einer Anzeige (siehe Abschnitt 5) übertragen. Du kannst sie jederzeit über die
 				Browser-Einstellungen (Website-Daten löschen) oder durch Deinstallation der App entfernen.
 			</p>
+			<p class="mt-2">
+				Über „Sicherung &amp; Abgleich“ in der Historie kannst du Historie und Profil als Datei
+				exportieren, z. B. um sie auf ein anderes Gerät zu übertragen. Diese Sicherungsdatei enthält
+				deine persönlichen Daten und Fotos unverschlüsselt. Sie wird nicht an den Betreiber
+				übertragen, sondern liegt dort, wo du sie ablegst (etwa in iCloud Drive), und damit in
+				deiner Verantwortung.
+			</p>
 		</section>
 
 		<section>
