@@ -1,9 +1,19 @@
 import { describe, expect, it, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
+import { parsePlateFromOcr } from '#lib/ocr/parsePlateFromOcr.ts';
 import type { PlateRecognizer } from '#lib/ocr/plateRecognizer.ts';
+import { readPlateFromPhoto } from '#lib/ocr/readPlateFromPhoto.ts';
 import type { VisibleRegion } from '#lib/ocr/visibleImageRegion.ts';
 import PlateLightboxFooter from './PlateLightboxFooter.svelte';
+
+// Die Bildverarbeitung testet readPlateFromPhoto.svelte.test.ts. Hier liest der Ersatz nur einmal
+// Text und parst ihn, damit die Leiste mit einfachen Recognizer-Attrappen arbeitet.
+vi.mock('#lib/ocr/readPlateFromPhoto.ts', () => ({
+	readPlateFromPhoto: vi.fn(async (recognizer: PlateRecognizer, photo: Blob) =>
+		parsePlateFromOcr(await recognizer.readText(photo, 'line'))
+	)
+}));
 
 const makePhoto = (): Promise<Blob> => {
 	const canvas = document.createElement('canvas');
@@ -64,6 +74,7 @@ describe('PlateLightboxFooter', () => {
 			rectangle: { x: 20, y: 10, width: 80, height: 30 },
 			coverage: 0.12
 		};
+		vi.mocked(readPlateFromPhoto).mockClear();
 		const { state } = await renderFooter(async () => recognizer, {
 			getVisibleRegion: () => region
 		});
@@ -73,20 +84,22 @@ describe('PlateLightboxFooter', () => {
 		await expect.element(page.getByLabelText('Kennzeichen')).toHaveValue('K-AB1234');
 		expect(state.licensePlate).toBe('K-AB1234');
 		expect(readText).toHaveBeenCalledTimes(1);
-		const [image, layout] = readText.mock.calls[0];
-		expect(layout).toBe('line');
-		const bitmap = await createImageBitmap(image);
-		expect([bitmap.width, bitmap.height]).toEqual([80, 30]);
+		expect(readPlateFromPhoto).toHaveBeenCalledExactlyOnceWith(
+			recognizer,
+			expect.any(Blob),
+			region
+		);
 	});
 
 	it('liest das ganze Foto, wenn keine Ansicht geliefert wird', async () => {
-		const { recognizer, readText } = makeRecognizer('K-AB 1234');
+		const { recognizer } = makeRecognizer('K-AB 1234');
+		vi.mocked(readPlateFromPhoto).mockClear();
 		await renderFooter(async () => recognizer, { getVisibleRegion: () => null });
 
 		await userEvent.click(readButton());
 
 		await expect.element(page.getByLabelText('Kennzeichen')).toHaveValue('K-AB1234');
-		expect(readText.mock.calls[0][1]).toBe('scattered');
+		expect(vi.mocked(readPlateFromPhoto).mock.calls[0][2]).toBeNull();
 	});
 
 	it('markiert nach dem Treffer den Text im Feld und meldet das Ergebnis', async () => {

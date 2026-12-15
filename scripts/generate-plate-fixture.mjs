@@ -1,14 +1,20 @@
-// Erzeugt das Testfoto e2e/fixtures/plate-photo.jpg: ein synthetisches Fahrzeugheck mit dem frei
-// erfundenen Kennzeichen „K-AB 1234“ (kein echtes Foto, keine echte Halterin). Einmaliges
-// Setup-Skript für e2e/plate-ocr.e2e.ts, nicht Teil der App. Aufruf: `node scripts/generate-plate-fixture.mjs`
+// Erzeugt die Testfotos für e2e/plate-ocr.e2e.ts: synthetische Fahrzeughecks mit frei erfundenen
+// Kennzeichen (kein echtes Foto, keine echte Halterin). Einmaliges Setup-Skript, nicht Teil der
+// App. Aufruf: `node scripts/generate-plate-fixture.mjs`
+//
+// - plate-photo.jpg: Tageslicht, großes Kennzeichen „K-AB 1234“ mitten im Bild.
+// - plate-photo-night.jpg: Nachtaufnahme mit kleinem Kennzeichen „K-XZ 4711“ (rund 130 Bildpunkte
+//   breit), zwei runden Plaketten zwischen Unterscheidungszeichen und Buchstaben, rotem Streulicht
+//   der Rückleuchten, Bildrauschen, leichter Unschärfe und JPEG-Qualität 0,8 wie nach der
+//   Kompression in der App.
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from '@playwright/test';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const OUTPUT_FILE = path.join(__dirname, '../e2e/fixtures/plate-photo.jpg');
+const FIXTURE_DIRECTORY = path.join(__dirname, '../e2e/fixtures');
 
-const html = `<!doctype html>
+const dayHtml = `<!doctype html>
 <html>
 <body style="margin:0;width:1600px;height:1200px;background:linear-gradient(#9aa7b1 0 55%, #5d6165 55%);position:relative;overflow:hidden;font-family:'Helvetica Neue',Arial,sans-serif">
 	<div style="position:absolute;left:260px;top:300px;width:1080px;height:600px;border-radius:70px 70px 40px 40px;background:#22262b"></div>
@@ -22,9 +28,46 @@ const html = `<!doctype html>
 </body>
 </html>`;
 
+// Das Kennzeichen sitzt in der Bildmitte, damit die Zoom-Buttons (Zoom um die Mitte) es treffen.
+// Die Plaketten stehen wie in Köln zwischen „K“ und „XZ“; der Bindestrich entfällt dafür.
+const nightHtml = `<!doctype html>
+<html>
+<body style="margin:0;width:1600px;height:1200px;background:#0d0f16;position:relative;overflow:hidden;font-family:'Helvetica Neue',Arial,sans-serif">
+	<div style="position:absolute;inset:0;background:linear-gradient(#141a2b 0 40%, #1b1715 40%)"></div>
+	<div style="position:absolute;left:560px;top:380px;width:480px;height:420px;border-radius:60px 60px 24px 24px;background:linear-gradient(#55565c, #3a3b40)"></div>
+	<div style="position:absolute;left:600px;top:400px;width:400px;height:120px;border-radius:24px;background:#1d2128"></div>
+	<div style="position:absolute;left:575px;top:545px;width:450px;height:14px;border-radius:7px;background:#ff2a2a;box-shadow:0 0 30px 12px rgba(255,30,30,0.55)"></div>
+	<div style="position:absolute;left:470px;top:470px;width:660px;height:420px;border-radius:50%;background:radial-gradient(rgba(255,40,40,0.28), rgba(255,40,40,0) 70%)"></div>
+	<div style="position:absolute;left:400px;top:800px;width:800px;height:400px;background:radial-gradient(ellipse at top, rgba(200,20,30,0.35), rgba(200,20,30,0) 70%)"></div>
+	<div style="position:absolute;left:735px;top:586px;width:130px;height:28px;box-sizing:border-box;border:2px solid #1a1a1a;border-radius:3px;background:linear-gradient(90deg,#d6d2cf,#b9b4b0 55%,#8f8a87);display:flex;overflow:hidden;filter:blur(0.7px);transform:rotate(-1.5deg)">
+		<div style="flex:none;width:10px;background:#1d3f8f"></div>
+		<div style="flex:1;display:flex;align-items:center;justify-content:flex-start;padding-left:5px;gap:2px;color:#202020;font-weight:700;font-size:24px;line-height:1;transform:scaleX(0.8);transform-origin:left center">
+			<span>K</span>
+			<span style="display:flex;flex-direction:column;gap:1px;margin:0 2px">
+				<span style="width:9px;height:9px;border-radius:50%;background:radial-gradient(#e8b0a0 45%,#8a4a40)"></span>
+				<span style="width:9px;height:9px;border-radius:50%;background:radial-gradient(#d8d8d8 40%,#9a2020 45%,#d0d0d0 60%)"></span>
+			</span>
+			<span style="letter-spacing:1px;white-space:pre">XZ 4711</span>
+		</div>
+	</div>
+	<svg style="position:absolute;inset:0;opacity:0.18;mix-blend-mode:screen" width="1600" height="1200">
+		<filter id="noise"><feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="7"/></filter>
+		<rect width="1600" height="1200" filter="url(#noise)"/>
+	</svg>
+</body>
+</html>`;
+
+const fixtures = [
+	{ fileName: 'plate-photo.jpg', html: dayHtml, quality: 90 },
+	{ fileName: 'plate-photo-night.jpg', html: nightHtml, quality: 80 }
+];
+
 const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 1600, height: 1200 } });
-await page.setContent(html);
-await page.screenshot({ path: OUTPUT_FILE, type: 'jpeg', quality: 90 });
+for (const { fileName, html, quality } of fixtures) {
+	const outputFile = path.join(FIXTURE_DIRECTORY, fileName);
+	await page.setContent(html);
+	await page.screenshot({ path: outputFile, type: 'jpeg', quality });
+	console.log(`Geschrieben: ${outputFile}`);
+}
 await browser.close();
-console.log(`Geschrieben: ${OUTPUT_FILE}`);

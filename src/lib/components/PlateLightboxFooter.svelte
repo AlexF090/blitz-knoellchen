@@ -42,11 +42,6 @@
 
 	type Phase = 'idle' | 'loading' | 'reading' | 'recognized' | 'nothing-found' | 'failed';
 
-	const WHOLE_PHOTO: VisibleRegion = {
-		rectangle: { x: 0, y: 0, width: 1, height: 1 },
-		coverage: 1
-	};
-
 	let phase = $state<Phase>('idle');
 	let plateInput = $state<HTMLInputElement>();
 	let recognizer: PlateRecognizer | undefined;
@@ -70,8 +65,9 @@
 	});
 
 	const readPlate = async () => {
-		// Der Ausschnitt gilt für den Moment des Klicks, nicht für das Ende des Ladens.
-		const region = getVisibleRegion?.() ?? WHOLE_PHOTO;
+		// Der Ausschnitt gilt für den Moment des Klicks, nicht für das Ende des Ladens. Ohne Ansicht
+		// gilt das ganze Foto.
+		const region = getVisibleRegion?.() ?? null;
 		phase = 'loading';
 		try {
 			recognizer ??= await createRecognizer();

@@ -1,4 +1,4 @@
-import type { PixelRectangle } from '#lib/image/cropImage.ts';
+import type { PixelRectangle } from '#lib/image/rasterImages.ts';
 
 /** Größe in Bildpunkten. */
 export interface Size {

@@ -610,12 +610,36 @@ Feld unverändert, die Meldung rät zum Heranzoomen.
 - `visibleImageRegion` rechnet Zoom/Verschiebung rückwärts auf den sichtbaren Pixelbereich des
   Fotos um (Schnitt mit der `object-contain`-Bildbox) und liefert zusätzlich den Anteil am
   Gesamtbild (`coverage`).
-- `cropImage` schneidet den Bereich als PNG aus (begrenzt auf die Bildgrenzen); bei
-  `coverage ≥ 0.99` entfällt der Zuschnitt.
-- `readPlateFromPhoto` wählt das Layout nach Anteil: kleiner Ausschnitt zuerst als Einzelzeile
-  (`SINGLE_LINE`), großer zuerst als verstreuter Text (`SPARSE_TEXT`), bei Misserfolg der
-  andere Modus als zweiter Versuch. Gemessen: Auf dem Gesamtfoto liefert `SPARSE_TEXT`
-  Müll um das Kennzeichen, auf einem engen Ausschnitt ist `SINGLE_LINE` genauer.
+- `readPixels` (`pixelBuffers.ts`) liest den Bereich als RGBA-Bildpunkte (begrenzt auf die
+  Bildgrenzen).
+- `findPlateRectangles` sucht helle Flächen mit dem Seitenverhältnis eines Kennzeichens (2,8 bis
+  6,5, Ideal 4,7), ausreichend gefüllt (Zeichen sind Löcher) und mindestens 40 Bildpunkte breit,
+  bewertet nach Nähe zur Bildmitte. Neben der Otsu-Schwelle gelten zwei höhere Schwellen: Bei
+  silbernem Lack unter Laternenlicht verschmilzt das Kennzeichen sonst mit dem Fahrzeug.
+  Vollständig sichtbare Flächen kommen vor solchen am Bildrand; geprüft werden höchstens zwei.
+- `isolatePlateCharacters` (Vorverarbeitung) vergrößert die Fläche bikubisch
+  (`resizeGrayImage`, eigene Umsetzung statt Canvas, damit jeder Browser dasselbe Bild liefert)
+  auf eine Ziel-Zeichenhöhe, binarisiert lokal adaptiv nach Sauvola (`binarizeSauvola`, gleicht
+  ungleichmäßige Beleuchtung und Streulicht aus) und entfernt lange waagerechte und senkrechte
+  Strecken (Rahmen, an dem Zeichen hängen). Übrig bleiben nur Flächen in Zeichenhöhe, die in
+  Höhe und Lage zur Mehrheit passen; blauer Euro-Streifen, runde Plaketten (HU, Stadtsiegel),
+  Händlerschriftzug und Schrauben werden weißer Grund. Ergebnis ist ein Schwarz-Weiß-Bild nur mit
+  den Zeichen. Ist die Fläche links angeschnitten oder stößt ein Zeichen oben/unten an den
+  Bildrand, gibt es kein Ergebnis (Zeichen könnten fehlen).
+- `readPlateFromPhoto` liest dieses Bild als Einzelzeile (`SINGLE_LINE`) in drei Aufbereitungen
+  (Zielhöhe 44/36/52 Bildpunkte mit unterschiedlichem Binarisierungsfenster) und entscheidet per
+  Mehrheit (`decideByMajority`: mindestens zwei gleiche Lesungen, strikt vorn). Stehen zwei
+  gleiche Lesungen fest, entfällt die dritte; meist genügen zwei Läufe. Ist die Fläche rechts
+  angeschnitten, zählt eine Lesung nur mit vier Ziffern oder dem Abschluss E/H.
+  Ohne Kennzeichenfläche oder ohne Mehrheit bleibt das Ergebnis `null`. Gemessen an einem
+  echten Nachtfoto (Kennzeichen nach der Kompression rund 130 × 27 Bildpunkte, Schrift etwa
+  18 Bildpunkte, Plaketten zwischen Unterscheidungszeichen und Buchstaben): Der frühere Weg
+  (ganzer Ausschnitt in Graustufen, Zeile bzw. verstreuter Text) las bei Zoom 2 bis 5 kein oder
+  ein falsches Kennzeichen; auf Flächen ohne Kennzeichen (Pflaster, Fassade) erfand er
+  Kennzeichen. Jede einzelne Aufbereitung liest bei manchen Ausschnitten falsch (z. B. „0“ als
+  „G“ oder ein fehlendes Endzeichen), die Mehrheit war in allen Messungen richtig oder leer.
+  Den ganzen Ausschnitt ohne Freistellung zu lesen, entfällt deshalb; zweizeilige Kennzeichen
+  (Motorräder) erkennt die App damit nicht.
 - `joinSymbolsByGap` fügt Leerzeichen an Wortanfängen, großen Lücken und Größensprüngen ein. Der
   blaue Euro-Streifen („D“) wird sonst mit dem Kennzeichen verschmolzen („3K-AB 1234“).
 - `parsePlateFromOcr` ist ein strenger Parser: positionsabhängige Verwechslungskorrektur
@@ -709,9 +733,20 @@ und ließ jeden Commit `package.json` berühren. Der Hook führt jetzt nur noch 
 | `src/lib/email/buildEmailBody.ts`                    | Reine Funktion: Formulardaten → E-Mail-Betreff/-Text                                                                                                            |
 | `src/lib/exif/parseExif.ts`                          | Wrapper um `exifreader`, robust gegen fehlende/korrupte EXIF-Tags                                                                                               |
 | `src/lib/image/embedExif.ts`                         | Bettet Datum/GPS (`piexifjs`) nach Konvertierung/Kompression zurück ins JPEG                                                                                    |
-| `src/lib/image/cropImage.ts`                         | Schneidet einen Pixelbereich als PNG aus (für die Texterkennung), begrenzt auf die Bildgrenzen                                                                  |
+| `src/lib/image/pixelBuffers.ts`                      | Liest einen Pixelbereich als RGBA (begrenzt auf das Bild), kodiert Graustufen verlustfrei als PNG                                                               |
+| `src/lib/image/rasterImages.ts`                      | Typen `RgbaImage`, `GrayImage`, `PixelRectangle` und die Helligkeitsformel                                                                                      |
+| `src/lib/image/pixelateRegion.ts`                    | Reine Funktion: Mosaik über einem Rechteck, Blockgröße relativ zur Bildgröße                                                                                    |
+| `src/lib/image/selectionToImageRectangle.ts`         | Reine Funktion: gezogene Auswahl (Bildschirm, Zoom, Verschiebung) → Rechteck in Bildpunkten                                                                     |
+| `src/lib/photo/pixelatePhoto.ts`                     | Verpixelt einen Bereich eines Fotos und kodiert es mit Datum/GPS neu als JPEG                                                                                   |
+| `src/lib/image/resizeGrayImage.ts`                   | Reine Funktion: bikubische Skalierung von Graustufen, browserunabhängig                                                                                         |
+| `src/lib/image/binarizeSauvola.ts`                   | Reine Funktion: lokal adaptive Binarisierung nach Sauvola (gegen ungleichmäßige Beleuchtung)                                                                    |
+| `src/lib/image/otsuThreshold.ts`                     | Reine Funktion: Histogramm und globale Schwelle nach Otsu                                                                                                       |
 | `src/lib/ocr/plateRecognizer.ts`                     | Kapselt den `tesseract.js`-Worker (lazy, selbst gehostet, Timeout), s. ADR "Kennzeichen lokal per OCR"                                                          |
-| `src/lib/ocr/readPlateFromPhoto.ts`                  | Beschneidet das Foto auf den sichtbaren Ausschnitt, liest in zwei Layout-Versuchen, parst das Kennzeichen                                                       |
+| `src/lib/ocr/readPlateFromPhoto.ts`                  | Sucht Kennzeichenflächen im sichtbaren Ausschnitt, liest die freigestellten Zeichen in drei Aufbereitungen per Mehrheit                                         |
+| `src/lib/ocr/findPlateRectangles.ts`                 | Reine Funktion: helle Flächen mit Kennzeichen-Seitenverhältnis, vollständige und mittige zuerst                                                                 |
+| `src/lib/ocr/isolatePlateCharacters.ts`              | Reine Funktion: vergrößert, binarisiert, behält nur die Zeichen (ohne Rahmen, Plaketten, Euro-Streifen)                                                         |
+| `src/lib/ocr/connectedComponents.ts`                 | Reine Funktion: zusammenhängende Flächen einer Maske mit Rahmen und Größe                                                                                       |
+| `src/lib/ocr/decideByMajority.ts`                    | Reine Funktion: Mehrheitsentscheidung über Lesungen mit vorzeitigem Abbruch                                                                                     |
 | `src/lib/ocr/visibleImageRegion.ts`                  | Reine Funktion: Zoom/Verschiebung → sichtbarer Pixelbereich des Fotos                                                                                           |
 | `src/lib/ocr/joinSymbolsByGap.ts`                    | Setzt Leerzeichen anhand von Symbol-Abständen (trennt den Euro-Streifen vom Kennzeichen)                                                                        |
 | `src/lib/ocr/parsePlateFromOcr.ts`                   | Strenger Parser: OCR-Rohtext → Kennzeichen oder `null`, mit positionsabhängiger Verwechslungskorrektur                                                          |
@@ -719,8 +754,8 @@ und ließ jeden Commit `package.json` berühren. Der Hook führt jetzt nur noch 
 | `src/lib/components/LicensePlateInput.svelte`        | Kennzeichenfeld (Großschreibung live, Normalisierung beim Verlassen), im Formular und in der Lightbox                                                           |
 | `src/lib/components/PlateLightboxFooter.svelte`      | Untere Leiste der Kennzeichen-Lightbox: Kennzeichenfeld und „Aus Foto lesen“ mit Statusmeldung                                                                  |
 | `scripts/copy-ocr-assets.mjs`                        | Kopiert die OCR-Dateien nach `static/ocr` (`predev`/`prebuild`), s. ADR "Kennzeichen lokal per OCR"                                                             |
-| `scripts/generate-plate-fixture.mjs`                 | Erzeugt das synthetische Testfoto `e2e/fixtures/plate-photo.jpg` mit erfundenem Kennzeichen                                                                     |
-| `e2e/plate-ocr.e2e.ts`                               | Echte OCR im Production-Build: Zoom-Button, Mausrad, ohne Zoom, Korrektur; prüft CSP-Verletzungen                                                               |
+| `scripts/generate-plate-fixture.mjs`                 | Erzeugt die synthetischen Testfotos (Tageslicht, Nachtaufnahme mit Plaketten) mit erfundenen Kennzeichen                                                        |
+| `e2e/plate-ocr.e2e.ts`                               | Echte OCR im Production-Build: Zoom-Button, Mausrad, ohne Zoom, Nachtaufnahme, Korrektur; prüft CSP-Verletzungen                                                |
 | `src/lib/geocode/reverseGeocode.ts`                  | Geoapify-Provider und providerbasierte Abfrage, unabhängig von SvelteKit testbar                                                                                |
 | `src/lib/geocode/geocodeAddress.ts`                  | `GeocodeAddress`-Interface (Straße/Hausnr./PLZ/Ort), von Server und Client geteilt                                                                              |
 | `src/lib/geocode/formatAddress.ts`                   | Reine Funktion: `GeocodeAddress`-Felder → ein Adress-String (E-Mail-Text, Historie)                                                                             |

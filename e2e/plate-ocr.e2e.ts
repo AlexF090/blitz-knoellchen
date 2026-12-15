@@ -12,10 +12,13 @@ declare global {
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 // Synthetisches Fahrzeugheck mit erfundenem Kennzeichen, erzeugt von scripts/generate-plate-fixture.mjs.
 const PLATE_PHOTO = path.join(__dirname, 'fixtures/plate-photo.jpg');
+// Synthetische Nachtaufnahme: kleines Kennzeichen „K-XZ 4711“ mit Plaketten, rotem Streulicht und
+// Unschärfe, ebenfalls aus scripts/generate-plate-fixture.mjs.
+const NIGHT_PLATE_PHOTO = path.join(__dirname, 'fixtures/plate-photo-night.jpg');
 
 // Echte Texterkennung gegen den Production-Build: lädt tesseract.js, den WASM-Kern und die
 // Sprachdaten aus /ocr/ und sichert ab, dass die CSP weder Blob-Worker noch WASM blockiert.
-test.describe('Kennzeichen aus Foto lesen', () => {
+test.describe('Aus Foto lesen', () => {
 	// Erster Lauf lädt rund 7 MB und kompiliert WASM.
 	test.setTimeout(90_000);
 
@@ -34,12 +37,12 @@ test.describe('Kennzeichen aus Foto lesen', () => {
 		await page.route('**/api/geocode**', (route) => route.fulfill({ json: { address: null } }));
 		await page.goto('/');
 		await chooseAppMode(page);
-		await page.locator('#photo-pool-input').setInputFiles(PLATE_PHOTO);
 	});
 
 	test('liest das Kennzeichen aus dem per Zoom-Button herangezoomten Ausschnitt', async ({
 		page
 	}) => {
+		await page.locator('#photo-pool-input').setInputFiles(PLATE_PHOTO);
 		const plateField = page.locator('[id^="licensePlate-"]:not([id*="lightbox"])');
 		// Pool und Fahrzeug-Karte haben beide „vergrößern“-Buttons; die Karte steht nach dem Pool.
 		await page
@@ -69,6 +72,7 @@ test.describe('Kennzeichen aus Foto lesen', () => {
 	}) => {
 		// Das Mausrad gibt es nur mit Maus; auf dem Mobilgerät deckt der Zoom-Button-Test dasselbe ab.
 		test.skip(isMobile, 'Mausrad-Zoom gibt es nur am Desktop');
+		await page.locator('#photo-pool-input').setInputFiles(PLATE_PHOTO);
 		await page
 			.getByRole('button', { name: /vergrößern/ })
 			.last()
@@ -88,6 +92,7 @@ test.describe('Kennzeichen aus Foto lesen', () => {
 	test('liest das Kennzeichen ohne Zoom aus dem ganzen sichtbaren Foto, geöffnet vom Formularfeld', async ({
 		page
 	}) => {
+		await page.locator('#photo-pool-input').setInputFiles(PLATE_PHOTO);
 		const plateField = page.locator('[id^="licensePlate-"]:not([id*="lightbox"])');
 		await page.getByRole('button', { name: 'Aus Foto lesen' }).click();
 		const dialog = page.getByRole('dialog', { name: 'Foto-Vorschau' });
@@ -101,9 +106,30 @@ test.describe('Kennzeichen aus Foto lesen', () => {
 		expect(violations).toEqual([]);
 	});
 
+	test('liest ein kleines Kennzeichen mit Plaketten aus einer Nachtaufnahme nach Zoom', async ({
+		page
+	}) => {
+		await page.locator('#photo-pool-input').setInputFiles(NIGHT_PLATE_PHOTO);
+		await page
+			.getByRole('button', { name: /vergrößern/ })
+			.last()
+			.click();
+		const dialog = page.getByRole('dialog', { name: 'Foto-Vorschau' });
+
+		// Drei Stufen (1,5³ ≈ 3,4) auf die Bildmitte, in der das Kennzeichen sitzt.
+		for (let step = 0; step < 3; step++) {
+			await dialog.getByRole('button', { name: 'Vergrößern' }).click();
+		}
+		await dialog.getByRole('button', { name: 'Aus Foto lesen' }).click();
+
+		await expect(dialog.getByLabel('Kennzeichen')).toHaveValue('K-XZ4711', { timeout: 60_000 });
+		expect(violations).toEqual([]);
+	});
+
 	test('übernimmt eine Korrektur im Feld der Foto-Vorschau ins Formular, normalisiert', async ({
 		page
 	}) => {
+		await page.locator('#photo-pool-input').setInputFiles(PLATE_PHOTO);
 		await page
 			.getByRole('button', { name: /vergrößern/ })
 			.last()
