@@ -38,6 +38,22 @@ vi.mock('#lib/report/sendClient.ts', () => ({
 	sendVehicleReport: vi.fn()
 }));
 
+// Das echte Verpixeln prüft pixelatePhoto.svelte.test.ts; hier zählt der Austausch im Formular.
+vi.mock('#lib/photo/pixelatePhoto.ts', () => ({
+	pixelatePhoto: vi.fn(async () => new Blob([PNG_BYTES], { type: 'image/png' }))
+}));
+
+// Echtes 2 × 2-PNG, damit die Lightbox Abmessungen kennt und eine Auswahl umrechnen kann. Per
+// vi.hoisted, weil das Modul-Mock oben vor allen Importen ausgewertet wird.
+const PNG_BYTES = vi.hoisted(() =>
+	Uint8Array.from(
+		atob(
+			'iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAEUlEQVR42mNkYPhfz0AAYByRAgD16w1zHxLGAgAAAABJRU5ErkJggg=='
+		),
+		(character) => character.charCodeAt(0)
+	)
+);
+
 vi.mock('#lib/photo/createPhotoEntry.ts', async (importOriginal) => {
 	const actual = await importOriginal<typeof import('#lib/photo/createPhotoEntry.ts')>();
 	return { ...actual, createPhotoEntry: vi.fn() };
@@ -505,10 +521,40 @@ describe('ReportForm', () => {
 		await renderForm();
 		await resumeDraft();
 
-		// Halten im Halteverbot 20 € + Halten auf dem Gehweg 50 €.
-		await expect
-			.element(page.getByText('Geschätztes Bußgeld aller Vorfälle:'))
-			.toMatchTextContent('ca. 70 €');
+		// Halten im Halteverbot 20 € + Halten auf dem Gehweg 50 €, beides gebührenfrei.
+		const summary = page.getByRole('heading', { name: 'Geschätzte Kosten aller Vorfälle' });
+		await expect.element(summary).toBeInTheDocument();
+		const list = summary.element().parentElement;
+		expect(list?.textContent).toContain('Bußgelder');
+		expect(list?.textContent).toContain('ca. 70 €');
+		expect(list?.textContent).toContain('keine (Verwarnungsgeld bis 55 €)');
+	});
+
+	it('addiert bei mehreren Vorfällen die Gebühren je Bescheid', async () => {
+		setDefaultMocks();
+		mockedGetProfile.mockResolvedValue(validProfile);
+		const withObstruction = {
+			incidentTypeIds: ['gehweg'],
+			timeMode: 'parkverstoss' as const,
+			impairmentIds: ['sicht-verdeckt']
+		};
+		mockDraft({
+			vehicles: [
+				makeVehicle({ id: 'veh-1', ...withObstruction }),
+				makeVehicle({ id: 'veh-2', ...withObstruction })
+			],
+			photos: [makePhoto('photo-1')]
+		});
+
+		await renderForm();
+		await resumeDraft();
+
+		// Je Anzeige 55–70 €, gebührenfrei bis 28,50 €: zusammen 110–140 €, 0–57 €, 110–197 €.
+		const summary = page.getByRole('heading', { name: 'Geschätzte Kosten aller Vorfälle' });
+		const list = summary.element().parentElement;
+		expect(list?.textContent).toContain('ca. 110–140 €');
+		expect(list?.textContent).toContain('0–57 €');
+		expect(list?.textContent).toContain('ca. 110–197 €');
 	});
 
 	it('verhindert das Absenden bei Validierungsfehlern und fokussiert das erste fehlerhafte Feld', async () => {
@@ -1111,25 +1157,71 @@ describe('ReportForm', () => {
 		await expect.element(page.getByRole('button', { name: 'Speichern' })).toBeInTheDocument();
 	});
 
-	it('entfernt ein Foto aus dem Pool und aus der Zuordnung aller Fahrzeuge', async () => {
-		setDefaultMocks();
-		mockDraft({
-			vehicles: [makeVehicle({ id: 'veh-1', photoIds: ['photo-1'] })],
-			photos: [makePhoto('photo-1')]
+	describe('Foto entfernen', () => {
+		const renderWithAssignedPhoto = async () => {
+			setDefaultMocks();
+			mockDraft({
+				vehicles: [makeVehicle({ id: 'veh-1', photoIds: ['photo-1'] })],
+				photos: [makePhoto('photo-1')]
+			});
+
+			await renderForm();
+			await resumeDraft();
+			await expect.element(page.getByLabelText('Kennzeichen')).toHaveValue('K-AA1111');
+		};
+
+		it('fragt bei einem zugeordneten Foto zuerst nach und entfernt noch nichts', async () => {
+			await renderWithAssignedPhoto();
+
+			await userEvent.click(page.getByRole('button', { name: 'Foto photo-1.jpg entfernen' }));
+
+			await expect.element(page.getByText('Foto entfernen?')).toBeVisible();
+			await expect
+				.element(page.getByRole('button', { name: 'Foto photo-1.jpg entfernen' }))
+				.toBeInTheDocument();
 		});
 
-		await renderForm();
-		await resumeDraft();
-		await expect.element(page.getByLabelText('Kennzeichen')).toHaveValue('K-AA1111');
+		it('behält das Foto nach „Abbrechen“', async () => {
+			await renderWithAssignedPhoto();
 
-		await userEvent.click(page.getByRole('button', { name: 'Foto photo-1.jpg entfernen' }));
+			await userEvent.click(page.getByRole('button', { name: 'Foto photo-1.jpg entfernen' }));
+			await userEvent.click(page.getByRole('button', { name: 'Abbrechen' }));
 
-		await expect
-			.element(page.getByRole('button', { name: 'Foto photo-1.jpg entfernen' }))
-			.not.toBeInTheDocument();
-		await expect
-			.element(page.getByRole('button', { name: 'Foto photo-1.jpg auswählen' }))
-			.not.toBeInTheDocument();
+			await expect
+				.element(page.getByRole('button', { name: 'Foto photo-1.jpg auswählen' }))
+				.toBeInTheDocument();
+		});
+
+		it('entfernt das Foto aus Pool und Zuordnung erst nach der Bestätigung', async () => {
+			await renderWithAssignedPhoto();
+
+			await userEvent.click(page.getByRole('button', { name: 'Foto photo-1.jpg entfernen' }));
+			await userEvent.click(page.getByRole('button', { name: 'Entfernen', exact: true }));
+
+			await expect
+				.element(page.getByRole('button', { name: 'Foto photo-1.jpg entfernen' }))
+				.not.toBeInTheDocument();
+			await expect
+				.element(page.getByRole('button', { name: 'Foto photo-1.jpg auswählen' }))
+				.not.toBeInTheDocument();
+		});
+
+		it('entfernt ein nicht zugeordnetes Foto ohne Rückfrage', async () => {
+			setDefaultMocks();
+			mockDraft({
+				vehicles: [makeVehicle({ id: 'veh-1', photoIds: [] })],
+				photos: [makePhoto('photo-1')]
+			});
+			await renderForm();
+			await resumeDraft();
+			await expect.element(page.getByLabelText('Kennzeichen')).toHaveValue('K-AA1111');
+
+			await userEvent.click(page.getByRole('button', { name: 'Foto photo-1.jpg entfernen' }));
+
+			await expect
+				.element(page.getByRole('button', { name: 'Foto photo-1.jpg entfernen' }))
+				.not.toBeInTheDocument();
+		});
 	});
 
 	it('speichert das Profil per Enter-Taste in einem Profil-Feld, statt das ganze Formular abzuschicken', async () => {
@@ -1718,5 +1810,48 @@ describe('ReportForm', () => {
 
 		finishProcessing(makePhoto('slow'));
 		await expect.element(page.getByText('Fotos werden noch verarbeitet …')).not.toBeInTheDocument();
+	});
+});
+
+describe('ReportForm – Verpixeln', () => {
+	it('ersetzt das verpixelte Foto im Pool und in allen Fahrzeugen, die es nutzen', async () => {
+		setDefaultMocks();
+		mockDraft({
+			vehicles: [makeVehicle({ id: 'veh-1' }), makeVehicle({ id: 'veh-2' })],
+			photos: [{ ...makePhoto('photo-1'), blob: new Blob([PNG_BYTES], { type: 'image/png' }) }],
+			ui: { collapsedVehicleIds: ['veh-1', 'veh-2'], scrollY: 0, geocodeWarnings: {} }
+		});
+		await renderForm();
+		await resumeDraft();
+
+		await userEvent.click(
+			page.getByRole('button', { name: 'Beweisfoto 1 von 1 vergrößern' }).first()
+		);
+		const image = page.getByRole('img', { name: 'Beweisfoto 1 von 1' });
+		await expect.poll(() => (image.element() as HTMLImageElement).naturalWidth).toBe(2);
+		await userEvent.click(page.getByRole('button', { name: 'Verpixeln' }));
+		const panArea = document.querySelector<HTMLElement>('dialog[open] [role="presentation"]')!;
+		panArea.setPointerCapture = vi.fn();
+		const rect = panArea.getBoundingClientRect();
+		for (const [type, x, y] of [
+			['pointerdown', rect.left, rect.top],
+			['pointermove', rect.right, rect.bottom],
+			['pointerup', rect.right, rect.bottom]
+		] as const) {
+			panArea.dispatchEvent(
+				new PointerEvent(type, { bubbles: true, pointerId: 1, clientX: x, clientY: y })
+			);
+		}
+
+		await expect
+			.poll(() => mockedSaveDraft.mock.lastCall?.[0].photos[0].id ?? 'photo-1', { timeout: 3000 })
+			.not.toBe('photo-1');
+		const saved = mockedSaveDraft.mock.lastCall![0];
+		expect(saved.photos).toHaveLength(1);
+		expect(saved.photos[0].fileName).toBe('photo-1.jpg');
+		expect(saved.vehicles.map((vehicle) => vehicle.photoIds)).toEqual([
+			[saved.photos[0].id],
+			[saved.photos[0].id]
+		]);
 	});
 });
