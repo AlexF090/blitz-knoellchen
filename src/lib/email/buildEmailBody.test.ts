@@ -291,4 +291,27 @@ Max Mustermann`;
 			expect(body.indexOf('Gefährdete Personen')).toBeLessThan(body.indexOf('Weitere Angaben'));
 		});
 	});
+
+	it('fügt den Absatz zu früheren Meldungen nach den Angaben und vor dem Foto-Hinweis ein', () => {
+		const withReports = buildEmailBody({
+			...baseInput,
+			previousReports: [
+				{ date: '2026-12-03', time: '18:15', location: 'Domkloster 4', source: 'incident' }
+			]
+		}).body;
+		expect(withReports).toContain('Dieses Fahrzeug habe ich bereits am 03.12.2026 um 18:15 Uhr');
+		expect(withReports.indexOf('Weitere Angaben')).toBeLessThan(
+			withReports.indexOf('Dieses Fahrzeug habe ich bereits')
+		);
+		expect(withReports.indexOf('Dieses Fahrzeug habe ich bereits')).toBeLessThan(
+			withReports.indexOf('Beweisfoto')
+		);
+	});
+
+	it('lässt den Absatz ohne frühere Meldungen weg', () => {
+		expect(buildEmailBody(baseInput).body).not.toContain('bereits am');
+		expect(buildEmailBody({ ...baseInput, previousReports: [] }).body).toBe(
+			buildEmailBody(baseInput).body
+		);
+	});
 });

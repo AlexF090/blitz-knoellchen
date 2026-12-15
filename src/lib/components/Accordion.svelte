@@ -1,5 +1,5 @@
 <script lang="ts">
-	import type { Snippet } from 'svelte';
+	import { onMount, type Snippet } from 'svelte';
 	import { slide } from 'svelte/transition';
 	import { ChevronDown } from '@lucide/svelte';
 	import { transitionDuration } from '#lib/motion/reducedMotion.ts';
@@ -18,6 +18,12 @@
 
 	let openId = $state<string | null>(null);
 
+	// Ein Link wie /faq#bussgeld öffnet die passende Frage direkt, statt nur dorthin zu scrollen.
+	onMount(() => {
+		const hashId = decodeURIComponent(location.hash.slice(1));
+		if (items.some((item) => item.id === hashId)) openId = hashId;
+	});
+
 	/** Öffnet ein Panel und schließt das zuvor offene — es ist stets höchstens eines offen. */
 	const toggle = (id: string) => {
 		openId = openId === id ? null : id;
@@ -26,7 +32,7 @@
 
 <div class="flex flex-col gap-2">
 	{#each items as item (item.id)}
-		<div class="rounded-card bg-surface shadow-card">
+		<div id={item.id} class="scroll-mt-20 rounded-card bg-surface shadow-card">
 			<h3>
 				<button
 					type="button"

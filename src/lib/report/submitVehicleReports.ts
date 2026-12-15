@@ -1,9 +1,14 @@
 import type { AppMode } from '#lib/appMode.svelte.ts';
 import type { City } from '#lib/config/cities.ts';
-import { resolveVehicleIncidentTypes } from '#lib/email/buildEmailTemplateInput.ts';
+import { withAttachmentSpacing } from '#lib/email/attachmentSpacing.ts';
+import {
+	buildEmailTemplateInput,
+	resolveVehicleIncidentTypes
+} from '#lib/email/buildEmailTemplateInput.ts';
+import { sanitizePreviousReports, type PreviousReport } from '#lib/history/previousReport.ts';
 import { buildHistoryEntry } from '#lib/history/buildHistoryEntry.ts';
 import type { HistoryEntry } from '#lib/history/db.ts';
-import type { PhotoEntry, ReportFormData } from '#lib/validation/formSchema.ts';
+import type { PhotoEntry, ReportFormData, VehicleEntry } from '#lib/validation/formSchema.ts';
 import { normalizeLicensePlate } from '#lib/validation/formSchema.ts';
 import { buildSendFormData } from './sendFormData';
 import type { VehicleSendResult } from './sendResults';
@@ -19,7 +24,59 @@ export interface SubmitVehicleReportsInput {
 	saveHistoryEntry: (entry: HistoryEntry) => Promise<unknown>;
 	createId: () => string;
 	now: () => number;
+	/** Der Empfänger der Anzeigen, wie er im Historie-Eintrag stehen soll. */
+	recipientEmail: string;
+	/** Frühere Meldungen zum Fahrzeug; ohne Funktion wird nichts erwähnt. */
+	findPreviousReports?: (licensePlate: string, country: string) => Promise<PreviousReport[]>;
 }
+
+// Ersatztext, wenn sich der Mailtext nach dem Versand nicht mehr aufbauen lässt: Der Eintrag
+// (Fahrzeug, Ort, Fotos) bleibt so trotzdem erhalten.
+const FALLBACK_EMAIL_SUBJECT = 'Anzeige versendet';
+const FALLBACK_EMAIL_BODY =
+	'Die Anzeige wurde versendet. Der Mailtext konnte lokal nicht rekonstruiert werden.';
+
+interface StoredEmailInput {
+	city: City;
+	form: ReportFormData;
+	vehicle: VehicleEntry;
+	incidentTypes: ReturnType<typeof resolveVehicleIncidentTypes>;
+	photoCount: number;
+	vehicleIndex: number;
+	previousReports: PreviousReport[];
+}
+
+/**
+ * Baut den Mailtext für die Historie mit denselben Funktionen und denselben bereinigten früheren
+ * Meldungen wie der Server, damit der gespeicherte Text dem versendeten entspricht. Scheitert der
+ * Aufbau, gilt ein Ersatztext.
+ */
+const buildStoredEmail = ({
+	city,
+	form,
+	vehicle,
+	incidentTypes,
+	photoCount,
+	vehicleIndex,
+	previousReports
+}: StoredEmailInput): { subject: string; body: string } => {
+	try {
+		return city.buildEmailBody(
+			buildEmailTemplateInput({
+				profile: form,
+				vehicle,
+				incidentTypes,
+				photoCount,
+				vehicleIndex,
+				vehicleTotal: form.vehicles.length,
+				previousReports: sanitizePreviousReports(previousReports)
+			})
+		);
+	} catch (error) {
+		console.error('Mailtext für die Historie konnte nicht aufgebaut werden', error);
+		return { subject: FALLBACK_EMAIL_SUBJECT, body: FALLBACK_EMAIL_BODY };
+	}
+};
 
 /**
  * Sendet jedes Fahrzeug als eigene Anzeige und schreibt jeden Erfolg in die Historie.
@@ -36,7 +93,9 @@ export const submitVehicleReports = async ({
 	send,
 	saveHistoryEntry,
 	createId,
-	now
+	now,
+	recipientEmail,
+	findPreviousReports
 }: SubmitVehicleReportsInput): Promise<VehicleSendResult[]> => {
 	const photoById = new Map(form.photos.map((photo) => [photo.id, photo]));
 	const results: VehicleSendResult[] = [];
@@ -46,6 +105,17 @@ export const submitVehicleReports = async ({
 			.map((id) => photoById.get(id))
 			.filter((photo): photo is PhotoEntry => photo !== undefined);
 
+		// Dieselbe Quelle wie die Vorschau; nur mit Opt-in des Melders.
+		const previousReports =
+			vehicle.mentionPreviousReports && findPreviousReports
+				? await findPreviousReports(vehicle.licensePlate, vehicle.licensePlateCountry).catch(
+						(error) => {
+							console.error('Frühere Meldungen konnten nicht ermittelt werden', error);
+							return [];
+						}
+					)
+				: [];
+
 		const ok = await send(
 			buildSendFormData({
 				profile: form,
@@ -53,6 +123,7 @@ export const submitVehicleReports = async ({
 				vehicleIndex: index + 1,
 				vehicleTotal: form.vehicles.length,
 				mode,
+				previousReports,
 				photos: vehiclePhotos.map((photo, photoIndex) => ({
 					blob: photo.blob,
 					fileName: `beweisfoto-${photoIndex + 1}.jpg`
@@ -71,6 +142,16 @@ export const submitVehicleReports = async ({
 		// Die E-Mail ist bereits raus: Ein Fehler beim Schreiben der Historie darf den Versand nicht
 		// als gescheitert erscheinen lassen, sonst verschickt ein erneuter Klick die Anzeige doppelt.
 		try {
+			const incidentTypes = resolveVehicleIncidentTypes(city, vehicle);
+			const { subject, body } = buildStoredEmail({
+				city,
+				form,
+				vehicle,
+				incidentTypes,
+				photoCount: vehiclePhotos.length,
+				vehicleIndex: index + 1,
+				previousReports
+			});
 			await saveHistoryEntry(
 				buildHistoryEntry({
 					id: createId(),
@@ -78,8 +159,9 @@ export const submitVehicleReports = async ({
 					firstName: form.firstName,
 					lastName: form.lastName,
 					vehicle,
-					incidentTypes: resolveVehicleIncidentTypes(city, vehicle),
-					photos: vehiclePhotos
+					incidentTypes,
+					photos: vehiclePhotos,
+					sentEmail: { recipient: recipientEmail, mode, subject, body: withAttachmentSpacing(body) }
 				})
 			);
 		} catch (error) {

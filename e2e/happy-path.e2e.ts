@@ -2,6 +2,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chooseAppMode } from './helpers/appMode';
 import { test, expect } from './fixtures';
+import { submitReport } from './helpers/submitReport';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const FIXTURE = path.join(__dirname, 'fixtures/photo-with-gps.jpg');
@@ -37,9 +38,10 @@ test('Happy Path: Foto -> Auto-Fill -> Absenden -> Historie', async ({ page }) =
 	await page.getByLabel('Halten/Parken im Halteverbot').check();
 	await page.getByLabel('Kennzeichen').fill('K AB 1234');
 	await page.getByLabel('Fahrzeugart').selectOption('PKW');
+	await page.getByRole('button', { name: 'Unbekannt', exact: true }).click();
 	await page.getByLabel('Farbe').fill('Rot');
 
-	await page.getByRole('button', { name: 'Absenden' }).click();
+	await submitReport(page);
 
 	// Namentlich scopen, nicht bloß page.getByRole('dialog'): der (geschlossene, aber wegen
 	// CSS-Exit-Animation kurz noch im A11y-Baum sichtbare) AppModeDialog würde sonst ebenfalls
@@ -49,7 +51,7 @@ test('Happy Path: Foto -> Auto-Fill -> Absenden -> Historie', async ({ page }) =
 
 	await successDialog.getByRole('link', { name: 'Zur Historie' }).click();
 	await expect(
-		page.getByText('Halten/Parken auf dem Gehweg, Halten/Parken im Halteverbot')
+		page.getByText('Halten/Parken im Halteverbot, Halten/Parken auf dem Gehweg')
 	).toBeVisible();
 	await expect(page.getByText('Domkloster 4, 50667 Köln')).toBeVisible();
 	// Kennzeichen-Normalisierung: "K AB 1234" (getippt) -> "K-AB1234" (kanonisches Köln-Format).

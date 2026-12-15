@@ -1,6 +1,7 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chooseAppMode } from './helpers/appMode';
+import { photoPool } from './helpers/photoPool';
 import { test, expect } from './fixtures';
 
 declare global {
@@ -40,6 +41,6 @@ test('konvertiert ein HEIC-Foto ohne CSP-Verstoß', async ({ page }) => {
 	await chooseAppMode(page);
 	await page.locator('#photo-pool-input').setInputFiles(HEIC_FIXTURE);
 
-	await expect(page.getByRole('button', { name: /vergrößern/ })).toBeVisible();
+	await expect(photoPool(page).getByRole('button', { name: /vergrößern/ })).toBeVisible();
 	expect(violations).toEqual([]);
 });

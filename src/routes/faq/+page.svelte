@@ -7,6 +7,7 @@
 	import type { AccordionItem } from '#lib/components/Accordion.svelte';
 	import Accordion from '#lib/components/Accordion.svelte';
 	import PageHeader from '#lib/components/PageHeader.svelte';
+	import { FINE_CATALOG_DATE } from '#lib/fines/fineCatalog.ts';
 
 	const generalItems: AccordionItem[] = [
 		{
@@ -23,6 +24,11 @@
 			id: 'nach-dem-absenden',
 			question: 'Was passiert, nachdem ich die Anzeige abgeschickt habe?',
 			answer: nachDemAbsendenSnippet
+		},
+		{
+			id: 'bussgeld',
+			question: 'Woher kommen die Bußgeldbeträge, und sind sie verbindlich?',
+			answer: bussgeldSnippet
 		},
 		{
 			id: 'eingangsbestaetigung',
@@ -46,6 +52,11 @@
 			id: 'foto-und-standort',
 			question: 'Verlässt mein Foto mein Gerät, und woher weiß die App, wo der Verstoß war?',
 			answer: fotoUndStandortSnippet
+		},
+		{
+			id: 'personen-unkenntlich',
+			question: 'Wie mache ich unbeteiligte Personen auf dem Foto unkenntlich?',
+			answer: personenUnkenntlichSnippet
 		},
 		{
 			id: 'versand-und-speicherung',
@@ -102,6 +113,50 @@
 		Deine E-Mail-Adresse wird als Antwort- und Kopie-Empfänger (Bcc) hinterlegt, du bekommst also
 		automatisch eine Kopie der Anzeige. Zusätzlich findest du sie in der Historie der App wieder,
 		mit Vorschaubild und Eckdaten – gespeichert lokal auf deinem Gerät, nicht auf einem Server.
+	</p>
+{/snippet}
+
+{#snippet bussgeldSnippet()}
+	<p>
+		Die Beträge sind unverbindliche Schätzungen ohne Gewähr. Sie beruhen auf den Regelsätzen des
+		bundeseinheitlichen Bußgeldkatalogs (Stand {FINE_CATALOG_DATE}). Ob und in welcher Höhe ein
+		Bußgeld verhängt wird, entscheidet allein die zuständige Behörde.
+	</p>
+	<p class="mt-2">
+		Mehrere Verstöße eines Fahrzeugs zur selben Zeit werden nicht addiert: Es gilt der höchste
+		Einzelbetrag (Tateinheit, § 19 OWiG). Angaben zu Behinderung oder gefährdeten Personen können
+		den Betrag erhöhen, wenn die Behörde sie anerkennt; darum zeigt die App eine Spanne. Jede
+		Anzeige ist ein eigenes Verfahren; die Summen über mehrere Anzeigen sind nur eine grobe
+		Orientierung.
+	</p>
+	<h4 class="mt-4 font-semibold">Gebühren und Auslagen</h4>
+	<p class="mt-2">
+		Erlässt die Behörde einen Bußgeldbescheid, kommen zum Bußgeld Gebühren und Auslagen hinzu (§ 107
+		OWiG): Die Gebühr beträgt 5 % der Geldbuße, mindestens 25 € und höchstens 7.500 €. Für die
+		Zustellung des Bescheids kommen pauschal 3,50 € Auslagen dazu. Bei Parkverstößen sind das
+		praktisch immer 25 € + 3,50 € = 28,50 €, weil 5 % erst ab 500 € Bußgeld mehr als 25 € ergeben.
+	</p>
+	<p class="mt-2">
+		Beispiel: 70 € Bußgeld + 25 € Gebühr + 3,50 € Auslagen = 98,50 €. Bis einschließlich 55 €
+		(Verwarnungsgeld, § 56 OWiG) fallen keine Gebühren an. Zeigt die App „0–28,50 €“, liegt die
+		untere Grenze der Schätzung in diesem gebührenfreien Bereich, die obere darüber.
+	</p>
+	<p class="mt-2">Nicht in der Rechnung enthalten, aber möglich:</p>
+	<ul class="mt-2 list-disc ps-6">
+		<li>
+			Bleibt der Fahrer unbekannt, kann statt eines Bußgelds ein Kostenbescheid an den Halter
+			ergehen (§ 25a StVG): Gebühr 20 € zuzüglich Auslagen.
+		</li>
+		<li>
+			Ein nicht bezahltes Verwarnungsgeld kann in einen Bußgeldbescheid mit Gebühren übergehen.
+		</li>
+		<li>Endet das Verfahren vor Gericht, fallen stattdessen Gerichtskosten an.</li>
+	</ul>
+	<p class="mt-2">
+		Alle Angaben ohne Gewähr. Quelle:
+		<a href="https://lxgesetze.de/owig/107" class="underline" rel="noopener noreferrer">
+			§ 107 OWiG
+		</a>.
 	</p>
 {/snippet}
 
@@ -235,6 +290,20 @@
 	</p>
 {/snippet}
 
+{#snippet personenUnkenntlichSnippet()}
+	<p>
+		Tippe im Vorfall auf ein Foto und in der Leiste unten auf dem Foto auf „Verpixeln“. Zieh dann
+		mit dem Finger oder der Maus ein Rechteck über das Gesicht oder die Person; der Bereich wird
+		grob verpixelt. Zum genauen Treffen kannst du vorher heranzoomen. „Rückgängig“ nimmt den letzten
+		Schritt zurück, solange die Ansicht offen ist. Das verpixelte Foto ersetzt das Original überall,
+		in der Vorschau und in der Anzeige. Bis zum Absenden kannst du die Verpixelung mit „Verpixelung
+		entfernen“ wieder aufheben, auch später oder nach einem Neuladen: Dafür bleibt das Original nur
+		lokal im gespeicherten Entwurf auf deinem Gerät. Versendet wird ausschließlich die verpixelte
+		Fassung; nach dem Absenden wird das Original gelöscht. Datum, Uhrzeit und Standort des Fotos
+		bleiben in beiden Fassungen erhalten. Das Kennzeichen sollte natürlich sichtbar bleiben.
+	</p>
+{/snippet}
+
 {#snippet versandUndSpeicherungSnippet()}
 	<p>
 		Beim Absenden gehen deine Formularangaben über einen eigenen Endpunkt an Brevo (EU-Anbieter),
@@ -243,7 +312,9 @@
 		<a href={resolve('/datenschutz')} class="underline">Datenschutzerklärung, Abschnitt 5</a>).
 		Zusätzlich liegen dein Profil, die Historie und ein noch nicht abgesendeter Formularentwurf
 		(max. 7 Tage, beim Öffnen der App kannst du ihn fortsetzen oder verwerfen) lokal in der
-		IndexedDB deines Browsers, nicht auf einem Server. Details in der
+		IndexedDB deines Browsers, nicht auf einem Server. Wenn du Historie und Profil über „Sicherung
+		&amp; Abgleich“ als Datei sicherst, liegt diese Datei bei dir (sie enthält persönliche Daten und
+		Fotos) und wird nicht an uns übertragen. Details in der
 		<a href={resolve('/datenschutz')} class="underline">Datenschutzerklärung (Abschnitt 6)</a>.
 	</p>
 {/snippet}

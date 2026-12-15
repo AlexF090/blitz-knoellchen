@@ -162,9 +162,21 @@ describe('VehiclePreviewDialog', () => {
 			vehicle: makeCompleteVehicle({ photoIds: ['photo-1'] })
 		});
 
-		await expect.element(page.getByText('Anhang')).toBeInTheDocument();
-		await expect.element(page.getByAltText('Beweisfoto 1 von 1')).toBeInTheDocument();
-		await expect.element(page.getByAltText('Beweisfoto 2 von 2')).not.toBeInTheDocument();
+		await expect.element(page.getByRole('list', { name: 'Anhänge' })).toBeInTheDocument();
+		await expect
+			.element(page.getByRole('button', { name: 'Beweisfoto 1 von 1 vergrößern' }))
+			.toBeInTheDocument();
+		await expect
+			.element(page.getByRole('button', { name: 'Beweisfoto 2 von 2 vergrößern' }))
+			.not.toBeInTheDocument();
+	});
+
+	it('öffnet ein Foto der Vorschau per Klick in der Bildansicht', async () => {
+		await renderOpened({ ...baseProps(), vehicle: makeCompleteVehicle() });
+
+		await userEvent.click(page.getByRole('button', { name: 'Beweisfoto 1 von 1 vergrößern' }));
+
+		await expect.element(page.getByRole('img', { name: 'Beweisfoto 1 von 1' })).toBeVisible();
 	});
 
 	it('zeigt keine Anhang-Vorschau, wenn dem Fahrzeug kein Foto zugeordnet ist', async () => {
@@ -173,7 +185,7 @@ describe('VehiclePreviewDialog', () => {
 			vehicle: makeCompleteVehicle({ photoIds: [] })
 		});
 
-		await expect.element(page.getByText('Anhang')).not.toBeInTheDocument();
+		await expect.element(page.getByRole('list', { name: 'Anhänge' })).not.toBeInTheDocument();
 	});
 
 	it('schließt den Dialog über den Schließen-Button', async () => {
@@ -182,5 +194,38 @@ describe('VehiclePreviewDialog', () => {
 		await userEvent.click(page.getByRole('button', { name: 'Schließen' }));
 
 		await expect.poll(() => dialog.open).toBe(false);
+	});
+
+	it('nennt frühere Meldungen in der Vorschau nur mit Opt-in des Melders', async () => {
+		const previousReports = [
+			{
+				date: '2026-12-03',
+				time: '18:15',
+				location: 'Domkloster 4, 50667 Köln',
+				source: 'incident' as const
+			}
+		];
+		const optedIn = makeCompleteVehicle({ mentionPreviousReports: true });
+		const dialog = await renderOpened({ ...baseProps(), vehicle: optedIn, previousReports });
+
+		expect(dialog.querySelector('pre')?.textContent).toContain('am 03.12.2026 um 18:15 Uhr');
+	});
+
+	it('lässt frühere Meldungen ohne Opt-in aus der Vorschau weg', async () => {
+		const previousReports = [
+			{
+				date: '2026-12-03',
+				time: '18:15',
+				location: 'Domkloster 4, 50667 Köln',
+				source: 'incident' as const
+			}
+		];
+		const dialog = await renderOpened({
+			...baseProps(),
+			vehicle: makeCompleteVehicle({ mentionPreviousReports: false }),
+			previousReports
+		});
+
+		expect(dialog.querySelector('pre')?.textContent).not.toContain('bereits am');
 	});
 });

@@ -2,6 +2,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chooseAppMode } from './helpers/appMode';
 import { test, expect, BREVO_FAILURE_EMAIL } from './fixtures';
+import { submitReport } from './helpers/submitReport';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const FIXTURE = path.join(__dirname, 'fixtures/photo-with-gps.jpg');
@@ -31,11 +32,15 @@ test('Sende-Fehler: Formulardaten bleiben erhalten', async ({ page }) => {
 	await page.getByLabel('Halten/Parken auf dem Gehweg').check();
 	await page.getByLabel('Kennzeichen').fill('K-AB 1234');
 	await page.getByLabel('Fahrzeugart').selectOption('PKW');
+	await page.getByRole('button', { name: 'Unbekannt', exact: true }).click();
 	await page.getByLabel('Farbe').fill('Rot');
 
-	await page.getByRole('button', { name: 'Absenden' }).click();
+	await submitReport(page);
 
-	await expect(page.getByRole('alert')).toContainText('Der Versand ist fehlgeschlagen');
+	// Beim Wechsel der Meldung blendet die vorige Meldung noch kurz aus; beide tragen role="alert".
+	await expect(
+		page.getByRole('alert').filter({ hasText: 'Der Versand ist fehlgeschlagen' })
+	).toBeVisible();
 
 	await expect(page.locator('#firstName')).toHaveValue('Max');
 	await expect(page.locator('#lastName')).toHaveValue('Mustermann');

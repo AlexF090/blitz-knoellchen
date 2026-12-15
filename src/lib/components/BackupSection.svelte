@@ -1,0 +1,238 @@
+<script module lang="ts">
+	// Eine Sicherung mit Fotos wiegt wenige MB, auch mit vielen Meldungen bleibt sie unter diesem
+	// Limit; alles darüber ist keine App-Sicherung und würde beim Einlesen den Arbeitsspeicher
+	// belasten.
+	const MAX_BACKUP_FILE_SIZE_BYTES = 25 * 1024 * 1024;
+</script>
+
+<script lang="ts">
+	/**
+	 * Abschnitt „Sicherung & Abgleich“: exportiert Historie und Profil als Datei und liest sie
+	 * auf einem anderen Gerät wieder ein. Die Daten verlassen das Gerät nur über diese Datei.
+	 */
+	import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
+	import { parseBackup, serializeBackup } from '#lib/backup/backupSchema.ts';
+	import { isSameProfile } from '#lib/backup/isSameProfile.ts';
+	import { mergeHistory } from '#lib/backup/mergeHistory.ts';
+	import { buildBackupFileName, deliverBackup } from '#lib/backup/shareBackup.ts';
+	import {
+		addEntry,
+		getProfile,
+		listEntries,
+		saveProfile,
+		type UserProfile
+	} from '#lib/history/db.ts';
+	import { buttonDestructive, buttonPrimary, buttonSecondary } from '#lib/ui/buttonStyles.ts';
+
+	interface Props {
+		/** Wird nach einem Import mit neuen Einträgen aufgerufen, damit die Liste neu lädt. */
+		onImported: () => void | Promise<void>;
+	}
+
+	let { onImported }: Props = $props();
+
+	let statusMessage = $state('');
+	let errorMessage = $state('');
+	let busy = $state(false);
+	let fileInput = $state<HTMLInputElement | undefined>(undefined);
+	let profileDialog = $state<HTMLDialogElement | undefined>(undefined);
+	let incomingProfile = $state<UserProfile | null>(null);
+	let importSummary = '';
+
+	const resetMessages = () => {
+		statusMessage = '';
+		errorMessage = '';
+	};
+
+	/** Schreibt Historie und Profil in eine Datei und übergibt sie an Teilen-Menü oder Download. */
+	const exportBackup = async () => {
+		resetMessages();
+		busy = true;
+		try {
+			const [entries, profile] = await Promise.all([listEntries(), getProfile()]);
+			if (entries.length === 0 && !profile) {
+				statusMessage = 'Es gibt noch nichts zu sichern.';
+				return;
+			}
+			const json = await serializeBackup(entries, profile);
+			const delivery = await deliverBackup(json, buildBackupFileName());
+			if (delivery === 'shared') statusMessage = 'Sicherung wurde weitergegeben.';
+			if (delivery === 'downloaded') statusMessage = 'Sicherung wurde als Datei heruntergeladen.';
+		} catch (error) {
+			console.error('Sicherung konnte nicht erstellt werden', error);
+			errorMessage = 'Die Sicherung konnte nicht erstellt werden.';
+		} finally {
+			busy = false;
+		}
+	};
+
+	const describeMerge = (added: number, alreadyPresent: number): string =>
+		`${added} neue ${added === 1 ? 'Meldung' : 'Meldungen'} übernommen, ${alreadyPresent} bereits vorhanden.`;
+
+	/**
+	 * Liest die gewählte Datei. Lese- und Formatfehler schreiben nichts. Das Einspielen der
+	 * Einträge ist nicht atomar: Scheitert ein Schreibzugriff, bleiben die bereits geschriebenen
+	 * Einträge erhalten, und die Liste wird trotzdem neu geladen.
+	 */
+	const importBackup = async (event: Event & { currentTarget: HTMLInputElement }) => {
+		const input = event.currentTarget;
+		const file = input.files?.[0];
+		// Gleiche Datei erneut wählen können, z.B. nach einer Korrektur.
+		input.value = '';
+		if (!file) return;
+		resetMessages();
+		if (file.size > MAX_BACKUP_FILE_SIZE_BYTES) {
+			errorMessage = `Die Datei ist zu groß für eine Sicherung (höchstens ${MAX_BACKUP_FILE_SIZE_BYTES / (1024 * 1024)} MB).`;
+			return;
+		}
+		busy = true;
+		try {
+			let parsed: ReturnType<typeof parseBackup>;
+			let localEntries: Awaited<ReturnType<typeof listEntries>>;
+			try {
+				parsed = parseBackup(await file.text());
+				localEntries = await listEntries();
+			} catch (error) {
+				console.error('Sicherungsdatei konnte nicht gelesen werden', error);
+				errorMessage = 'Die Sicherung konnte nicht gelesen werden.';
+				return;
+			}
+			if (!parsed.ok) {
+				errorMessage = parsed.error;
+				return;
+			}
+			const merge = mergeHistory(localEntries, parsed.history);
+			let writtenCount = 0;
+			try {
+				for (const entry of merge.added) {
+					await addEntry(entry);
+					writtenCount += 1;
+				}
+			} catch (error) {
+				console.error('Sicherung konnte nicht vollständig gespeichert werden', error);
+				errorMessage = `Die Sicherung konnte nur teilweise gespeichert werden (${writtenCount} von ${merge.added.length} neuen Meldungen).`;
+				if (writtenCount === 0) return;
+				try {
+					await onImported();
+				} catch (refreshError) {
+					// Die Teilerfolg-Meldung bleibt stehen; sie sagt mehr als ein Hinweis aufs Neuladen.
+					console.error('Liste konnte nach dem Teilimport nicht neu geladen werden', refreshError);
+				}
+				return;
+			}
+			importSummary = describeMerge(merge.added.length, merge.alreadyPresent);
+			statusMessage = importSummary;
+			if (merge.added.length > 0) {
+				try {
+					await onImported();
+				} catch (error) {
+					console.error('Liste konnte nach dem Import nicht neu geladen werden', error);
+					errorMessage =
+						'Die Meldungen wurden gespeichert, die Liste konnte aber nicht aktualisiert werden. Lade die Seite neu.';
+				}
+			}
+
+			if (!parsed.profile) return;
+			try {
+				const localProfile = await getProfile();
+				if (!localProfile) {
+					await saveProfile(parsed.profile);
+					statusMessage = `${importSummary} Profil übernommen.`;
+				} else if (!isSameProfile(localProfile, parsed.profile)) {
+					incomingProfile = parsed.profile;
+					profileDialog?.showModal();
+				}
+			} catch (error) {
+				console.error('Profil konnte beim Import nicht übernommen werden', error);
+				errorMessage = 'Die Meldungen wurden übernommen, das Profil aber nicht.';
+			}
+		} catch (error) {
+			console.error('Sicherung konnte nicht vollständig eingespielt werden', error);
+			errorMessage = 'Die Sicherung konnte nicht vollständig eingespielt werden.';
+		} finally {
+			busy = false;
+		}
+	};
+
+	const closeProfileDialog = () => {
+		profileDialog?.close();
+		incomingProfile = null;
+	};
+
+	const keepLocalProfile = () => {
+		statusMessage = `${importSummary} Lokales Profil beibehalten.`;
+		closeProfileDialog();
+	};
+
+	const overwriteProfile = async () => {
+		try {
+			if (incomingProfile) await saveProfile(incomingProfile);
+			statusMessage = `${importSummary} Profil überschrieben.`;
+		} catch (error) {
+			console.error('Profil konnte nicht gespeichert werden', error);
+			errorMessage = 'Das Profil konnte nicht gespeichert werden.';
+		}
+		closeProfileDialog();
+	};
+</script>
+
+<section
+	aria-labelledby="backup-heading"
+	class="flex flex-col gap-3 rounded-card bg-surface p-3 shadow-card"
+>
+	<h2 id="backup-heading" class="text-lg font-semibold text-ink">Sicherung &amp; Abgleich</h2>
+	<p class="text-base text-ink-muted">
+		Sichere Historie und Profil als Datei, z. B. in iCloud Drive, und lies sie auf einem anderen
+		Gerät wieder ein. Deine Daten verlassen das Gerät nur über diese Datei – es gibt keinen Server,
+		der sie speichert. Die Datei enthält persönliche Daten und Fotos, bewahre sie sicher auf.
+	</p>
+	<div class="flex flex-col gap-2 sm:flex-row">
+		<button
+			type="button"
+			onclick={exportBackup}
+			disabled={busy}
+			class="min-h-11 flex-1 {buttonPrimary}"
+		>
+			Sichern
+		</button>
+		<button
+			type="button"
+			onclick={() => fileInput?.click()}
+			disabled={busy}
+			class="min-h-11 flex-1 {buttonSecondary}"
+		>
+			Wiederherstellen
+		</button>
+	</div>
+	<input
+		bind:this={fileInput}
+		type="file"
+		accept="application/json,.json"
+		aria-label="Sicherungsdatei auswählen"
+		tabindex="-1"
+		onchange={importBackup}
+		class="sr-only"
+	/>
+	<p role="status" aria-live="polite" class="text-base text-ink empty:hidden">{statusMessage}</p>
+	<p role="alert" class="text-base font-medium text-error-fg empty:hidden">{errorMessage}</p>
+</section>
+
+<ConfirmDialog
+	bind:dialog={profileDialog}
+	titleId="overwrite-profile-dialog-title"
+	title="Profil überschreiben?"
+	onclose={() => (incomingProfile = null)}
+>
+	<p class="mt-1 text-lg text-ink-muted">
+		Die Sicherung enthält ein anderes Profil als dieses Gerät. Soll das lokale Profil durch das aus
+		der Sicherung ersetzt werden?
+	</p>
+	{#snippet actions()}
+		<button type="button" onclick={keepLocalProfile} class="flex-1 {buttonSecondary}">
+			Behalten
+		</button>
+		<button type="button" onclick={overwriteProfile} class="flex-1 {buttonDestructive}">
+			Überschreiben
+		</button>
+	{/snippet}
+</ConfirmDialog>

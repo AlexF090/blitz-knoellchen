@@ -4,6 +4,7 @@ import { render } from 'vitest-browser-svelte';
 import { fetchAddressSuggestions } from '#lib/geocode/autocompleteClient.ts';
 import { createEmptyVehicle } from '#lib/validation/emptyForm.ts';
 import type { VehicleEntry } from '#lib/validation/formSchema.ts';
+import { validateVehicleFields } from '#lib/validation/formSchema.ts';
 import IncidentLocationFieldset from './IncidentLocationFieldset.svelte';
 
 // Das Straßenfeld ist ein AddressAutocomplete — echte Netzwerkaufrufe beim Tippen sind hier
@@ -126,22 +127,15 @@ describe('IncidentLocationFieldset', () => {
 		const vehicle = makeVehicle('v-7', { timeMode: 'parkverstoss' });
 		await render(IncidentLocationFieldset, {
 			vehicle,
-			errors: {
-				date: 'Bitte Datum angeben.',
-				time: 'Bitte Uhrzeit angeben.',
-				endTime: 'Bitte Endzeit angeben.',
-				locationStreet: 'Bitte Straße angeben.',
-				locationPostcode: 'Bitte PLZ angeben.',
-				locationCity: 'Bitte Ort angeben.'
-			}
+			errors: validateVehicleFields(vehicle)
 		});
 
-		await expect.element(page.getByText('Bitte Datum angeben.')).toBeInTheDocument();
-		await expect.element(page.getByText('Bitte Uhrzeit angeben.')).toBeInTheDocument();
-		await expect.element(page.getByText('Bitte Endzeit angeben.')).toBeInTheDocument();
-		await expect.element(page.getByText('Bitte Straße angeben.')).toBeInTheDocument();
-		await expect.element(page.getByText('Bitte PLZ angeben.')).toBeInTheDocument();
-		await expect.element(page.getByText('Bitte Ort angeben.')).toBeInTheDocument();
+		await expect.element(page.getByText('Datum ist erforderlich.')).toBeInTheDocument();
+		await expect.element(page.getByText('Uhrzeit ist erforderlich.')).toBeInTheDocument();
+		await expect.element(page.getByText(/Bis-Uhrzeit ist erforderlich/)).toBeInTheDocument();
+		await expect.element(page.getByText('Straße ist erforderlich.')).toBeInTheDocument();
+		await expect.element(page.getByText('Postleitzahl ist erforderlich.')).toBeInTheDocument();
+		await expect.element(page.getByText('Ort ist erforderlich.')).toBeInTheDocument();
 	});
 
 	it('verknüpft einen Fehler am Zeitmodus mit dem fokussierbaren Fieldset', async () => {
@@ -155,5 +149,102 @@ describe('IncidentLocationFieldset', () => {
 		expect(fieldset?.getAttribute('tabindex')).toBe('-1');
 		expect(fieldset?.getAttribute('aria-describedby')).toBe('timeMode-v-8-error');
 		expect(document.getElementById('timeMode-v-8-error')?.getAttribute('role')).toBe('alert');
+	});
+	it('schreibt Eingaben in Datum, Uhrzeit und Adresse zurück ins Fahrzeug', async () => {
+		const vehicle = makeVehicle('v-9');
+		await render(IncidentLocationFieldset, { vehicle });
+
+		await userEvent.fill(page.getByLabelText('Datum'), '2026-03-01');
+		await userEvent.fill(page.getByLabelText('Uhrzeit'), '18:15');
+		await userEvent.fill(page.getByLabelText('Straße'), 'Domkloster');
+		await userEvent.fill(page.getByLabelText('Hausnr.'), '4');
+		await userEvent.fill(page.getByLabelText('PLZ'), '50667');
+		await userEvent.fill(page.getByLabelText('Ort'), 'Köln');
+
+		expect(vehicle).toMatchObject({
+			date: '2026-03-01',
+			time: '18:15',
+			locationStreet: 'Domkloster',
+			locationHouseNumber: '4',
+			locationPostcode: '50667',
+			locationCity: 'Köln'
+		});
+	});
+
+	it('zeigt zugeklappt Zeitpunkt und Tatort schreibgeschützt', async () => {
+		const vehicle = makeVehicle('v-10', {
+			date: '2026-03-01',
+			time: '18:15',
+			locationStreet: 'Domkloster',
+			locationHouseNumber: '4',
+			locationPostcode: '50667',
+			locationCity: 'Köln'
+		});
+		await render(IncidentLocationFieldset, { vehicle });
+
+		await userEvent.click(page.getByRole('button', { name: /^Tatort/ }));
+
+		await expect.element(page.getByLabelText('Straße')).not.toBeInTheDocument();
+		await expect.element(page.getByText('Domkloster 4, 50667 Köln')).toBeVisible();
+	});
+});
+
+describe('IncidentLocationFieldset Gültig-Zustand', () => {
+	const hasCheck = (fieldId: string) =>
+		document.getElementById(fieldId)?.parentElement?.querySelector('[data-field-status-check]') !=
+		null;
+
+	it('zeigt Datum und Uhrzeit nach der Auswahl grün und die Hausnummer nur mit Inhalt', async () => {
+		await render(IncidentLocationFieldset, { vehicle: makeVehicle('v-live-1') });
+
+		await userEvent.fill(page.getByLabelText('Datum'), '2024-01-05');
+		await userEvent.fill(page.getByLabelText('Uhrzeit'), '10:00');
+		await vi.waitFor(() => expect(hasCheck('date-v-live-1')).toBe(true));
+		await vi.waitFor(() => expect(hasCheck('time-v-live-1')).toBe(true));
+
+		expect(hasCheck('locationHouseNumber-v-live-1')).toBe(false);
+		await userEvent.fill(page.getByLabelText('Hausnr.'), '12');
+		await userEvent.tab();
+		await vi.waitFor(() => expect(hasCheck('locationHouseNumber-v-live-1')).toBe(true));
+	});
+
+	it('zeigt ein Datum in der Zukunft sofort als Fehler', async () => {
+		await render(IncidentLocationFieldset, { vehicle: makeVehicle('v-live-2') });
+
+		await userEvent.fill(page.getByLabelText('Datum'), '2999-01-05');
+
+		await expect
+			.element(page.getByRole('alert'))
+			.toMatchTextContent('Datum darf nicht in der Zukunft liegen.');
+	});
+
+	it('schließt von außen befüllte Felder (EXIF, GPS) sofort grün ab', async () => {
+		const vehicle = makeVehicle('v-live-3');
+		await render(IncidentLocationFieldset, { vehicle });
+
+		vehicle.date = '2024-01-05';
+		vehicle.locationStreet = 'Domkloster';
+		vehicle.locationPostcode = '50667';
+		vehicle.locationCity = 'Köln';
+
+		await vi.waitFor(() => expect(hasCheck('date-v-live-3')).toBe(true));
+		await vi.waitFor(() => expect(hasCheck('locationStreet-v-live-3')).toBe(true));
+		await vi.waitFor(() => expect(hasCheck('locationPostcode-v-live-3')).toBe(true));
+		await vi.waitFor(() => expect(hasCheck('locationCity-v-live-3')).toBe(true));
+	});
+
+	it('lässt „Bis“ neutral werden, wenn „Von“ den Zeitraum unter vier Minuten verkürzt', async () => {
+		const vehicle = makeVehicle('v-live-4', {
+			timeMode: 'parkverstoss',
+			time: '10:00',
+			endTime: '10:10'
+		});
+		await render(IncidentLocationFieldset, { vehicle });
+		await vi.waitFor(() => expect(hasCheck('endTime-v-live-4')).toBe(true));
+
+		await userEvent.fill(page.getByLabelText('Von'), '10:09');
+
+		await vi.waitFor(() => expect(hasCheck('endTime-v-live-4')).toBe(false));
+		expect(document.getElementById('endTime-v-live-4-error')).toBeNull();
 	});
 });

@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
+import { tick } from 'svelte';
 import { render } from 'vitest-browser-svelte';
 import { CITIES } from '#lib/config/cities.ts';
 import {
@@ -7,6 +8,7 @@ import {
 	resolveVehicleIncidentTypes
 } from '#lib/email/buildEmailTemplateInput.ts';
 import { fetchAddressSuggestions } from '#lib/geocode/autocompleteClient.ts';
+import { pixelatePhoto } from '#lib/photo/pixelatePhoto.ts';
 import { createEmptyVehicle } from '#lib/validation/emptyForm.ts';
 import type { PhotoEntry, ProfileFields, VehicleEntry } from '#lib/validation/formSchema.ts';
 import VehicleBlock from './VehicleBlock.svelte';
@@ -18,6 +20,33 @@ vi.mock('#lib/geocode/autocompleteClient.ts', () => ({
 }));
 
 const mockedFetchAddressSuggestions = vi.mocked(fetchAddressSuggestions);
+
+// Die echte Texterkennung lädt mehrere MB WASM; hier zählt nur, dass das Ergebnis im Fahrzeug landet.
+vi.mock('#lib/ocr/plateRecognizer.ts', () => ({
+	createPlateRecognizer: vi.fn().mockResolvedValue({
+		readText: vi.fn(),
+		terminate: vi.fn().mockResolvedValue(undefined)
+	})
+}));
+vi.mock('#lib/ocr/readPlateFromPhoto.ts', () => ({
+	readPlateFromPhoto: vi.fn().mockResolvedValue('K-XY123')
+}));
+
+// Das echte Verpixeln (Canvas, EXIF) prüft pixelatePhoto.svelte.test.ts; hier zählt der Austausch.
+vi.mock('#lib/photo/pixelatePhoto.ts', () => ({
+	pixelatePhoto: vi.fn(async () => new Blob([PNG_BYTES], { type: 'image/png' }))
+}));
+
+// Echtes 2 × 2-PNG, damit die Lightbox Abmessungen kennt und eine Auswahl umrechnen kann. Per
+// vi.hoisted, weil das Modul-Mock oben vor allen Importen ausgewertet wird.
+const PNG_BYTES = vi.hoisted(() =>
+	Uint8Array.from(
+		atob(
+			'iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAEUlEQVR42mNkYPhfz0AAYByRAgD16w1zHxLGAgAAAABJRU5ErkJggg=='
+		),
+		(character) => character.charCodeAt(0)
+	)
+);
 
 const city = CITIES.koeln;
 
@@ -164,6 +193,371 @@ describe('VehicleBlock', () => {
 		await expect
 			.element(page.getByLabelText('Weitere Angaben zu gefährdeten Personen (optional)'))
 			.toBeInTheDocument();
+	});
+
+	it('klappt leere Freitexte ein und öffnet sie per Klick auf die Überschrift', async () => {
+		const vehicle = $state(makeCompleteVehicle({ notes: '' }));
+		await render(VehicleBlock, { ...baseProps(), vehicle });
+
+		const notesField = page.getByLabelText('Weitere Angaben zum Vorfall (optional)');
+		await expect.element(notesField).not.toBeVisible();
+
+		await userEvent.click(page.getByText('Weitere Angaben zum Vorfall (optional)'));
+
+		await expect.element(notesField).toBeVisible();
+	});
+
+	it('zeigt Freitexte mit Inhalt aufgeklappt', async () => {
+		const vehicle = $state(makeCompleteVehicle({ notes: 'Anwohnerparkzone' }));
+		await render(VehicleBlock, { ...baseProps(), vehicle });
+
+		await expect
+			.element(page.getByLabelText('Weitere Angaben zum Vorfall (optional)'))
+			.toBeVisible();
+	});
+
+	it('öffnet ein Foto per Klick auf das Bild in der Lightbox, ohne die Auswahl zu ändern', async () => {
+		const vehicle = $state(makeCompleteVehicle({ photoIds: [] }));
+		await render(VehicleBlock, { ...baseProps(), vehicle, pool: [makePhoto('p1')] });
+
+		await userEvent.click(page.getByRole('button', { name: 'Foto p1.jpg vergrößern' }));
+
+		await expect.element(page.getByRole('img', { name: 'Foto p1.jpg' })).toBeVisible();
+		expect(vehicle.photoIds).toEqual([]);
+	});
+
+	it('öffnet im eingeklappten Vorfall ein Foto per Klick in der Lightbox', async () => {
+		const vehicle = $state(makeCompleteVehicle());
+		await render(VehicleBlock, { ...baseProps(), vehicle, open: false });
+
+		await userEvent.click(page.getByRole('button', { name: 'Beweisfoto 1 von 1 vergrößern' }));
+
+		await expect.element(page.getByRole('img', { name: 'Beweisfoto 1 von 1' })).toBeVisible();
+	});
+
+	it('schließt die Lightbox über den Schließen-Button', async () => {
+		const vehicle = $state(makeCompleteVehicle());
+		await render(VehicleBlock, { ...baseProps(), vehicle });
+
+		await userEvent.click(page.getByRole('button', { name: 'Foto photo-1.jpg vergrößern' }));
+		await userEvent.click(page.getByRole('button', { name: 'Vorschau schließen' }));
+
+		await expect
+			.element(page.getByRole('img', { name: 'Foto photo-1.jpg' }))
+			.not.toBeInTheDocument();
+	});
+
+	it('blättert in der Lightbox durch die Fotos des Fahrzeugs', async () => {
+		const vehicle = $state(makeCompleteVehicle({ photoIds: ['p1', 'p2'] }));
+		await render(VehicleBlock, {
+			...baseProps(),
+			vehicle,
+			pool: [makePhoto('p1'), makePhoto('p2')],
+			open: false
+		});
+
+		await userEvent.click(page.getByRole('button', { name: 'Beweisfoto 1 von 2 vergrößern' }));
+		await expect.element(page.getByRole('img', { name: 'Beweisfoto 1 von 2' })).toBeVisible();
+		await userEvent.click(page.getByRole('button', { name: 'Nächstes Foto' }));
+
+		await expect.element(page.getByRole('img', { name: 'Beweisfoto 2 von 2' })).toBeVisible();
+		await expect.element(page.getByRole('button', { name: 'Nächstes Foto' })).toBeDisabled();
+	});
+
+	it('ersetzt ein Foto nach dem Verpixeln überall und nimmt das per Rückgängig zurück', async () => {
+		const original: PhotoEntry = {
+			...makePhoto('p1'),
+			blob: new Blob([PNG_BYTES], { type: 'image/png' })
+		};
+		const state = $state({ pool: [original], vehicle: makeCompleteVehicle({ photoIds: ['p1'] }) });
+		const onPhotoReplaced = vi.fn((previousPhotoId: string, replacement: PhotoEntry) => {
+			state.pool = state.pool.map((photo) => (photo.id === previousPhotoId ? replacement : photo));
+			state.vehicle.photoIds = state.vehicle.photoIds.map((id) =>
+				id === previousPhotoId ? replacement.id : id
+			);
+		});
+		await render(VehicleBlock, {
+			...baseProps(),
+			get vehicle() {
+				return state.vehicle;
+			},
+			get pool() {
+				return state.pool;
+			},
+			onPhotoReplaced,
+			open: false
+		});
+
+		await userEvent.click(page.getByRole('button', { name: 'Beweisfoto 1 von 1 vergrößern' }));
+		const image = page.getByRole('img', { name: 'Beweisfoto 1 von 1' });
+		await expect.poll(() => (image.element() as HTMLImageElement).naturalWidth).toBe(2);
+		await userEvent.click(page.getByRole('button', { name: 'Verpixeln' }));
+
+		const panArea = document.querySelector<HTMLElement>('dialog [role="presentation"]')!;
+		panArea.setPointerCapture = vi.fn();
+		const rect = panArea.getBoundingClientRect();
+		for (const [type, x, y] of [
+			['pointerdown', rect.left, rect.top],
+			['pointermove', rect.right, rect.bottom],
+			['pointerup', rect.right, rect.bottom]
+		] as const) {
+			panArea.dispatchEvent(
+				new PointerEvent(type, { bubbles: true, pointerId: 1, clientX: x, clientY: y })
+			);
+		}
+
+		await expect.poll(() => onPhotoReplaced.mock.calls.length).toBe(1);
+		const replacement = onPhotoReplaced.mock.calls[0][1];
+		expect(onPhotoReplaced.mock.calls[0][0]).toBe('p1');
+		expect(replacement.id).not.toBe('p1');
+		expect(replacement.fileName).toBe('p1.jpg');
+		expect(replacement.original).toEqual({ id: 'p1', blob: original.blob });
+		expect(state.vehicle.photoIds).toEqual([replacement.id]);
+
+		await userEvent.click(page.getByRole('button', { name: 'Rückgängig' }));
+
+		await expect.poll(() => state.vehicle.photoIds).toEqual(['p1']);
+		expect(state.pool[0].blob).toBe(original.blob);
+		await expect.element(page.getByRole('button', { name: 'Rückgängig' })).toBeDisabled();
+	});
+
+	it('entfernt die Verpixelung auch nach dem Schließen über das gemerkte Original', async () => {
+		const original: PhotoEntry = {
+			...makePhoto('p1'),
+			blob: new Blob([PNG_BYTES], { type: 'image/png' })
+		};
+		const pixelated: PhotoEntry = {
+			...original,
+			id: 'p2',
+			blob: new Blob([PNG_BYTES], { type: 'image/png' }),
+			original: { id: 'p1', blob: original.blob }
+		};
+		const state = $state({
+			pool: [pixelated],
+			vehicle: makeCompleteVehicle({ photoIds: ['p2'] })
+		});
+		const onPhotoReplaced = vi.fn((previousPhotoId: string, replacement: PhotoEntry) => {
+			state.pool = state.pool.map((photo) => (photo.id === previousPhotoId ? replacement : photo));
+			state.vehicle.photoIds = state.vehicle.photoIds.map((id) =>
+				id === previousPhotoId ? replacement.id : id
+			);
+		});
+		await render(VehicleBlock, {
+			...baseProps(),
+			get vehicle() {
+				return state.vehicle;
+			},
+			get pool() {
+				return state.pool;
+			},
+			onPhotoReplaced,
+			open: false
+		});
+
+		await userEvent.click(page.getByRole('button', { name: 'Beweisfoto 1 von 1 vergrößern' }));
+		await expect.element(page.getByRole('button', { name: 'Rückgängig' })).not.toBeInTheDocument();
+		await userEvent.click(page.getByRole('button', { name: 'Verpixelung entfernen' }));
+
+		await expect.poll(() => state.vehicle.photoIds).toEqual(['p1']);
+		expect(state.pool[0].blob).toBe(original.blob);
+		expect(state.pool[0]).not.toHaveProperty('original');
+		await expect
+			.element(page.getByRole('button', { name: 'Verpixelung entfernen' }))
+			.not.toBeInTheDocument();
+
+		// Auch das Wiederherstellen ist ein Schritt, den „Rückgängig“ zurücknimmt.
+		await userEvent.click(page.getByRole('button', { name: 'Rückgängig' }));
+		await expect.poll(() => state.vehicle.photoIds).toEqual(['p2']);
+		expect(state.pool[0].original?.id).toBe('p1');
+	});
+
+	it('nimmt „Rückgängig“ nur für das gezeigte Foto zurück', async () => {
+		const makePngPhoto = (id: string): PhotoEntry => ({
+			...makePhoto(id),
+			blob: new Blob([PNG_BYTES], { type: 'image/png' })
+		});
+		const state = $state({
+			pool: [makePngPhoto('p1'), makePngPhoto('p2')],
+			vehicle: makeCompleteVehicle({ photoIds: ['p1', 'p2'] })
+		});
+		const onPhotoReplaced = vi.fn((previousPhotoId: string, replacement: PhotoEntry) => {
+			state.pool = state.pool.map((photo) => (photo.id === previousPhotoId ? replacement : photo));
+			state.vehicle.photoIds = state.vehicle.photoIds.map((id) =>
+				id === previousPhotoId ? replacement.id : id
+			);
+		});
+		await render(VehicleBlock, {
+			...baseProps(),
+			get vehicle() {
+				return state.vehicle;
+			},
+			get pool() {
+				return state.pool;
+			},
+			onPhotoReplaced,
+			open: false
+		});
+
+		await userEvent.click(page.getByRole('button', { name: 'Beweisfoto 1 von 2 vergrößern' }));
+		const image = page.getByRole('img', { name: 'Beweisfoto 1 von 2' });
+		await expect.poll(() => (image.element() as HTMLImageElement).naturalWidth).toBe(2);
+		await userEvent.click(page.getByRole('button', { name: 'Verpixeln' }));
+		const panArea = document.querySelector<HTMLElement>('dialog [role="presentation"]')!;
+		panArea.setPointerCapture = vi.fn();
+		const rect = panArea.getBoundingClientRect();
+		for (const [type, x, y] of [
+			['pointerdown', rect.left, rect.top],
+			['pointermove', rect.right, rect.bottom],
+			['pointerup', rect.right, rect.bottom]
+		] as const) {
+			panArea.dispatchEvent(
+				new PointerEvent(type, { bubbles: true, pointerId: 1, clientX: x, clientY: y })
+			);
+		}
+		await expect.poll(() => onPhotoReplaced.mock.calls.length).toBe(1);
+		const pixelatedId = state.vehicle.photoIds[0];
+		await expect.element(page.getByRole('button', { name: 'Rückgängig' })).toBeEnabled();
+
+		await userEvent.click(page.getByRole('button', { name: 'Nächstes Foto' }));
+		await expect.element(page.getByRole('img', { name: 'Beweisfoto 2 von 2' })).toBeVisible();
+		await expect.element(page.getByRole('button', { name: 'Rückgängig' })).toBeDisabled();
+
+		await userEvent.click(page.getByRole('button', { name: 'Vorheriges Foto' }));
+		await userEvent.click(page.getByRole('button', { name: 'Rückgängig' }));
+
+		await expect.poll(() => state.vehicle.photoIds).toEqual(['p1', 'p2']);
+		expect(onPhotoReplaced).toHaveBeenLastCalledWith(
+			pixelatedId,
+			expect.objectContaining({ id: 'p1' })
+		);
+		await expect.element(page.getByRole('img', { name: 'Beweisfoto 1 von 2' })).toBeVisible();
+	});
+
+	it('öffnet die Lightbox nicht erneut, wenn sie während des Verpixelns geschlossen wurde', async () => {
+		const original: PhotoEntry = {
+			...makePhoto('p1'),
+			blob: new Blob([PNG_BYTES], { type: 'image/png' })
+		};
+		const state = $state({
+			pool: [original],
+			vehicle: makeCompleteVehicle({ photoIds: ['p1'] })
+		});
+		const onPhotoReplaced = vi.fn((previousPhotoId: string, replacement: PhotoEntry) => {
+			state.pool = state.pool.map((photo) => (photo.id === previousPhotoId ? replacement : photo));
+			state.vehicle.photoIds = state.vehicle.photoIds.map((id) =>
+				id === previousPhotoId ? replacement.id : id
+			);
+		});
+		let finishPixelate: (blob: Blob) => void = () => {};
+		vi.mocked(pixelatePhoto).mockImplementationOnce(
+			() => new Promise<Blob>((resolve) => (finishPixelate = resolve))
+		);
+		await render(VehicleBlock, {
+			...baseProps(),
+			get vehicle() {
+				return state.vehicle;
+			},
+			get pool() {
+				return state.pool;
+			},
+			onPhotoReplaced,
+			open: false
+		});
+
+		await userEvent.click(page.getByRole('button', { name: 'Beweisfoto 1 von 1 vergrößern' }));
+		const image = page.getByRole('img', { name: 'Beweisfoto 1 von 1' });
+		await expect.poll(() => (image.element() as HTMLImageElement).naturalWidth).toBe(2);
+		await userEvent.click(page.getByRole('button', { name: 'Verpixeln' }));
+		const panArea = document.querySelector<HTMLElement>('dialog [role="presentation"]')!;
+		panArea.setPointerCapture = vi.fn();
+		const rect = panArea.getBoundingClientRect();
+		for (const [type, x, y] of [
+			['pointerdown', rect.left, rect.top],
+			['pointermove', rect.right, rect.bottom],
+			['pointerup', rect.right, rect.bottom]
+		] as const) {
+			panArea.dispatchEvent(
+				new PointerEvent(type, { bubbles: true, pointerId: 1, clientX: x, clientY: y })
+			);
+		}
+		await expect.poll(() => pixelatePhoto).toHaveBeenCalled();
+		await userEvent.click(page.getByRole('button', { name: 'Vorschau schließen' }));
+		await expect.element(page.getByRole('dialog')).not.toBeInTheDocument();
+
+		finishPixelate(new Blob([PNG_BYTES], { type: 'image/png' }));
+
+		await expect.poll(() => onPhotoReplaced.mock.calls.length).toBe(1);
+		expect(state.vehicle.photoIds[0]).not.toBe('p1');
+		await expect.element(page.getByRole('dialog')).not.toBeInTheDocument();
+	});
+
+	it('bietet ohne onPhotoReplaced kein Verpixeln an', async () => {
+		const vehicle = $state(makeCompleteVehicle());
+		await render(VehicleBlock, { ...baseProps(), vehicle, open: false });
+
+		await userEvent.click(page.getByRole('button', { name: 'Beweisfoto 1 von 1 vergrößern' }));
+
+		await expect.element(page.getByRole('button', { name: 'Verpixeln' })).not.toBeInTheDocument();
+	});
+
+	it('bietet kein Blättern bei einem einzelnen Foto', async () => {
+		const vehicle = $state(makeCompleteVehicle());
+		await render(VehicleBlock, { ...baseProps(), vehicle, open: false });
+
+		await userEvent.click(page.getByRole('button', { name: 'Beweisfoto 1 von 1 vergrößern' }));
+
+		await expect
+			.element(page.getByRole('button', { name: 'Nächstes Foto' }))
+			.not.toBeInTheDocument();
+	});
+
+	it('schreibt Behinderung, Gefährdung und Freitexte zurück ins Fahrzeug', async () => {
+		const vehicle = $state(makeCompleteVehicle());
+		await render(VehicleBlock, { ...baseProps(), vehicle });
+
+		await userEvent.click(page.getByRole('checkbox', { name: 'Gehweg stark eingeengt' }));
+		await userEvent.click(page.getByRole('button', { name: 'Gefährdete Personen' }));
+		await userEvent.click(page.getByRole('checkbox', { name: 'Kinder auf dem Schulweg' }));
+		await userEvent.click(page.getByText('Weitere Angaben zu gefährdeten Personen (optional)'));
+		await userEvent.click(page.getByText('Weitere Angaben zum Vorfall (optional)'));
+		await userEvent.fill(
+			page.getByLabelText('Weitere Angaben zu gefährdeten Personen (optional)'),
+			'Schulbeginn'
+		);
+		await userEvent.fill(
+			page.getByLabelText('Weitere Angaben zum Vorfall (optional)'),
+			'Anwohnerparkzone'
+		);
+
+		expect(vehicle.impairmentIds).toEqual(['gehweg-eingeengt']);
+		expect(vehicle.endangeredPersonIds).toHaveLength(1);
+		expect(vehicle.endangeredPersonsNote).toBe('Schulbeginn');
+		expect(vehicle.notes).toBe('Anwohnerparkzone');
+	});
+
+	it('zeigt „Gefährdete Personen“ zugeklappt', async () => {
+		await render(VehicleBlock, { ...baseProps(), vehicle: makeCompleteVehicle() });
+
+		await expect
+			.element(page.getByRole('button', { name: 'Gefährdete Personen' }))
+			.toHaveAttribute('aria-expanded', 'false');
+		await expect
+			.element(page.getByRole('button', { name: 'Ausmaß der Behinderung' }))
+			.toHaveAttribute('aria-expanded', 'true');
+	});
+
+	it('übernimmt das in der Foto-Vorschau gelesene Kennzeichen ins Fahrzeug', async () => {
+		const vehicle = $state(makeCompleteVehicle({ licensePlate: '' }));
+		await render(VehicleBlock, { ...baseProps(), vehicle });
+
+		await userEvent.click(page.getByRole('button', { name: 'Foto photo-1.jpg vergrößern' }));
+		await userEvent.click(
+			page
+				.getByRole('dialog', { name: 'Foto-Vorschau' })
+				.getByRole('button', { name: 'Aus Foto lesen' })
+		);
+
+		await expect.poll(() => vehicle.licensePlate).toBe('K-XY123');
 	});
 
 	it('gibt die Auswahl wieder frei, sobald ein Foto abgewählt wird', async () => {
@@ -374,14 +768,16 @@ describe('VehicleBlock', () => {
 	});
 
 	it('zeigt Feldfehler aus dem errors-Prop an', async () => {
-		const vehicle = $state(makeCompleteVehicle());
+		const vehicle = $state(makeCompleteVehicle({ licensePlate: 'XYZ' }));
 		await render(VehicleBlock, {
 			...baseProps(),
 			vehicle,
 			errors: { licensePlate: 'Kennzeichen wirkt ungültig.' }
 		});
 
-		await expect.element(page.getByText('Kennzeichen wirkt ungültig.')).toBeInTheDocument();
+		await expect
+			.element(page.getByRole('alert').filter({ hasText: 'Kennzeichen wirkt ungültig' }))
+			.toBeInTheDocument();
 	});
 
 	it('zeigt einen geocodeWarning-Hinweis, wenn gesetzt', async () => {
@@ -440,6 +836,7 @@ describe('VehicleBlock', () => {
 		const vehicle = $state(makeCompleteVehicle());
 		await render(VehicleBlock, { ...baseProps(), vehicle });
 
+		await userEvent.click(page.getByText('Weitere Angaben zum Vorfall (optional)'));
 		const notesField = document.getElementById(`notes-${vehicle.id}`) as HTMLTextAreaElement;
 		notesField.focus();
 		await userEvent.keyboard('Zeile 1{Enter}Zeile 2');
@@ -581,6 +978,96 @@ describe('VehicleBlock', () => {
 		await expect.element(page.getByRole('button', { name: 'Fertig' })).toBeInTheDocument();
 		await expect.element(page.getByLabelText('Kennzeichen')).toBeInTheDocument();
 	});
+	it('kennzeichnet die Fotoauswahl für Screenreader als Pflichtfeld', async () => {
+		await render(VehicleBlock, { ...baseProps(), vehicle: makeCompleteVehicle() });
+
+		const heading = page.getByText('Fotos mit diesem Fahrzeug', { exact: false }).first();
+		await expect.element(heading).toMatchTextContent('(Pflichtfeld)');
+		expect(document.querySelector('p [aria-hidden="true"]')?.textContent).toBe('*');
+	});
+
+	describe('Erwähnung früherer Meldungen', () => {
+		const report = {
+			date: '2026-12-03',
+			time: '18:15',
+			location: 'Domkloster 4, 50667 Köln',
+			source: 'incident' as const
+		};
+		const finder = { find: vi.fn().mockResolvedValue([report]) };
+
+		it('behält die Einwilligung beim ersten Lauf, etwa nach dem Wiederherstellen eines Entwurfs', async () => {
+			const vehicle = $state(makeCompleteVehicle({ mentionPreviousReports: true }));
+			await render(VehicleBlock, {
+				...baseProps(),
+				get vehicle() {
+					return vehicle;
+				},
+				previousReportFinder: finder
+			});
+
+			await expect.element(page.getByRole('checkbox', { name: /Frühere Anzeigen/ })).toBeChecked();
+			expect(vehicle.mentionPreviousReports).toBe(true);
+		});
+
+		it('protokolliert einen Fehler bei der Suche und bietet dann keine Einwilligung an', async () => {
+			const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+			const failure = new Error('Historie nicht lesbar');
+			const failingFinder = { find: vi.fn().mockRejectedValue(failure) };
+			const vehicle = $state(makeCompleteVehicle());
+			await render(VehicleBlock, {
+				...baseProps(),
+				get vehicle() {
+					return vehicle;
+				},
+				previousReportFinder: failingFinder
+			});
+
+			await expect
+				.poll(() => consoleError.mock.calls.map((call) => call[0]))
+				.toContain('Frühere Meldungen konnten nicht ermittelt werden');
+			expect(consoleError).toHaveBeenCalledWith(
+				'Frühere Meldungen konnten nicht ermittelt werden',
+				failure
+			);
+			expect(page.getByRole('checkbox', { name: /Frühere Anzeigen/ }).query()).toBeNull();
+			consoleError.mockRestore();
+		});
+
+		it('setzt die Einwilligung zurück, sobald das Kennzeichen ein anderes Fahrzeug meint', async () => {
+			const vehicle = $state(makeCompleteVehicle({ mentionPreviousReports: true }));
+			await render(VehicleBlock, {
+				...baseProps(),
+				get vehicle() {
+					return vehicle;
+				},
+				previousReportFinder: finder
+			});
+			await expect.element(page.getByRole('checkbox', { name: /Frühere Anzeigen/ })).toBeChecked();
+
+			vehicle.licensePlate = 'M-XY9876';
+
+			await expect.poll(() => vehicle.mentionPreviousReports).toBe(false);
+		});
+
+		it('behält die Einwilligung, wenn sich nur die Schreibweise desselben Kennzeichens ändert', async () => {
+			const vehicle = $state(makeCompleteVehicle({ mentionPreviousReports: true }));
+			await render(VehicleBlock, {
+				...baseProps(),
+				get vehicle() {
+					return vehicle;
+				},
+				previousReportFinder: finder
+			});
+			await expect.element(page.getByRole('checkbox', { name: /Frühere Anzeigen/ })).toBeChecked();
+
+			vehicle.licensePlate = 'k ab 1234';
+			// tick() lässt den Effekt zum Zurücksetzen laufen, bevor geprüft wird.
+			await tick();
+
+			expect(vehicle.mentionPreviousReports).toBe(true);
+		});
+	});
+
 	describe('open (bindbar)', () => {
 		it('ist ohne Vorgabe aufgeklappt', async () => {
 			const vehicle = $state(makeCompleteVehicle());
@@ -634,6 +1121,59 @@ describe('VehicleBlock', () => {
 			});
 
 			await expect.poll(readOpen).toBe(true);
+		});
+
+		it('klappt eine zugeklappte Karte ohne Fotos wieder auf', async () => {
+			const vehicle = $state(makeCompleteVehicle({ photoIds: [] }));
+			await render(VehicleBlock, { ...baseProps(), vehicle, open: false });
+
+			await expect.element(page.getByRole('button', { name: 'Fertig' })).toBeInTheDocument();
+		});
+	});
+	describe('Kennzeichen in der Foto-Vorschau', () => {
+		it('zeigt in der Vorschau ein Kennzeichenfeld mit dem aktuellen Wert', async () => {
+			const vehicle = $state(makeCompleteVehicle({ licensePlate: 'K-AB1234' }));
+			await render(VehicleBlock, { ...baseProps(), vehicle });
+
+			await userEvent.click(page.getByRole('button', { name: 'Foto photo-1.jpg vergrößern' }));
+
+			const dialog = page.getByRole('dialog', { name: 'Foto-Vorschau' });
+			await expect.element(dialog.getByLabelText('Kennzeichen')).toHaveValue('K-AB1234');
+		});
+
+		it('schreibt eine Eingabe in der Vorschau normalisiert ins Fahrzeug', async () => {
+			const vehicle = $state(makeCompleteVehicle({ licensePlate: 'K-AB1234' }));
+			await render(VehicleBlock, { ...baseProps(), vehicle });
+			await userEvent.click(page.getByRole('button', { name: 'Foto photo-1.jpg vergrößern' }));
+
+			const field = page
+				.getByRole('dialog', { name: 'Foto-Vorschau' })
+				.getByLabelText('Kennzeichen');
+			await userEvent.fill(field, 'm ab 99');
+			expect(vehicle.licensePlate).toBe('M AB 99');
+			await userEvent.tab();
+
+			expect(vehicle.licensePlate).toBe('M-AB99');
+		});
+
+		it('zeigt „Aus Foto lesen“ am Formularfeld nur mit Foto und öffnet die Vorschau mit dem ersten Foto', async () => {
+			const vehicle = $state(makeCompleteVehicle());
+			await render(VehicleBlock, { ...baseProps(), vehicle });
+
+			await userEvent.click(page.getByRole('button', { name: 'Aus Foto lesen' }));
+
+			const dialog = page.getByRole('dialog', { name: 'Foto-Vorschau' });
+			await expect.element(dialog.getByLabelText('Kennzeichen')).toBeVisible();
+			await expect.element(dialog.getByRole('button', { name: 'Aus Foto lesen' })).toBeVisible();
+		});
+
+		it('bietet „Aus Foto lesen“ ohne zugeordnetes Foto nicht an', async () => {
+			const vehicle = $state(makeCompleteVehicle({ photoIds: [] }));
+			await render(VehicleBlock, { ...baseProps(), vehicle });
+
+			await expect
+				.element(page.getByRole('button', { name: 'Aus Foto lesen' }))
+				.not.toBeInTheDocument();
 		});
 	});
 });

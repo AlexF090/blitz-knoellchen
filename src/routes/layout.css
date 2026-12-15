@@ -1,6 +1,15 @@
 @import 'tailwindcss';
 
 @theme {
+	/* Abstand unter fixierten Bedienelementen am unteren Rand: eigener Abstand plus Safe-Area-Inset
+	   (Home-Indicator). Ohne Inset (Desktop, Geräte mit Home-Button) bleibt der eigene Abstand. */
+	--spacing-sheet-bottom: calc(1.5rem + env(safe-area-inset-bottom, 0px));
+	--spacing-banner-bottom: calc(0.75rem + env(safe-area-inset-bottom, 0px));
+	/* Position des Schließen-Buttons der Bildansicht: Abstand plus Safe-Area (Notch, Dynamic
+	   Island, Querformat). */
+	--spacing-viewer-top: calc(0.75rem + env(safe-area-inset-top, 0px));
+	--spacing-viewer-right: calc(0.75rem + env(safe-area-inset-right, 0px));
+
 	/* Marke / Akzent — Petrol statt Tailwind-Blue */
 	--color-primary-50: oklch(96.46% 0.0075 186.89);
 	--color-primary-100: oklch(91.68% 0.0195 184.89);
@@ -27,6 +36,10 @@
 	/* L von 42.89% auf 41% gesenkt — 42.89% ergab nur 6.90:1 gegen --color-success-bg, unter dem
 	   AAA-Zielwert 7:1 (SC 1.4.6). */
 	--color-success-fg: oklch(41% 0.0856 147.46);
+	/* Rand und Haken eines gültig ausgefüllten Felds. Kontrast gegen --color-surface 5.67:1, gegen
+	   --color-surface-sunken 5.28:1 (SC 1.4.11 verlangt 3:1). Gegen den neutralen Rand nur 1.63:1 —
+	   deshalb unterscheidet zusätzlich die Form (Haken, 2 px) den Zustand (SC 1.4.1). */
+	--color-success-indicator: oklch(50% 0.125 147.46);
 	--color-error-bg: oklch(95.47% 0.0164 22.08);
 	--color-error-fg: oklch(43.78% 0.126 28.85);
 	--color-warning-bg: oklch(96.61% 0.0188 83.06);
@@ -45,6 +58,15 @@
 	/* Textfarbe auf den *-button-Hintergründen/Install-Bannern oben — in beiden Farbmodi
 	   dunkel, kein Dark-Mode-Override nötig. */
 	--color-on-primary: oklch(100% 0 0);
+	/* Abdunkelnder Grund für Bedienelemente auf Fotos — Fotos sind in beiden Farbmodi gleich,
+	   daher kein Dark-Mode-Override. */
+	--color-photo-scrim: oklch(20% 0 0 / 0.6);
+	/* Abdunkelnder, halbtransparenter Hintergrund hinter Foto-Ansichten (Bildansicht und Lightbox):
+	   in beiden Farbmodi dunkel, die Seite dahinter scheint noch durch. */
+	--color-viewer-scrim: oklch(12% 0 0 / 0.8);
+	/* Deckender Grund direkt hinter dem Foto in der Kennzeichen-Lightbox: in beiden Farbmodi
+	   dunkel, damit Fotoränder und Verpixelung nicht gegen eine helle Fläche flimmern. */
+	--color-viewer-stage: oklch(12% 0 0);
 
 	/* Fahrzeug-Akzentfarben — zur visuellen Unterscheidung mehrerer Karten */
 	--color-vehicle-1: oklch(47.22% 0.0874 247.81);
@@ -68,6 +90,25 @@
 	   WCAG-AAA SC 1.4.8 verlangt für Blocktext mindestens das 1,5-fache der Schriftgröße. */
 	--text-xs--line-height: 1.5;
 	--text-sm--line-height: 1.55;
+}
+
+/* Mobile Schriftskala nach iOS-Vorbild: Body 17 px (lg), Sekundärtext 15 px (base), Bildunterschriften
+   13 px (sm). Die Tailwind-Variablen werden unterhalb des sm-Breakpoints (40rem) überschrieben, ab sm
+   gelten die Standardwerte. Eingaben nutzen text-lg und bleiben dadurch bei 17 px — mindestens 16 px,
+   sonst zoomt Safari beim Fokus ins Formular. Die Zeilenhöhen sind Verhältniswerte und skalieren mit. */
+@media (width < 40rem) {
+	:root {
+		--text-sm: 0.8125rem;
+		--text-base: 0.9375rem;
+		--text-lg: 1.0625rem;
+		--text-xl: 1.1875rem;
+		--text-2xl: 1.375rem;
+		--text-3xl: 1.75rem;
+	}
+
+	body {
+		font-size: var(--text-lg);
+	}
 }
 
 /* Dark Mode — dieselben Variablennamen wie oben, systemgesteuert. Da alle Komponenten
@@ -95,6 +136,8 @@
 
 		--color-success-bg: oklch(24% 0.03 145.45);
 		--color-success-fg: oklch(75% 0.09 147.46);
+		/* Kontrast gegen --color-surface 7.73:1, gegen --color-surface-sunken 8.50:1. */
+		--color-success-indicator: oklch(72% 0.15 147.46);
 		--color-error-bg: oklch(26% 0.035 22.08);
 		/* L von 75% auf 77% angehoben — vergrößert den Kontrast gegen --color-error-bg zusätzlich
 		   über die AAA-Schwelle 7:1 (vorher 6.74:1). */
@@ -134,6 +177,9 @@ html {
 }
 
 body {
+	/* viewport-fit=cover lässt die Seite im Querformat unter Notch und Kamera laufen; die seitlichen
+	   Insets halten den Inhalt davon frei. */
+	padding-inline: env(safe-area-inset-left, 0px) env(safe-area-inset-right, 0px);
 	background-color: var(--color-surface-sunken);
 	color: var(--color-ink);
 	font-family: var(--font-sans);

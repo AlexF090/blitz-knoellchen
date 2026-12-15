@@ -34,8 +34,9 @@ npm run og-image                       # Link-Vorschaubild static/og-image.png n
 - `interface` für Objektformen, `type` nur für Union/Intersection; `import type` für reine
   Typ-Importe; kein `any` ohne Begründung.
 - Farben ausschließlich als `oklch()` — kein `#hex`/`rgb()`/`hsl()`/benannte CSS-Farben. Einzige
-  Ausnahme sind die Hintergrundfarben der Icon-Erzeugung (`pwa-assets.config.ts`): Sie
-  sind Eingaben für die Bildverarbeitung, keine Styles.
+  Ausnahmen sind die Hintergrundfarben der Icon-Erzeugung (`pwa-assets.config.ts`) und die
+  synthetischen Testfotos (`scripts/generate-plate-fixture.mjs`): Sie sind Eingaben für die
+  Bildverarbeitung, keine Styles.
 - Tailwind: `size-5` statt `h-5 w-5`, wenn Höhe und Breite gleich sind.
 - Jede zusätzliche Dependency muss begründet werden — vor dem Hinzufügen prüfen, ob
   Web-Standard-APIs ausreichen.
@@ -72,6 +73,11 @@ npm run og-image                       # Link-Vorschaubild static/og-image.png n
   deshalb `wrangler dev`.
 - Imports aus `src/lib` laufen über `#lib/…` mit Dateiendung (`package.json` → `imports`), z. B.
   `#lib/validation/formSchema.ts`. Das frühere `$lib` gibt es seit SvelteKit 3 nicht mehr.
+- `static/ocr` (OCR-Worker, WASM, Sprachmodell) ist nicht eingecheckt, sondern wird von `predev`/`prebuild`
+  über `scripts/copy-ocr-assets.mjs` aus `node_modules` erzeugt. Das Plugin `requireOcrAssets` lässt
+  `vite build` ohne die Dateien scheitern; also `npm run build` statt direkt `vite build`.
+  Das Install-Skript von `tesseract.js@7.0.0` ist in `allowScripts` abgelehnt (`false`); bei einer
+  neuen Version mit `--ignore-scripts` installieren und `npm install-scripts deny tesseract.js` ausführen.
 - Der Service Worker ist in den E2E-Tests global blockiert (`playwright.config.ts`), weil
   `page.route()` seine Anfragen nicht sieht. Nur `e2e/service-worker.e2e.ts` lässt ihn zu.
 - Install-Skripte laufen nur für die versionsgenauen Einträge in `allowScripts` (`package.json`);

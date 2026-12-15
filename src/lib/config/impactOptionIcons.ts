@@ -4,6 +4,7 @@ import type { OptionIconMap } from './optionIcon';
 export const IMPAIRMENT_ICONS: OptionIconMap = {
 	'gehweg-blockiert': { kind: 'emoji', character: '🚷' },
 	'gehweg-eingeengt': { kind: 'emoji', character: '🚶' },
+	'queren-kinder-erschwert': { kind: 'emoji', character: '🚸' },
 	'ausweichen-fahrbahn': { kind: 'emoji', character: '🛣️' },
 	'radverkehr-ausweichen': { kind: 'emoji', character: '🚲' },
 	'fahrbahn-blockiert': { kind: 'emoji', character: '🚧' },

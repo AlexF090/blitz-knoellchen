@@ -17,5 +17,6 @@ export const INCIDENT_TYPE_ICONS: OptionIconMap = {
 	radweg: { kind: 'sign', src: '/signs/zeichen-237-radweg.svg' },
 	'entgegen-fahrtrichtung': { kind: 'emoji', character: '↔️' },
 	fussgaengerueberweg: { kind: 'sign', src: '/signs/zeichen-350-fussgaengerueberweg.svg' },
-	kreuzung: { kind: 'symbol', component: Merge }
+	kreuzung: { kind: 'symbol', component: Merge },
+	einfahrt: { kind: 'emoji', character: '🏠' }
 };

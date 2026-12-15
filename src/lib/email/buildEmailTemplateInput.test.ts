@@ -1,5 +1,6 @@
 import type { IncidentType } from '#lib/config/cities.ts';
 import type { ProfileFields, VehicleEntry } from '#lib/validation/formSchema.ts';
+import { CITIES } from '#lib/config/cities.ts';
 import { describe, expect, it } from 'vitest';
 import { buildEmailTemplateInput, resolveVehicleIncidentTypes } from './buildEmailTemplateInput';
 
@@ -39,12 +40,14 @@ const incidentTypes: IncidentType[] = [
 	{
 		id: 'gehweg',
 		label: 'Parken auf dem Gehweg',
-		description: 'Das Fahrzeug parkte auf dem Gehweg.'
+		description: 'Das Fahrzeug parkte auf dem Gehweg.',
+		fines: { parking: { base: 25 } }
 	},
 	{
 		id: 'halteverbot',
 		label: 'Parken im Halteverbot',
-		description: 'Das Fahrzeug parkte im Halteverbot.'
+		description: 'Das Fahrzeug parkte im Halteverbot.',
+		fines: { parking: { base: 25 } }
 	}
 ];
 
@@ -73,7 +76,7 @@ describe('buildEmailTemplateInput', () => {
 			locationHouseNumber: '4',
 			locationPostcode: '50667',
 			locationCity: 'Köln',
-			licensePlate: 'K-AB 1234',
+			licensePlate: 'K-AB1234',
 			licensePlateCountry: 'D',
 			vehicleType: 'PKW',
 			make: 'VW',
@@ -86,6 +89,19 @@ describe('buildEmailTemplateInput', () => {
 		expect(input.incidentTypes).toEqual([
 			{ label: 'Parken auf dem Gehweg', description: 'Das Fahrzeug parkte auf dem Gehweg.' }
 		]);
+	});
+
+	it('normalisiert das Kennzeichen wie der Server, damit der Mailtext übereinstimmt', () => {
+		const input = buildEmailTemplateInput({
+			profile,
+			vehicle: { ...vehicle, licensePlate: 'k ab 1234' },
+			incidentTypes,
+			photoCount: 1,
+			vehicleIndex: 1,
+			vehicleTotal: 1
+		});
+		expect(input.licensePlate).toBe('K-AB1234');
+		expect(CITIES.koeln.buildEmailBody(input).body).toContain('K-AB1234');
 	});
 
 	it('reicht vehicleIndex/vehicleTotal für mehrere Fahrzeuge durch', () => {
@@ -109,7 +125,8 @@ describe('buildEmailTemplateInput Halte-/Parkwortlaut', () => {
 		id: 'gehweg',
 		label: 'Halten/Parken auf dem Gehweg',
 		emailLabel: '{noun} auf dem Gehweg',
-		description: 'Das Fahrzeug {verb} auf dem Gehweg.'
+		description: 'Das Fahrzeug {verb} auf dem Gehweg.',
+		fines: { parking: { base: 25 } }
 	};
 	const build = (timeMode: VehicleEntry['timeMode']) =>
 		buildEmailTemplateInput({
@@ -152,7 +169,7 @@ describe('buildEmailTemplateInput Auswirkungen', () => {
 			profile,
 			vehicle: {
 				...vehicle,
-				impairmentIds: ['sicht-verdeckt', 'gehweg-blockiert', 'unbekannt'],
+				impairmentIds: ['gehweg-blockiert', 'sicht-verdeckt', 'unbekannt'],
 				endangeredPersonIds: ['radfahrende', 'kinder-schulweg'],
 				endangeredPersonsNote: 'Schule in der Nähe'
 			},
@@ -162,8 +179,8 @@ describe('buildEmailTemplateInput Auswirkungen', () => {
 			vehicleTotal: 1
 		});
 		expect(input.impairments).toEqual([
-			'Der Gehweg war vollständig blockiert.',
-			'Das Fahrzeug schränkte die Sicht für Personen ein, die die Fahrbahn queren wollten.'
+			'Das Fahrzeug schränkte die Sicht für Personen ein, die die Fahrbahn queren wollten.',
+			'Der Gehweg war vollständig blockiert.'
 		]);
 		expect(input.endangeredPersons).toEqual(['Kinder auf dem Schulweg', 'Radfahrende']);
 		expect(input.endangeredPersonsNote).toBe('Schule in der Nähe');

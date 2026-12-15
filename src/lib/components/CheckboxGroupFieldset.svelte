@@ -1,66 +1,112 @@
 <script lang="ts">
 	/**
-	 * Eine Mehrfachauswahl als Checkbox-Gruppe mit Legende, Hinweis und Fehlermeldung. Die
-	 * Fieldset-Id ist fokussierbar, damit nach einem Validierungsfehler dorthin gesprungen wird.
+	 * Eine Mehrfachauswahl als auf- und zuklappbare Checkbox-Gruppe mit Legende, Hinweis und
+	 * Fehlermeldung. Zugeklappt zeigt sie die gewählten Optionen schreibgeschützt. Die Fieldset-Id
+	 * ist fokussierbar, damit nach einem Validierungsfehler dorthin gesprungen wird.
 	 */
-	import type { ImpactOption } from '#lib/config/impactOptions.ts';
 	import type { OptionIconMap } from '#lib/config/optionIcon.ts';
-	import OptionIcon from './OptionIcon.svelte';
 	import { fieldErrorBase } from '#lib/ui/inputStyles.ts';
 	import { toggleId } from '#lib/validation/toggleId.ts';
+	import Checkbox from './Checkbox.svelte';
+	import CollapsibleFieldset from './CollapsibleFieldset.svelte';
+	import OptionIcon from './OptionIcon.svelte';
+
+	/** Eine auswählbare Option; Verstoßarten und Behinderungs-Optionen erfüllen beide die Form. */
+	interface CheckboxOption {
+		id: string;
+		label: string;
+	}
 
 	interface Props {
 		legend: string;
 		hint?: string;
-		options: ImpactOption[];
+		/** Hervorgehobener Hinweis unter `hint`, z. B. eine rechtliche Einordnung der Auswahl. */
+		notice?: string;
+		required?: boolean;
+		options: CheckboxOption[];
 		selectedIds: string[];
 		/** Basis für Fieldset-Id und Fehler-Id; muss zum Schlüssel in `fieldOrder.ts` passen. */
 		idPrefix: string;
 		error?: string;
 		/** Optionales Orientierungs-Icon je Options-id. */
 		icons?: OptionIconMap;
+		/** Startet zugeklappt, z. B. für selten genutzte Gruppen; aufklappen bleibt möglich. */
+		initiallyCollapsed?: boolean;
+		/** Optionaler Zusatz je Options-id, rechts neben dem Label (z. B. ungefähres Bußgeld). */
+		optionHints?: Record<string, string>;
 	}
 
 	let {
 		legend,
 		hint,
+		notice,
+		required = false,
 		options,
 		selectedIds = $bindable(),
 		idPrefix,
 		error,
-		icons = {}
+		icons = {},
+		initiallyCollapsed = false,
+		optionHints = {}
 	}: Props = $props();
 
 	const describedBy = $derived(
-		[hint ? `${idPrefix}-hint` : undefined, error ? `${idPrefix}-error` : undefined]
+		[
+			hint ? `${idPrefix}-hint` : undefined,
+			notice ? `${idPrefix}-notice` : undefined,
+			error ? `${idPrefix}-error` : undefined
+		]
 			.filter(Boolean)
 			.join(' ') || undefined
 	);
+
+	const selectedOptions = $derived(options.filter((option) => selectedIds.includes(option.id)));
 </script>
 
-<fieldset
+<CollapsibleFieldset
+	{legend}
+	{required}
 	id={idPrefix}
-	tabindex="-1"
-	aria-describedby={describedBy}
-	class="mt-3 rounded-control border border-border p-3"
+	{describedBy}
+	hasError={Boolean(error)}
+	open={!initiallyCollapsed}
 >
-	<legend class="px-1 text-lg font-medium text-ink">{legend}</legend>
 	{#if hint}<p id="{idPrefix}-hint" class="text-base text-ink-muted">{hint}</p>{/if}
+	{#if notice}<p id="{idPrefix}-notice" class="mt-1 text-base text-error-fg">{notice}</p>{/if}
 	<div class="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-2">
 		{#each options as option (option.id)}
 			{@const icon = icons[option.id]}
-			<label class="flex cursor-pointer items-center gap-2 py-2.5 text-lg text-ink">
-				<input
-					type="checkbox"
+			<label class="flex cursor-pointer items-center gap-2 py-2.25 text-lg text-ink sm:py-2.5">
+				<Checkbox
 					checked={selectedIds.includes(option.id)}
 					onchange={(event) =>
 						(selectedIds = toggleId(selectedIds, option.id, event.currentTarget.checked))}
-					class="size-4 shrink-0 rounded border-border"
 				/>
 				{#if icon}<OptionIcon {icon} />{/if}
-				{option.label}
+				<span class="flex flex-col">
+					{option.label}
+					{#if optionHints[option.id]}
+						<span class="text-base text-ink-muted">{optionHints[option.id]}</span>
+					{/if}
+				</span>
 			</label>
 		{/each}
 	</div>
 	{#if error}<p id="{idPrefix}-error" role="alert" class={fieldErrorBase}>{error}</p>{/if}
-</fieldset>
+
+	{#snippet summary()}
+		{#if selectedOptions.length > 0}
+			<ul class="flex flex-col gap-2 py-1 text-lg text-ink" aria-label="Ausgewählt">
+				{#each selectedOptions as option (option.id)}
+					{@const icon = icons[option.id]}
+					<li class="flex items-center gap-2">
+						{#if icon}<OptionIcon {icon} />{/if}
+						{option.label}
+					</li>
+				{/each}
+			</ul>
+		{:else}
+			<p class="py-1 text-lg text-ink-muted">Keine Auswahl</p>
+		{/if}
+	{/snippet}
+</CollapsibleFieldset>

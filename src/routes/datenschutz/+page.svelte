@@ -76,6 +76,11 @@
 				Zeit auch direkt am versendeten Beweisfoto nachvollziehen lassen. Dieser gesamte Vorgang
 				läuft ausschließlich auf deinem Gerät; das Originalfoto verlässt es an dieser Stelle nicht.
 			</p>
+			<p class="mt-2">
+				Wenn du „Aus Foto lesen“ nutzt, liest eine Texterkennung das Kennzeichen ebenfalls
+				ausschließlich in deinem Browser aus dem sichtbaren Bildausschnitt; das Foto wird dafür
+				nicht hochgeladen und nicht an Dritte übertragen.
+			</p>
 		</section>
 
 		<section>
@@ -138,20 +143,31 @@
 			<h2>6. Lokale Speicherung auf deinem Gerät</h2>
 			<p>
 				Damit du bereits versendete Anzeigen nachschlagen kannst, speichert die App in der Historie
-				ein komprimiertes Vorschaubild sowie die Eckdaten der Anzeige lokal in der
+				ein komprimiertes Vorschaubild sowie alle Angaben zum Vorfall (Tatzeit, Tatort, Fahrzeug,
+				Verstöße, Notizen) samt dem versendeten E-Mail-Text lokal in der
 				<em>IndexedDB</em> deines Browsers – nicht auf einem Server. Dein Name, deine Anschrift,
 				E-Mail-Adresse und ggf. Telefonnummer werden zusätzlich als Profil in derselben
 				<em>IndexedDB</em> hinterlegt, damit das Formular beim nächsten Öffnen automatisch
 				vorausgefüllt ist. Ein noch nicht abgesendeter Formularentwurf wird ebenfalls lokal in der
 				<em>IndexedDB</em>
 				zwischengespeichert, bis du ihn absendest oder verwirfst, höchstens aber sieben Tage. Er umfasst
-				die Formularinhalte, die Fotos und den Ansichtszustand (zugeklappte Karten, Scrollposition). Beim
+				die Formularinhalte, die Fotos und den Ansichtszustand (zugeklappte Karten, Scrollposition). Hast
+				du ein Foto verpixelt, bleibt zusätzlich die unverpixelte Fassung im Entwurf, damit du die Verpixelung
+				bis zum Absenden aufheben kannst; versendet wird nur die verpixelte Fassung, und das Original
+				wird nach dem Absenden, beim Entfernen des Fotos oder beim Verwerfen des Entwurfs gelöscht. Beim
 				Öffnen der App wirst du gefragt, ob du den Entwurf fortsetzen oder verwerfen möchtest.
 			</p>
 			<p class="mt-2">
 				Diese Daten verlassen dein Gerät nicht von selbst und werden ausschließlich beim Absenden
 				einer Anzeige (siehe Abschnitt 5) übertragen. Du kannst sie jederzeit über die
 				Browser-Einstellungen (Website-Daten löschen) oder durch Deinstallation der App entfernen.
+			</p>
+			<p class="mt-2">
+				Über „Sicherung &amp; Abgleich“ in der Historie kannst du Historie und Profil als Datei
+				exportieren, z. B. um sie auf ein anderes Gerät zu übertragen. Diese Sicherungsdatei enthält
+				deine persönlichen Daten und Fotos unverschlüsselt. Sie wird nicht an den Betreiber
+				übertragen, sondern liegt dort, wo du sie ablegst (etwa in iCloud Drive), und damit in
+				deiner Verantwortung.
 			</p>
 		</section>
 
@@ -271,7 +287,7 @@
 			<h2>12. Änderungen dieser Datenschutzerklärung</h2>
 			<p>
 				Diese Datenschutzerklärung wird bei Bedarf angepasst, wenn sich die Datenverarbeitung in der
-				App ändert. Stand: November 2026.
+				App ändert. Stand: Dezember 2026.
 			</p>
 		</section>
 	</div>

@@ -1,5 +1,5 @@
 import { Bike } from '@lucide/svelte';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 import type { ImpactOption } from '#lib/config/impactOptions.ts';
@@ -19,6 +19,10 @@ const baseProps = () => ({
 });
 
 describe('CheckboxGroupFieldset', () => {
+	afterEach(() => {
+		vi.unstubAllGlobals();
+	});
+
 	it('rendert eine Gruppe mit Legende und beschrifteten Checkboxen', async () => {
 		await render(CheckboxGroupFieldset, baseProps());
 
@@ -43,6 +47,15 @@ describe('CheckboxGroupFieldset', () => {
 
 		await userEvent.click(checkbox);
 		await expect.element(checkbox).not.toBeChecked();
+	});
+
+	it('zeigt den Hinweis und verknüpft ihn per aria-describedby mit der Gruppe', async () => {
+		await render(CheckboxGroupFieldset, { ...baseProps(), notice: 'Nur bei konkreter Gefahr.' });
+
+		await expect.element(page.getByText('Nur bei konkreter Gefahr.')).toBeInTheDocument();
+		await expect
+			.element(page.getByRole('group', { name: 'Auswahl' }))
+			.toHaveAttribute('aria-describedby', 'testIds-vehicle-1-hint testIds-vehicle-1-notice');
 	});
 
 	it('verknüpft die Fehlermeldung per aria-describedby mit der Gruppe', async () => {
@@ -95,7 +108,100 @@ describe('CheckboxGroupFieldset', () => {
 
 		await expect.element(page.getByRole('checkbox', { name: 'Option A' })).toBeInTheDocument();
 		const labels = container.querySelectorAll('label');
-		expect(labels[0].querySelector('[aria-hidden="true"] svg')).not.toBeNull();
-		expect(labels[1].querySelector('svg')).toBeNull();
+		// Das Häkchen der Checkbox ist selbst ein SVG; die Option-Icon-Hülle gibt es nur mit Eintrag.
+		expect(labels[0].querySelector('span[aria-hidden="true"] svg')).not.toBeNull();
+		expect(labels[1].querySelector('span[aria-hidden="true"] svg')).toBeNull();
+	});
+
+	it('zeigt zugeklappt die Auswahl schreibgeschützt und klappt per Legende wieder auf', async () => {
+		await render(CheckboxGroupFieldset, { ...baseProps(), selectedIds: ['b'] });
+		const toggle = page.getByRole('button', { name: 'Auswahl' });
+		await expect.element(toggle).toHaveAttribute('aria-expanded', 'true');
+
+		await userEvent.click(toggle);
+
+		await expect.element(toggle).toHaveAttribute('aria-expanded', 'false');
+		await expect.element(page.getByRole('checkbox')).not.toBeInTheDocument();
+		await expect
+			.element(page.getByRole('list', { name: 'Ausgewählt' }))
+			.toHaveTextContent('Option B');
+
+		await userEvent.click(toggle);
+
+		await expect.element(page.getByLabelText('Option B')).toBeChecked();
+	});
+
+	it('startet mit initiallyCollapsed zugeklappt und lässt sich aufklappen', async () => {
+		await render(CheckboxGroupFieldset, { ...baseProps(), initiallyCollapsed: true });
+		const toggle = page.getByRole('button', { name: 'Auswahl' });
+
+		await expect.element(toggle).toHaveAttribute('aria-expanded', 'false');
+		await expect.element(page.getByText('Keine Auswahl')).toBeInTheDocument();
+
+		await userEvent.click(toggle);
+		await expect.element(toggle).toHaveAttribute('aria-expanded', 'true');
+		await expect.element(page.getByLabelText('Option A')).toBeInTheDocument();
+	});
+
+	it('nennt zugeklappt ohne Auswahl „Keine Auswahl“', async () => {
+		await render(CheckboxGroupFieldset, baseProps());
+
+		await userEvent.click(page.getByRole('button', { name: 'Auswahl' }));
+
+		await expect.element(page.getByText('Keine Auswahl')).toBeInTheDocument();
+	});
+
+	it('klappt bei einem Fehler auf', async () => {
+		const props = $state({ ...baseProps(), error: undefined as string | undefined });
+		await render(CheckboxGroupFieldset, props);
+		await userEvent.click(page.getByRole('button', { name: 'Auswahl' }));
+		await expect.element(page.getByRole('checkbox')).not.toBeInTheDocument();
+
+		props.error = 'Bitte auswählen.';
+
+		await expect.element(page.getByLabelText('Option A')).toBeInTheDocument();
+		await expect.element(page.getByText('Bitte auswählen.')).toBeInTheDocument();
+	});
+
+	it('animiert das Auf- und Zuklappen', async () => {
+		await render(CheckboxGroupFieldset, baseProps());
+		const content = document.getElementById(
+			page
+				.getByRole('button', { name: /^Auswahl/ })
+				.element()
+				.getAttribute('aria-controls') ?? ''
+		);
+
+		await userEvent.click(page.getByRole('button', { name: /^Auswahl/ }));
+
+		expect(content?.getAnimations()).toHaveLength(1);
+	});
+
+	it('klappt bei reduzierter Bewegung ohne Animation', async () => {
+		vi.stubGlobal(
+			'matchMedia',
+			vi.fn((query: string) => ({
+				matches: query.includes('prefers-reduced-motion'),
+				media: query,
+				onchange: null,
+				addListener: vi.fn(),
+				removeListener: vi.fn(),
+				addEventListener: vi.fn(),
+				removeEventListener: vi.fn(),
+				dispatchEvent: vi.fn()
+			}))
+		);
+		await render(CheckboxGroupFieldset, baseProps());
+		const content = document.getElementById(
+			page
+				.getByRole('button', { name: /^Auswahl/ })
+				.element()
+				.getAttribute('aria-controls') ?? ''
+		);
+
+		await userEvent.click(page.getByRole('button', { name: /^Auswahl/ }));
+
+		await expect.element(page.getByText('Keine Auswahl')).toBeVisible();
+		expect(content?.getAnimations()).toHaveLength(0);
 	});
 });

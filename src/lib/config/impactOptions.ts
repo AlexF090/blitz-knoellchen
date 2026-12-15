@@ -10,15 +10,25 @@ export interface ImpactOption {
 /** Ausmaß der Behinderung; `emailText` ist jeweils ein vollständiger Satz. */
 export const IMPAIRMENT_OPTIONS: ImpactOption[] = [
 	{
-		id: 'gehweg-blockiert',
-		label: 'Gehweg vollständig blockiert',
-		emailText: 'Der Gehweg war vollständig blockiert.'
+		id: 'queren-kinder-erschwert',
+		label: 'Kindern wurde auf dem Schulweg das Queren der Fahrbahn erschwert',
+		emailText: 'Das Fahrzeug erschwerte Kindern auf dem Schulweg das Queren der Fahrbahn.'
+	},
+	{
+		id: 'sicht-verdeckt',
+		label: 'Sicht beim Queren der Fahrbahn eingeschränkt',
+		emailText: 'Das Fahrzeug schränkte die Sicht für Personen ein, die die Fahrbahn queren wollten.'
 	},
 	{
 		id: 'gehweg-eingeengt',
 		label: 'Gehweg stark eingeengt',
 		emailText:
 			'Der Gehweg war so stark eingeengt, dass ein Passieren nur eingeschränkt möglich war.'
+	},
+	{
+		id: 'gehweg-blockiert',
+		label: 'Gehweg vollständig blockiert',
+		emailText: 'Der Gehweg war vollständig blockiert.'
 	},
 	{
 		id: 'ausweichen-fahrbahn',
@@ -36,11 +46,6 @@ export const IMPAIRMENT_OPTIONS: ImpactOption[] = [
 		emailText: 'Die Fahrbahn war blockiert, Fahrzeuge kamen nicht mehr durch.'
 	},
 	{
-		id: 'sicht-verdeckt',
-		label: 'Sicht beim Queren der Fahrbahn eingeschränkt',
-		emailText: 'Das Fahrzeug schränkte die Sicht für Personen ein, die die Fahrbahn queren wollten.'
-	},
-	{
 		id: 'rettungsweg-blockiert',
 		label: 'Rettungsweg oder Feuerwehrzufahrt blockiert',
 		emailText: 'Ein Rettungsweg bzw. eine Feuerwehrzufahrt war blockiert.'
@@ -51,6 +56,14 @@ export const IMPAIRMENT_OPTIONS: ImpactOption[] = [
 		emailText: 'Der Bus- bzw. Bahnverkehr wurde behindert.'
 	}
 ];
+
+/**
+ * Hinweis bei den gefährdeten Personen, wann eine Gefährdung im Sinne des Bußgeldkatalogs vorliegt.
+ */
+// Der Katalog verlangt eine konkrete Gefährdung durch dieses Fahrzeug; die bloße Anwesenheit
+// einer Personengruppe begründet nur eine abstrakte Gefahr und damit keinen Aufschlag.
+export const ENDANGERMENT_NOTICE =
+	'Nur ankreuzen, wenn es zu einer konkreten Gefahrensituation kam – bitte unten beschreiben.';
 
 /** Gefährdete Personen; `emailText` ist jeweils eine Nominalphrase für eine Aufzählung. */
 export const ENDANGERED_PERSON_OPTIONS: ImpactOption[] = [

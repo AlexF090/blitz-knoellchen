@@ -7,9 +7,13 @@
 	import { triggerHaptic } from '#lib/haptics/vibrate.ts';
 	import { fieldErrorBase } from '#lib/ui/inputStyles.ts';
 	import type { VehicleEntry, VehicleErrors } from '#lib/validation/formSchema.ts';
+	import { validateVehicleFields } from '#lib/validation/formSchema.ts';
+	import { buildLocationSummaryRows } from '#lib/report/vehicleSummary.ts';
 	import AddressAutocomplete from './AddressAutocomplete.svelte';
+	import CollapsibleFieldset from './CollapsibleFieldset.svelte';
 	import FormField from './FormField.svelte';
 	import SegmentedControl from './SegmentedControl.svelte';
+	import SummaryList from './SummaryList.svelte';
 
 	interface Props {
 		vehicle: VehicleEntry;
@@ -19,6 +23,19 @@
 	}
 
 	let { vehicle = $bindable(), errors, geocodeWarning }: Props = $props();
+
+	// Die Regeln stehen nur in `validateVehicleFields`; die Felder lesen daraus ihren Live-Zustand.
+	const liveErrors = $derived(validateVehicleFields(vehicle));
+
+	const LOCATION_ERROR_FIELDS = [
+		'timeMode',
+		'date',
+		'time',
+		'endTime',
+		'locationStreet',
+		'locationPostcode',
+		'locationCity'
+	] as const;
 
 	/** Schaltet zwischen Zeitraum (Parkverstoß) und Einzelzeitpunkt (Halteverstoß) um. */
 	const selectTimeMode = (mode: VehicleEntry['timeMode']) => {
@@ -30,9 +47,11 @@
 	};
 </script>
 
-<fieldset class="mt-3 rounded-control border border-border p-3">
-	<legend class="px-1 text-lg font-medium text-ink">Tatort</legend>
-
+<CollapsibleFieldset
+	legend="Tatort"
+	required
+	hasError={LOCATION_ERROR_FIELDS.some((field) => errors?.[field]) || Boolean(geocodeWarning)}
+>
 	<!-- Fokussierbar, damit ein Validierungsfehler am Zeitmodus hierher springt. -->
 	<fieldset
 		id="timeMode-{vehicle.id}"
@@ -78,6 +97,9 @@
 			type="date"
 			required
 			error={errors?.date}
+			liveError={liveErrors.date}
+			liveValidation
+			commitOnChange
 			bind:value={vehicle.date}
 		/>
 		<FormField
@@ -86,6 +108,9 @@
 			type="time"
 			required
 			error={errors?.time}
+			liveError={liveErrors.time}
+			liveValidation
+			commitOnChange
 			bind:value={vehicle.time}
 		/>
 		{#if vehicle.timeMode === 'parkverstoss'}
@@ -95,35 +120,43 @@
 				type="time"
 				required
 				error={errors?.endTime}
+				liveError={liveErrors.endTime}
+				liveValidation
+				commitOnChange
 				bind:value={vehicle.endTime}
 			/>
 		{/if}
 	</div>
-	<div class="mt-2 grid grid-cols-[2fr_1fr] gap-3">
+	<div class="mt-2 grid grid-cols-[1fr_7rem] gap-3">
 		<AddressAutocomplete
 			id="locationStreet-{vehicle.id}"
 			label="Straße"
 			required
 			error={errors?.locationStreet}
+			liveError={liveErrors.locationStreet}
+			liveValidation
 			bind:value={vehicle.locationStreet}
 			onSelect={(suggestion) => applyAddressSuggestion(vehicle, suggestion, true)}
 		/>
 		<FormField
 			id="locationHouseNumber-{vehicle.id}"
 			label="Hausnr."
+			liveValidation
 			bind:value={vehicle.locationHouseNumber}
 		/>
 	</div>
 	{#if geocodeWarning}<p role="status" class="mt-1 text-lg text-warning-fg">
 			{geocodeWarning}
 		</p>{/if}
-	<div class="mt-2 grid grid-cols-[1fr_2fr] gap-3">
+	<div class="mt-2 grid grid-cols-[7rem_1fr] gap-3">
 		<FormField
 			id="locationPostcode-{vehicle.id}"
 			label="PLZ"
 			required
 			inputmode="numeric"
 			error={errors?.locationPostcode}
+			liveError={liveErrors.locationPostcode}
+			liveValidation
 			bind:value={vehicle.locationPostcode}
 		/>
 		<FormField
@@ -131,7 +164,16 @@
 			label="Ort"
 			required
 			error={errors?.locationCity}
+			liveError={liveErrors.locationCity}
+			liveValidation
 			bind:value={vehicle.locationCity}
 		/>
 	</div>
-</fieldset>
+
+	{#snippet summary()}
+		<SummaryList
+			rows={buildLocationSummaryRows(vehicle)}
+			class="flex flex-col gap-2 py-1 text-lg"
+		/>
+	{/snippet}
+</CollapsibleFieldset>

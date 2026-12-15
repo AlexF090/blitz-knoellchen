@@ -8,10 +8,12 @@
 		buildEmailTemplateInput,
 		resolveVehicleIncidentTypes
 	} from '#lib/email/buildEmailTemplateInput.ts';
+	import type { PreviousReport } from '#lib/history/previousReport.ts';
 	import { blobSrc } from '#lib/photo/blobSrc.ts';
 	import { buttonSecondary } from '#lib/ui/buttonStyles.ts';
 	import type { PhotoEntry, ProfileFields, VehicleEntry } from '#lib/validation/formSchema.ts';
 	import ConfirmDialog from './ConfirmDialog.svelte';
+	import PhotoViewer, { type ViewerPhoto } from './PhotoViewer.svelte';
 
 	interface Props {
 		/** Wird per `bind:this` gesetzt; darüber öffnet der Aufrufer den Dialog. */
@@ -24,6 +26,8 @@
 		city: City;
 		profile: ProfileFields;
 		recipientEmail: string;
+		/** Frühere Meldungen zum Fahrzeug; die E-Mail nennt sie nur mit Opt-in des Melders. */
+		previousReports?: PreviousReport[];
 		/**
 		 * Leer = alle Pflichtfelder ausgefüllt; sonst wird statt der Vorschau aufgelistet, was
 		 * fehlt.
@@ -40,6 +44,7 @@
 		city,
 		profile,
 		recipientEmail,
+		previousReports = [],
 		missingFieldMessages
 	}: Props = $props();
 
@@ -48,6 +53,9 @@
 			.map((id) => pool.find((p) => p.id === id))
 			.filter((photo): photo is PhotoEntry => photo !== undefined)
 	);
+
+	let viewerPhoto = $state<ViewerPhoto | null>(null);
+	let viewerOrigin = $state<HTMLElement | null>(null);
 
 	const email = $derived.by(() => {
 		if (missingFieldMessages.length > 0) return null;
@@ -58,7 +66,8 @@
 				incidentTypes: resolveVehicleIncidentTypes(city, vehicle),
 				photoCount: vehicle.photoIds.length,
 				vehicleIndex: index + 1,
-				vehicleTotal: total
+				vehicleTotal: total,
+				previousReports: vehicle.mentionPreviousReports ? previousReports : []
 			})
 		);
 	});
@@ -94,24 +103,41 @@
 			</div>
 			<div>
 				<p class="text-base font-medium text-ink-muted">Nachricht</p>
-				<pre
-					class="mt-1 max-h-64 overflow-y-auto rounded-control border border-border bg-surface-sunken p-2 text-base whitespace-pre-wrap text-ink">{email.body}</pre>
-			</div>
-			{#if photos.length > 0}
-				<div>
-					<p class="text-base font-medium text-ink-muted">Anhang</p>
-					<div class="mt-1 flex flex-wrap gap-2">
-						{#each photos as photo, photoIndex (photo.id)}
-							<img
-								{@attach blobSrc(photo.blob)}
-								alt="Beweisfoto {photoIndex + 1} von {photos.length}"
-								loading="lazy"
-								class="max-h-48 w-auto max-w-full rounded-control border border-border object-contain"
-							/>
-						{/each}
-					</div>
+				<!-- Text und Fotos in einem Rahmen mit dem Abstand aus withAttachmentSpacing, so wie
+				     Apple Mail die Anhänge unter dem Text zeigt. -->
+				<div
+					class="mt-1 max-h-[50dvh] overflow-y-auto rounded-control border border-border bg-surface-sunken p-2"
+				>
+					<pre class="text-base whitespace-pre-wrap text-ink">{email.body}</pre>
+					{#if photos.length > 0}
+						<ul class="mt-12 grid grid-cols-2 gap-2" aria-label="Anhänge">
+							{#each photos as photo, photoIndex (photo.id)}
+								<li>
+									<button
+										type="button"
+										onclick={(event) => {
+											viewerOrigin = event.currentTarget;
+											viewerPhoto = {
+												blob: photo.blob,
+												alt: `Beweisfoto ${photoIndex + 1} von ${photos.length}`
+											};
+										}}
+										aria-label="Beweisfoto {photoIndex + 1} von {photos.length} vergrößern"
+										class="block w-full overflow-hidden rounded-control border border-border"
+									>
+										<img
+											{@attach blobSrc(photo.blob)}
+											alt=""
+											loading="lazy"
+											class="aspect-4/3 w-full object-cover"
+										/>
+									</button>
+								</li>
+							{/each}
+						</ul>
+					{/if}
 				</div>
-			{/if}
+			</div>
 		</div>
 	{/if}
 	{#snippet actions()}
@@ -120,3 +146,5 @@
 		</button>
 	{/snippet}
 </ConfirmDialog>
+
+<PhotoViewer photo={viewerPhoto} origin={viewerOrigin} onClose={() => (viewerPhoto = null)} />

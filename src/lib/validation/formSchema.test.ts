@@ -7,6 +7,7 @@ import {
 	validateProfileFields,
 	validateReportForm,
 	validateVehicle,
+	validateVehicleFields,
 	type PhotoEntry,
 	type ProfileFields,
 	type ReportFormData,
@@ -277,7 +278,7 @@ describe('validateReportForm', () => {
 		const data = makeValidData();
 		data.vehicles[0].make = '';
 		const errors = validateReportForm(data);
-		expect(errors.vehicles?.[0].make).toBeDefined();
+		expect(errors.vehicles?.[0].make).toBe('Bitte Marke wählen (oder „Unbekannt“).');
 	});
 
 	it('akzeptiert "Unbekannt" als Marke', () => {
@@ -321,6 +322,37 @@ describe('validateReportForm', () => {
 		data.vehicles[0].vehicleType = vehicleType;
 		const errors = validateReportForm(data);
 		expect(errors.vehicles?.[0].vehicleType).toBeUndefined();
+	});
+});
+
+describe('validateVehicleFields', () => {
+	it('meldet die Foto-Zuordnung nicht, validateVehicle ergänzt sie', () => {
+		const vehicle = makeVehicle({}, []);
+
+		expect(validateVehicleFields(vehicle).photoIds).toBeUndefined();
+		expect(validateVehicle(vehicle, []).photoIds).toBe(
+			'Bitte mindestens ein Foto für dieses Fahrzeug auswählen.'
+		);
+	});
+
+	it('prüft das Kennzeichen bei leerem Land nach deutschem Schema', () => {
+		const vehicle = makeVehicle({ licensePlate: 'XYZ', licensePlateCountry: '' }, []);
+
+		expect(validateVehicleFields(vehicle).licensePlate).toBeDefined();
+		expect(validateVehicleFields(vehicle).licensePlateCountry).toBeUndefined();
+	});
+
+	it('liefert dieselben Feldfehler wie validateVehicle ohne Foto-Fehler', () => {
+		const vehicle = makeVehicle({ licensePlate: 'XYZ', locationPostcode: '12' }, []);
+		const errorsWithoutPhotos = { ...validateVehicle(vehicle, []), photoIds: undefined };
+
+		expect({ ...validateVehicleFields(vehicle), photoIds: undefined }).toEqual(errorsWithoutPhotos);
+	});
+
+	it('prüft eine ungültige Foto-Zuordnung gegen den Foto-Pool', () => {
+		const vehicle = makeVehicle({ photoIds: ['unbekannt'] }, []);
+
+		expect(validateVehicle(vehicle, []).photoIds).toBe('Ungültige Foto-Zuordnung.');
 	});
 });
 
@@ -415,6 +447,20 @@ describe('validateVehicle: Freitexte', () => {
 	);
 });
 
+describe('validateVehicle: Länderkennzeichen', () => {
+	it.each(['D', 'NL', 'CH', 'GBM', 'de', ''])('akzeptiert „%s“', (country) => {
+		const vehicle = makeVehicle({ licensePlateCountry: country }, []);
+		expect(validateVehicle(vehicle, []).licensePlateCountry).toBeUndefined();
+	});
+
+	it.each(['ABCD', 'D1', 'N-L', 'Ö'])('lehnt „%s“ ab', (country) => {
+		const vehicle = makeVehicle({ licensePlateCountry: country, licensePlate: 'AB 123' }, []);
+		expect(validateVehicle(vehicle, []).licensePlateCountry).toBe(
+			'Länderkennzeichen: 1 bis 3 Buchstaben (z. B. D, NL, CH).'
+		);
+	});
+});
+
 describe('normalizeLicensePlate', () => {
 	it.each([
 		['K-AB 1234', 'K-AB1234'],
@@ -427,6 +473,10 @@ describe('normalizeLicensePlate', () => {
 		expect(normalizeLicensePlate(input, 'D')).toBe(expected);
 	});
 
+	it('behandelt ein leeres Land als Deutschland', () => {
+		expect(normalizeLicensePlate('k-ab 1234', '')).toBe('K-AB1234');
+	});
+
 	it.each(['D', 'DE'])(
 		'gibt nicht-parsbare deutsche Eingaben getrimmt und großgeschrieben zurück (Land "%s")',
 		(country) => {
@@ -436,8 +486,7 @@ describe('normalizeLicensePlate', () => {
 
 	it.each([
 		['NL', ' xx-99-zz ', 'XX-99-ZZ'],
-		['GB', 'ab12 cde', 'AB12 CDE'],
-		['', 'k-ab 1234', 'K-AB 1234']
+		['GB', 'ab12 cde', 'AB12 CDE']
 	])(
 		'formt ausländische Kennzeichen nur um (kein deutsches Schema): Land "%s"',
 		(country, input, expected) => {

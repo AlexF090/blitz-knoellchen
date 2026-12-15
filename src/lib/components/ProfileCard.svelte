@@ -29,6 +29,9 @@
 		onPersist
 	}: Props = $props();
 
+	// Die Regeln stehen nur in `validateProfileFields`; die Felder lesen daraus ihren Live-Zustand.
+	const liveErrors = $derived(validateProfileFields(form));
+
 	/** Validiert die Profilfelder und wechselt nur bei fehlerfreier Eingabe in den Lese-Modus. */
 	const onSave = async () => {
 		const profileErrors = validateProfileFields(form);
@@ -63,6 +66,8 @@
 					required
 					autocompleteAttr="given-name"
 					error={errors.firstName}
+					liveError={liveErrors.firstName}
+					liveValidation
 					bind:value={form.firstName}
 					onblur={onPersist}
 				/>
@@ -72,6 +77,8 @@
 					required
 					autocompleteAttr="family-name"
 					error={errors.lastName}
+					liveError={liveErrors.lastName}
+					liveValidation
 					bind:value={form.lastName}
 					onblur={onPersist}
 				/>
@@ -85,6 +92,8 @@
 					autocompleteAttr="address-line1"
 					placeholder="z. B. Musterstraße 12"
 					error={errors.addressStreet}
+					liveError={liveErrors.addressStreet}
+					liveValidation
 					bind:value={form.addressStreet}
 					onBlur={onPersist}
 					onSelect={(suggestion) => {
@@ -97,7 +106,7 @@
 				/>
 			</div>
 
-			<div class="mt-3 grid grid-cols-[1fr_2fr] gap-3">
+			<div class="mt-3 grid grid-cols-[7rem_1fr] gap-3">
 				<FormField
 					id="addressPostcode"
 					label="PLZ"
@@ -105,6 +114,8 @@
 					inputmode="numeric"
 					autocompleteAttr="postal-code"
 					error={errors.addressPostcode}
+					liveError={liveErrors.addressPostcode}
+					liveValidation
 					bind:value={form.addressPostcode}
 					onblur={onPersist}
 				/>
@@ -114,6 +125,8 @@
 					required
 					autocompleteAttr="address-level2"
 					error={errors.addressCity}
+					liveError={liveErrors.addressCity}
+					liveValidation
 					bind:value={form.addressCity}
 					onblur={onPersist}
 				/>
@@ -128,6 +141,8 @@
 					autocompleteAttr="email"
 					spellcheck={false}
 					error={errors.email}
+					liveError={liveErrors.email}
+					liveValidation
 					bind:value={form.email}
 					onblur={onPersist}
 				/>
@@ -140,6 +155,7 @@
 					type="tel"
 					autocompleteAttr="tel"
 					placeholder="z. B. 0221 12345678"
+					liveValidation
 					bind:value={form.phone}
 					onblur={onPersist}
 				/>

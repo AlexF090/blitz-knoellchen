@@ -2,7 +2,7 @@ import type { ReportFormData, VehicleEntry } from './formSchema';
 
 /**
  * Erzeugt ein leeres Fahrzeug mit den Formular-Defaults (Nationalitätszeichen „D",
- * Marke „Unbekannt", Halteverstoß).
+ * Halteverstoß). Die Marke startet leer, damit sie bewusst gewählt wird.
  */
 export const createEmptyVehicle = (id: string = crypto.randomUUID()): VehicleEntry => ({
 	id,
@@ -10,7 +10,7 @@ export const createEmptyVehicle = (id: string = crypto.randomUUID()): VehicleEnt
 	licensePlate: '',
 	licensePlateCountry: 'D',
 	vehicleType: '',
-	make: 'Unbekannt',
+	make: '',
 	color: '',
 	incidentTypeIds: [],
 	notes: '',
@@ -23,7 +23,8 @@ export const createEmptyVehicle = (id: string = crypto.randomUUID()): VehicleEnt
 	locationStreet: '',
 	locationHouseNumber: '',
 	locationPostcode: '',
-	locationCity: ''
+	locationCity: '',
+	mentionPreviousReports: false
 });
 
 /** Erzeugt ein leeres Anzeigen-Formular, noch ohne Fahrzeuge und Fotos. */

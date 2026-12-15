@@ -55,6 +55,7 @@ const makeVehicle = (overrides: Partial<VehicleEntry> = {}): VehicleEntry => ({
 	locationHouseNumber: '4',
 	locationPostcode: '50667',
 	locationCity: 'Köln',
+	mentionPreviousReports: false,
 	...overrides
 });
 
@@ -457,6 +458,54 @@ describe('draft', () => {
 			await saveDraftOf([makeVehicle()], [kept]);
 
 			expect((await readPhotoBlobs()).map((entry) => entry.id)).toEqual([kept.id]);
+		});
+
+		it('speichert das Original eines verpixelten Fotos und liest es wieder', async () => {
+			const original = { id: 'original-id', blob: new Blob(['original']) };
+			const photo = makePhoto({ blob: new Blob(['verpixelt']), original });
+			await saveDraftOf([makeVehicle()], [photo]);
+
+			const db = await openDB('blitz-knoellchen');
+			const record = await db.get('draft', 'default');
+			db.close();
+			expect(record.photos[0]).toEqual(
+				expect.objectContaining({ id: photo.id, originalId: 'original-id' })
+			);
+			expect(record.photos[0]).not.toHaveProperty('original');
+			expect((await readPhotoBlobs()).map((entry) => entry.id).sort()).toEqual(
+				[photo.id, 'original-id'].sort()
+			);
+
+			const loaded = (await getDraft())?.photos[0];
+			expect(await loaded?.blob.text()).toBe('verpixelt');
+			expect(loaded?.original?.id).toBe('original-id');
+			expect(await loaded?.original?.blob.text()).toBe('original');
+		});
+
+		it('behält den Blob beim Wiederherstellen des Originals unter dessen alter id', async () => {
+			const originalBlob = new Blob(['original']);
+			const restored = makePhoto({ blob: originalBlob });
+			const pixelated = makePhoto({
+				blob: new Blob(['verpixelt']),
+				original: { id: restored.id, blob: originalBlob }
+			});
+			await saveDraftOf([makeVehicle()], [pixelated]);
+			await saveDraftOf([makeVehicle()], [restored]);
+
+			const photoBlobs = await readPhotoBlobs();
+			expect(photoBlobs.map((entry) => entry.id)).toEqual([restored.id]);
+			expect(await photoBlobs[0].blob.text()).toBe('original');
+		});
+
+		it('löscht das Original, sobald kein Foto es mehr trägt', async () => {
+			const original = { id: 'original-id', blob: new Blob(['original']) };
+			const photo = makePhoto({ original });
+			await saveDraftOf([makeVehicle()], [photo]);
+			// Wie nach dem Absenden: Das verpixelte Foto bleibt, das Original fällt weg.
+			await saveDraftOf([makeVehicle()], [{ ...photo, original: undefined }]);
+
+			expect((await readPhotoBlobs()).map((entry) => entry.id)).toEqual([photo.id]);
+			expect((await getDraft())?.photos[0]).not.toHaveProperty('original');
 		});
 
 		it('leert beim Löschen des Entwurfs beide Stores', async () => {

@@ -7,8 +7,10 @@
 	import { createAddressSuggestionsController } from '#lib/geocode/addressSuggestionsController.ts';
 	import type { AddressSuggestion } from '#lib/geocode/autocomplete.ts';
 	import { transitionDuration } from '#lib/motion/reducedMotion.ts';
-	import { inputBase } from '#lib/ui/inputStyles.ts';
+	import { inputBase, inputStatus } from '#lib/ui/inputStyles.ts';
 	import { ariaFieldProps } from '#lib/validation/ariaField.ts';
+	import type { FieldControlContext } from '#lib/validation/fieldStatus.ts';
+	import FieldStatusIcon from './FieldStatusIcon.svelte';
 	import FormField from './FormField.svelte';
 
 	interface Props {
@@ -19,6 +21,10 @@
 		autocompleteAttr?: string;
 		placeholder?: string;
 		error?: string;
+		/** Ergebnis der Live-Validierung; leer = erfüllt die Regeln (nur mit `liveValidation`). */
+		liveError?: string;
+		/** Zeigt den Gültig-Zustand und Fehler beim Verlassen des Feldes; siehe `FormField`. */
+		liveValidation?: boolean;
 		/** Übernimmt einen ausgewählten Vorschlag — auch PLZ und Ort liegen darin. */
 		onSelect: (suggestion: AddressSuggestion) => void;
 		onBlur?: () => void;
@@ -32,6 +38,8 @@
 		autocompleteAttr,
 		placeholder,
 		error,
+		liveError,
+		liveValidation = false,
 		onSelect,
 		onBlur
 	}: Props = $props();
@@ -69,14 +77,15 @@
 	const scheduleSearch = () => suggestionsController.search(value);
 
 	/** Übernimmt einen Vorschlag und gibt den Fokus zurück ins Eingabefeld. */
-	const selectSuggestion = (suggestion: AddressSuggestion) => {
+	const selectSuggestion = (suggestion: AddressSuggestion, context: FieldControlContext) => {
 		onSelect(suggestion);
 		closeList();
 		inputElement?.focus();
+		context.commit();
 	};
 
 	/** Tastaturbedienung der Liste: Pfeile (umlaufend), Enter übernimmt, Escape schließt. */
-	const onKeydown = (event: KeyboardEvent) => {
+	const onKeydown = (event: KeyboardEvent, context: FieldControlContext) => {
 		if (!open || suggestions.length === 0) return;
 		if (event.key === 'ArrowDown') {
 			event.preventDefault();
@@ -87,7 +96,7 @@
 		} else if (event.key === 'Enter') {
 			if (activeIndex >= 0) {
 				event.preventDefault();
-				selectSuggestion(suggestions[activeIndex]);
+				selectSuggestion(suggestions[activeIndex], context);
 			}
 		} else if (event.key === 'Escape') {
 			closeList();
@@ -106,8 +115,9 @@
 	 * Touch sonst blur vor dem synthetisierten mousedown auslösen und die Liste schließen, bevor
 	 * die Auswahl verarbeitet ist.
 	 */
-	const handleBlur = () => {
+	const handleBlur = (context: FieldControlContext) => {
 		closeList();
+		context.onblur();
 		onBlur?.();
 	};
 </script>
@@ -115,54 +125,67 @@
 <svelte:window onclick={onDocumentClick} />
 
 <div bind:this={containerElement}>
-	<FormField {id} {label} {required} {error} wrapperClass="relative min-w-0">
-		{#snippet control()}
-			<input
-				{id}
-				name={id}
-				bind:this={inputElement}
-				autocomplete={autocompleteAttr as HTMLInputElement['autocomplete']}
-				{required}
-				aria-required={required}
-				role="combobox"
-				aria-expanded={open}
-				aria-controls={listboxId}
-				aria-autocomplete="list"
-				aria-activedescendant={activeIndex >= 0 ? optionId(activeIndex) : undefined}
-				{placeholder}
-				{...ariaFieldProps(id, error)}
-				bind:value
-				oninput={scheduleSearch}
-				onkeydown={onKeydown}
-				onblur={handleBlur}
-				class={inputBase}
-			/>
+	<FormField
+		{id}
+		{label}
+		{required}
+		{error}
+		{value}
+		{liveError}
+		{liveValidation}
+		wrapperClass="relative min-w-0"
+	>
+		{#snippet control(context)}
+			<div class="relative">
+				<input
+					{id}
+					name={id}
+					bind:this={inputElement}
+					autocomplete={autocompleteAttr as HTMLInputElement['autocomplete']}
+					{required}
+					aria-required={required}
+					role="combobox"
+					aria-expanded={open}
+					aria-controls={listboxId}
+					aria-autocomplete="list"
+					aria-activedescendant={activeIndex >= 0 ? optionId(activeIndex) : undefined}
+					{placeholder}
+					{...ariaFieldProps(id, context.shownError)}
+					bind:value
+					oninput={scheduleSearch}
+					onkeydown={(event) => onKeydown(event, context)}
+					onfocus={context.onfocus}
+					onblur={() => handleBlur(context)}
+					class="{inputBase} {inputStatus[context.status]}"
+				/>
+				{#if liveValidation}<FieldStatusIcon visible={context.status === 'valid'} />{/if}
+				{#if open}
+					<ul
+						id={listboxId}
+						role="listbox"
+						in:fly={{ y: -4, duration: transitionDuration(150) }}
+						class="absolute z-10 mt-1 w-full rounded-control border border-border bg-surface shadow-card"
+					>
+						{#each suggestions as suggestion, index (suggestion.label + index)}
+							<li
+								id={optionId(index)}
+								role="option"
+								aria-selected={index === activeIndex}
+								class={`flex min-h-11 cursor-pointer items-center p-2 text-lg ${index === activeIndex ? 'bg-primary-50 text-primary-600' : 'text-ink'}`}
+								onpointerdown={(event) => {
+									event.preventDefault();
+									selectSuggestion(suggestion, context);
+								}}
+								onmouseenter={() => (activeIndex = index)}
+							>
+								{suggestion.label}
+							</li>
+						{/each}
+					</ul>
+				{/if}
+			</div>
 		{/snippet}
 		{#snippet after()}
-			{#if open}
-				<ul
-					id={listboxId}
-					role="listbox"
-					in:fly={{ y: -4, duration: transitionDuration(150) }}
-					class="absolute z-10 mt-1 w-full rounded-control border border-border bg-surface shadow-card"
-				>
-					{#each suggestions as suggestion, index (suggestion.label + index)}
-						<li
-							id={optionId(index)}
-							role="option"
-							aria-selected={index === activeIndex}
-							class={`flex min-h-11 cursor-pointer items-center p-2 text-lg ${index === activeIndex ? 'bg-primary-50 text-primary-600' : 'text-ink'}`}
-							onpointerdown={(event) => {
-								event.preventDefault();
-								selectSuggestion(suggestion);
-							}}
-							onmouseenter={() => (activeIndex = index)}
-						>
-							{suggestion.label}
-						</li>
-					{/each}
-				</ul>
-			{/if}
 			{#if searchFailed}
 				<p role="status" class="mt-1 text-lg text-warning-fg">
 					Adressvorschläge aktuell nicht verfügbar — bitte manuell eingeben.

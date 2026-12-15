@@ -4,16 +4,32 @@
 	 * und Verstöße. Zugeklappt zeigt sie nur noch die Zusammenfassung.
 	 */
 	import type { City, IncidentType } from '#lib/config/cities.ts';
-	import { ENDANGERED_PERSON_OPTIONS, IMPAIRMENT_OPTIONS } from '#lib/config/impactOptions.ts';
+	import {
+		ENDANGERED_PERSON_OPTIONS,
+		ENDANGERMENT_NOTICE,
+		IMPAIRMENT_OPTIONS
+	} from '#lib/config/impactOptions.ts';
 	import { ENDANGERED_PERSON_ICONS, IMPAIRMENT_ICONS } from '#lib/config/impactOptionIcons.ts';
 	import { INCIDENT_TYPE_ICONS } from '#lib/config/incidentTypeIcons.ts';
 	import { getVehicleAccentClass } from '#lib/config/vehicleColors.ts';
 	import { triggerHaptic } from '#lib/haptics/vibrate.ts';
 	import { transitionDuration } from '#lib/motion/reducedMotion.ts';
+	import { estimateVehicleFine } from '#lib/fines/estimateVehicleFine.ts';
+	import { buildFineHints } from '#lib/fines/fineHints.ts';
+	import type { PixelRectangle } from '#lib/image/rasterImages.ts';
+	import type { VisibleRegion } from '#lib/ocr/visibleImageRegion.ts';
 	import { blobSrc } from '#lib/photo/blobSrc.ts';
+	import { pixelatePhoto } from '#lib/photo/pixelatePhoto.ts';
+	import {
+		appendPixelateStep,
+		findUndoStep,
+		removePixelateStep,
+		type PixelateStep
+	} from '#lib/photo/pixelateSteps.ts';
+	import { restorePhotoOriginal, toPixelatedPhoto } from '#lib/photo/photoOriginal.ts';
 	import { buildVehicleSummaryRows } from '#lib/report/vehicleSummary.ts';
+	import { requiredMark } from '#lib/ui/inputStyles.ts';
 	import { buttonDestructive, buttonPrimary, buttonSecondary } from '#lib/ui/buttonStyles.ts';
-	import { inputBase } from '#lib/ui/inputStyles.ts';
 	import { onEnterKey } from '#lib/ui/onEnterKey.ts';
 	import type {
 		PhotoEntry,
@@ -21,17 +37,21 @@
 		VehicleEntry,
 		VehicleErrors
 	} from '#lib/validation/formSchema.ts';
-	import { ariaFieldProps } from '#lib/validation/ariaField.ts';
 	import { MAX_FREE_TEXT_LENGTH, validateVehicle } from '#lib/validation/formSchema.ts';
-	import { toggleId } from '#lib/validation/toggleId.ts';
-	import { Eye, RotateCcw, Trash2 } from '@lucide/svelte';
+	import { Check, Eye, RotateCcw, Trash2 } from '@lucide/svelte';
 	import { fade } from 'svelte/transition';
 	import CheckboxGroupFieldset from './CheckboxGroupFieldset.svelte';
 	import ConfirmDialog from './ConfirmDialog.svelte';
-	import FormField from './FormField.svelte';
+	import FineEstimateNote from './FineEstimateNote.svelte';
+	import FreeTextDisclosure from './FreeTextDisclosure.svelte';
 	import IncidentLocationFieldset from './IncidentLocationFieldset.svelte';
-	import OptionIcon from './OptionIcon.svelte';
+	import PhotoLightbox, { type LightboxPhoto } from './PhotoLightbox.svelte';
+	import PlateLightboxFooter from './PlateLightboxFooter.svelte';
 	import SummaryList from './SummaryList.svelte';
+	import type { HistoryEntry } from '#lib/history/db.ts';
+	import { plateIdentityKey } from '#lib/history/plateIdentity.ts';
+	import type { PreviousReportFinder } from '#lib/history/findPreviousReports.ts';
+	import type { PreviousReport } from '#lib/history/previousReport.ts';
 	import VehicleDetailsFieldset from './VehicleDetailsFieldset.svelte';
 	import VehiclePreviewDialog from './VehiclePreviewDialog.svelte';
 
@@ -49,10 +69,18 @@
 		profile: ProfileFields;
 		city: City;
 		recipientEmail: string;
+		/** Bisher gesendete Anzeigen; daraus ergeben sich frühere Meldungen zum Fahrzeug. */
+		historyEntries?: HistoryEntry[];
+		previousReportFinder?: PreviousReportFinder;
 		onRemove: () => void;
 		onReset: () => void;
 		/** Meldet jede Änderung der Fotoauswahl, damit der Aufrufer EXIF-Daten übernehmen kann. */
 		onPhotoToggled?: (photoId: string, selected: boolean) => void;
+		/**
+		 * Ersetzt ein Foto im Pool und in allen Fahrzeugen durch eine bearbeitete Fassung (z. B.
+		 * verpixelt); ohne Angabe bietet die Lightbox kein Verpixeln an.
+		 */
+		onPhotoReplaced?: (previousPhotoId: string, replacement: PhotoEntry) => void;
 		/** Ob die Karte aufgeklappt ist; der Aufrufer kann den Zustand mitführen. */
 		open?: boolean;
 	}
@@ -69,11 +97,46 @@
 		profile,
 		city,
 		recipientEmail,
+		historyEntries = [],
+		previousReportFinder,
 		onRemove,
 		onReset,
 		onPhotoToggled,
+		onPhotoReplaced,
 		open = $bindable(true)
 	}: Props = $props();
+
+	let previousReports = $state<PreviousReport[]>([]);
+	// Läuft bei geänderter Historie oder geändertem Kennzeichen/Land neu; die Historie ist klein
+	// und liegt im Speicher, EXIF wird nur für Treffer gelesen und vom Finder gemerkt.
+	$effect(() => {
+		const finder = previousReportFinder;
+		if (!finder) return;
+		let superseded = false;
+		finder
+			.find(historyEntries, vehicle.licensePlate, vehicle.licensePlateCountry)
+			.then((reports) => {
+				if (!superseded) previousReports = reports;
+			})
+			.catch((error) => {
+				console.error('Frühere Meldungen konnten nicht ermittelt werden', error);
+				if (!superseded) previousReports = [];
+			});
+		return () => {
+			superseded = true;
+		};
+	});
+
+	// Das Einverständnis, frühere Meldungen zu erwähnen, gilt für ein bestimmtes Fahrzeug. Wechselt
+	// das Kennzeichen oder Land zu einem anderen Fahrzeug, fällt es zurück. Der erste Lauf (auch nach
+	// dem Wiederherstellen eines Entwurfs) merkt sich nur den Schlüssel.
+	let previousPlateKey: string | undefined;
+	$effect(() => {
+		const key = plateIdentityKey(vehicle.licensePlate, vehicle.licensePlateCountry);
+		const isOtherVehicle = previousPlateKey !== undefined && previousPlateKey !== key;
+		previousPlateKey = key;
+		if (isOtherVehicle) vehicle.mentionPreviousReports = false;
+	});
 
 	let resetDialog = $state<HTMLDialogElement | undefined>(undefined);
 	let previewDialog = $state<HTMLDialogElement | undefined>(undefined);
@@ -91,6 +154,9 @@
 		if (total > 1) onRemove();
 		else onReset();
 	};
+
+	const fineHints = $derived(buildFineHints(incidentTypes));
+	const fineEstimate = $derived(estimateVehicleFine(vehicle, incidentTypes));
 
 	const missingFieldMessages = $derived(Object.values(validateVehicle(vehicle, pool)));
 
@@ -110,6 +176,93 @@
 		if (!isComplete && !open) open = true;
 	});
 
+	let lightboxPhoto = $state<LightboxPhoto | null>(null);
+	let lightboxVisibleRegion = $state<() => VisibleRegion | null>();
+
+	const firstPhoto = $derived(pool.find((photo) => photo.id === vehicle.photoIds[0]));
+
+	/**
+	 * Die Fotos dieses Fahrzeugs für das Blättern in der Lightbox. Ein nur im Pool angetipptes,
+	 * nicht ausgewähltes Foto wird einzeln gezeigt.
+	 */
+	const lightboxPhotos = $derived.by(() => {
+		if (!lightboxPhoto) return [];
+		const selected = vehicle.photoIds.flatMap((photoId) => {
+			const entry = pool.find((photo) => photo.id === photoId);
+			return entry ? [entry.blob] : [];
+		});
+		if (!selected.includes(lightboxPhoto.blob)) return [];
+		return selected.map((blob, position) => ({
+			blob,
+			alt: `Beweisfoto ${position + 1} von ${selected.length}`
+		}));
+	});
+
+	/** Zeigt ein Foto vergrößert in der Lightbox. */
+	const openLightbox = (blob: Blob, alt: string) => {
+		lightboxPhoto = { blob, alt };
+	};
+
+	// Schrittweise Rücknahme nur, solange die Lightbox offen ist; danach bleibt nur „Verpixelung
+	// entfernen“, das auf das gespeicherte Original zurückgeht.
+	let pixelateSteps = $state.raw<PixelateStep[]>([]);
+
+	/** Das gezeigte Foto im Pool; `undefined`, solange die Lightbox geschlossen ist. */
+	const lightboxPoolPhoto = $derived(
+		lightboxPhoto ? pool.find((entry) => entry.blob === lightboxPhoto?.blob) : undefined
+	);
+
+	/** Der Schritt, den „Rückgängig“ für das gezeigte Foto zurücknimmt. */
+	const undoStep = $derived(findUndoStep(pixelateSteps, lightboxPoolPhoto?.id));
+
+	/** Schließt die Lightbox und verwirft die Verpixelungsschritte. */
+	const closeLightbox = () => {
+		lightboxPhoto = null;
+		pixelateSteps = [];
+	};
+
+	/** Ersetzt das gezeigte Foto überall und merkt sich den Schritt für „Rückgängig“. */
+	const replaceLightboxPhoto = (before: PhotoEntry, after: PhotoEntry) => {
+		onPhotoReplaced?.(before.id, after);
+		pixelateSteps = appendPixelateStep(pixelateSteps, { before, after });
+		lightboxPhoto = { blob: after.blob, alt: lightboxPhoto?.alt };
+	};
+
+	/** Verpixelt den Bereich des gezeigten Fotos und ersetzt das Foto überall durch das Ergebnis. */
+	const pixelateLightboxPhoto = async (photo: LightboxPhoto, rectangle: PixelRectangle) => {
+		const before = pool.find((entry) => entry.blob === photo.blob);
+		if (!before || !onPhotoReplaced) return;
+		const blob = await pixelatePhoto(before.blob, rectangle);
+		const after = toPixelatedPhoto(before, blob, crypto.randomUUID());
+		// Wurde die Lightbox währenddessen geschlossen oder zeigt ein anderes Foto, bleibt sie
+		// unverändert; nur das Foto im Formular wird ersetzt.
+		if (lightboxPhoto?.blob !== photo.blob) {
+			onPhotoReplaced(before.id, after);
+			return;
+		}
+		replaceLightboxPhoto(before, after);
+	};
+
+	/** Stellt das gezeigte Foto vor seinem letzten Schritt wieder her und zeigt es. */
+	const undoLastPixelate = (): boolean => {
+		const step = undoStep;
+		if (!step || !onPhotoReplaced) return false;
+		onPhotoReplaced(step.after.id, step.before);
+		pixelateSteps = removePixelateStep(pixelateSteps, step);
+		lightboxPhoto = { blob: step.before.blob, alt: lightboxPhoto?.alt };
+		return true;
+	};
+
+	/** Ersetzt das gezeigte Foto überall durch sein unverpixeltes Original. */
+	const restoreLightboxOriginal = (): boolean => {
+		const before = lightboxPoolPhoto;
+		const restored = before && restorePhotoOriginal(before);
+		if (!before || !restored) return false;
+		// Als Schritt gemerkt: „Rückgängig“ kann auch das Wiederherstellen zurücknehmen.
+		replaceLightboxPhoto(before, restored);
+		return true;
+	};
+
 	/** Nimmt ein Foto in die Auswahl dieses Fahrzeugs auf oder entfernt es wieder. */
 	const togglePhoto = (photoId: string) => {
 		if (vehicle.photoIds.includes(photoId)) {
@@ -119,11 +272,6 @@
 			vehicle.photoIds = [...vehicle.photoIds, photoId];
 			onPhotoToggled?.(photoId, true);
 		}
-	};
-
-	/** Setzt oder entfernt eine Verstoßart in der Mehrfachauswahl. */
-	const toggleIncidentType = (id: string, checked: boolean) => {
-		vehicle.incidentTypeIds = toggleId(vehicle.incidentTypeIds, id, checked);
 	};
 
 	/**
@@ -137,7 +285,9 @@
 </script>
 
 <div
-	class="rounded-card border-l-4 {getVehicleAccentClass(index)} bg-surface p-4 shadow-card sm:p-6"
+	class="rounded-card border-2 border-l-8 {getVehicleAccentClass(
+		index
+	)} bg-surface p-4 shadow-card sm:p-6"
 >
 	<div class="flex items-center justify-between gap-2">
 		<div>
@@ -172,13 +322,21 @@
 								{#each vehicle.photoIds as photoId, photoIndex (photoId)}
 									{@const photo = pool.find((p) => p.id === photoId)}
 									{#if photo}
-										<img
-											{@attach blobSrc(photo.blob)}
-											alt="Beweisfoto {photoIndex + 1} von {vehicle.photoIds.length}"
-											width="56"
-											height="56"
-											class="size-14 rounded-control border border-border object-cover"
-										/>
+										{@const alt = `Beweisfoto ${photoIndex + 1} von ${vehicle.photoIds.length}`}
+										<button
+											type="button"
+											onclick={() => openLightbox(photo.blob, alt)}
+											aria-label="{alt} vergrößern"
+											class="size-14 overflow-hidden rounded-control border border-border focus-visible:outline-offset-[-3px]"
+										>
+											<img
+												{@attach blobSrc(photo.blob)}
+												alt=""
+												width="56"
+												height="56"
+												class="size-full object-cover"
+											/>
+										</button>
 									{/if}
 								{/each}
 							</dd>
@@ -201,44 +359,65 @@
 				<p class="text-lg font-medium text-ink">
 					Fotos mit diesem Fahrzeug
 					<span class="whitespace-nowrap">
-						(max. {maxPhotos}) <span class="text-error-fg">*</span>
+						(max. {maxPhotos}) <span class={requiredMark} aria-hidden="true">*</span><span
+							class="sr-only"
+						>
+							(Pflichtfeld)
+						</span>
 					</span>
 				</p>
 				{#if pool.length === 0}
 					<p class="mt-1 text-lg text-ink-muted">Zuerst oben ein Foto hinzufügen.</p>
 				{:else}
-					<div class="mt-1 grid grid-cols-4 gap-2 sm:grid-cols-6 sm:gap-3">
+					<p class="mt-1 text-base text-ink-muted">
+						Haken setzen zum Auswählen, Foto antippen zum Vergrößern.
+					</p>
+					<div class="mt-2 grid grid-cols-3 gap-2 sm:grid-cols-5 sm:gap-3">
 						{#each pool as photo (photo.id)}
 							{@const selected = vehicle.photoIds.includes(photo.id)}
 							{@const blocked = isPhotoSelectionFull && !selected}
-							<button
-								type="button"
-								onclick={() => togglePhoto(photo.id)}
+							<div
 								class="relative aspect-square overflow-hidden rounded-control border border-border"
-								class:ring-2={selected}
-								class:ring-primary-500={selected}
-								class:opacity-40={blocked}
-								class:cursor-not-allowed={blocked}
-								aria-pressed={selected}
-								aria-disabled={blocked ? 'true' : undefined}
-								aria-describedby={blocked ? photoLimitHintId : undefined}
+								class:ring-3={selected}
+								class:ring-success-indicator={selected}
 							>
-								<img
-									{@attach blobSrc(photo.blob)}
-									alt="Foto {photo.fileName} auswählen"
-									width="96"
-									height="96"
-									class="size-full object-cover"
-								/>
-								{#if selected}
+								<button
+									type="button"
+									onclick={() => openLightbox(photo.blob, `Foto ${photo.fileName}`)}
+									aria-label="Foto {photo.fileName} vergrößern"
+									class="block size-full focus-visible:outline-offset-[-3px]"
+									class:opacity-40={blocked}
+								>
+									<img
+										{@attach blobSrc(photo.blob)}
+										alt=""
+										width="120"
+										height="120"
+										class="size-full object-cover"
+									/>
+								</button>
+								<!-- Eigene 44-px-Trefferfläche in der Ecke: Das Bild selbst öffnet die Vorschau. -->
+								<button
+									type="button"
+									onclick={() => togglePhoto(photo.id)}
+									aria-label="Foto {photo.fileName} auswählen"
+									aria-pressed={selected}
+									aria-disabled={blocked ? 'true' : undefined}
+									aria-describedby={blocked ? photoLimitHintId : undefined}
+									class="absolute top-0 right-0 flex size-11 items-start justify-end p-1.5 focus-visible:outline-offset-[-3px]"
+									class:cursor-not-allowed={blocked}
+								>
 									<span
 										aria-hidden="true"
-										class="absolute inset-0 flex items-center justify-center bg-primary-600/40 text-on-primary"
+										class="flex size-7 items-center justify-center rounded-full border-2 border-on-primary backdrop-blur-sm transition-colors motion-reduce:transition-none {selected
+											? 'bg-success-indicator text-surface'
+											: 'bg-photo-scrim text-transparent'}"
+										class:opacity-40={blocked}
 									>
-										✓
+										<Check class="size-4" strokeWidth={3} />
 									</span>
-								{/if}
-							</button>
+								</button>
+							</div>
 						{/each}
 					</div>
 				{/if}
@@ -254,45 +433,26 @@
 
 			<IncidentLocationFieldset bind:vehicle {errors} {geocodeWarning} />
 
-			<VehicleDetailsFieldset bind:vehicle {errors} />
+			<VehicleDetailsFieldset
+				bind:vehicle
+				{errors}
+				{previousReports}
+				onReadPlateFromPhoto={firstPhoto
+					? () => openLightbox(firstPhoto.blob, `Beweisfoto 1 von ${vehicle.photoIds.length}`)
+					: undefined}
+			/>
 
-			<fieldset
-				id="incidentTypeIds-{vehicle.id}"
-				tabindex="-1"
-				aria-describedby={errors?.incidentTypeIds
-					? `incidentTypeIds-${vehicle.id}-hint incidentTypeIds-${vehicle.id}-error`
-					: `incidentTypeIds-${vehicle.id}-hint`}
-				class="mt-3 rounded-control border border-border p-3"
-			>
-				<legend class="px-1 text-lg font-medium text-ink">
-					Verstöße <span class="text-error-fg">*</span>
-				</legend>
-				<p id="incidentTypeIds-{vehicle.id}-hint" class="text-base text-ink-muted">
-					Art des Verstoßes (Mehrfachauswahl möglich)
-				</p>
-				<div class="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-2">
-					{#each incidentTypes as type (type.id)}
-						{@const icon = INCIDENT_TYPE_ICONS[type.id]}
-						<label class="flex cursor-pointer items-center gap-2 py-2.5 text-lg text-ink">
-							<input
-								type="checkbox"
-								checked={vehicle.incidentTypeIds.includes(type.id)}
-								onchange={(e) => toggleIncidentType(type.id, e.currentTarget.checked)}
-								class="size-4 shrink-0 rounded border-border"
-							/>
-							{#if icon}<OptionIcon {icon} />{/if}
-							{type.label}
-						</label>
-					{/each}
-				</div>
-				{#if errors?.incidentTypeIds}<p
-						id="incidentTypeIds-{vehicle.id}-error"
-						role="alert"
-						class="mt-1 text-lg text-error-fg"
-					>
-						{errors.incidentTypeIds}
-					</p>{/if}
-			</fieldset>
+			<CheckboxGroupFieldset
+				legend="Verstöße"
+				hint="Art des Verstoßes (Mehrfachauswahl möglich)"
+				required
+				options={incidentTypes}
+				icons={INCIDENT_TYPE_ICONS}
+				bind:selectedIds={vehicle.incidentTypeIds}
+				idPrefix="incidentTypeIds-{vehicle.id}"
+				error={errors?.incidentTypeIds}
+				optionHints={fineHints.incidentTypes}
+			/>
 
 			<CheckboxGroupFieldset
 				legend="Ausmaß der Behinderung"
@@ -302,60 +462,41 @@
 				bind:selectedIds={vehicle.impairmentIds}
 				idPrefix="impairmentIds-{vehicle.id}"
 				error={errors?.impairmentIds}
+				optionHints={fineHints.impairments}
 			/>
 
 			<CheckboxGroupFieldset
 				legend="Gefährdete Personen"
 				hint="Optional (Mehrfachauswahl möglich)"
+				notice={ENDANGERMENT_NOTICE}
+				initiallyCollapsed
 				options={ENDANGERED_PERSON_OPTIONS}
 				icons={ENDANGERED_PERSON_ICONS}
 				bind:selectedIds={vehicle.endangeredPersonIds}
 				idPrefix="endangeredPersonIds-{vehicle.id}"
 				error={errors?.endangeredPersonIds}
+				optionHints={fineHints.endangeredPersons}
 			/>
 
-			<div class="mt-3">
-				<FormField
-					id="endangeredPersonsNote-{vehicle.id}"
-					label="Weitere Angaben zu gefährdeten Personen (optional)"
-					wrapperClass=""
-					error={errors?.endangeredPersonsNote}
-				>
-					{#snippet control()}
-						<textarea
-							id="endangeredPersonsNote-{vehicle.id}"
-							name="endangeredPersonsNote-{vehicle.id}"
-							maxlength={MAX_FREE_TEXT_LENGTH}
-							{...ariaFieldProps(
-								`endangeredPersonsNote-${vehicle.id}`,
-								errors?.endangeredPersonsNote
-							)}
-							bind:value={vehicle.endangeredPersonsNote}
-							class={inputBase}></textarea>
-					{/snippet}
-				</FormField>
-			</div>
+			<FreeTextDisclosure
+				id="endangeredPersonsNote-{vehicle.id}"
+				label="Weitere Angaben zu gefährdeten Personen (optional)"
+				maxlength={MAX_FREE_TEXT_LENGTH}
+				bind:value={vehicle.endangeredPersonsNote}
+				error={errors?.endangeredPersonsNote}
+			/>
 
-			<div class="mt-3">
-				<FormField
-					id="notes-{vehicle.id}"
-					label="Weitere Angaben zum Vorfall (optional)"
-					wrapperClass=""
-					error={errors?.notes}
-				>
-					{#snippet control()}
-						<textarea
-							id="notes-{vehicle.id}"
-							name="notes-{vehicle.id}"
-							maxlength={MAX_FREE_TEXT_LENGTH}
-							{...ariaFieldProps(`notes-${vehicle.id}`, errors?.notes)}
-							bind:value={vehicle.notes}
-							class={inputBase}></textarea>
-					{/snippet}
-				</FormField>
-			</div>
+			<FreeTextDisclosure
+				id="notes-{vehicle.id}"
+				label="Weitere Angaben zum Vorfall (optional)"
+				maxlength={MAX_FREE_TEXT_LENGTH}
+				bind:value={vehicle.notes}
+				error={errors?.notes}
+			/>
 		</div>
 	{/if}
+
+	<FineEstimateNote estimate={fineEstimate} />
 
 	<div class="mt-4">
 		<div class="flex items-center gap-6">
@@ -447,5 +588,30 @@
 	{city}
 	{profile}
 	{recipientEmail}
+	{previousReports}
 	{missingFieldMessages}
 />
+
+<PhotoLightbox
+	photo={lightboxPhoto}
+	photos={lightboxPhotos}
+	onSelect={(photo) => (lightboxPhoto = photo)}
+	onClose={closeLightbox}
+	bind:getVisibleRegion={lightboxVisibleRegion}
+	onPixelate={onPhotoReplaced ? pixelateLightboxPhoto : undefined}
+	onUndoPixelate={undoLastPixelate}
+	canUndoPixelate={undoStep !== undefined}
+	onRestoreOriginal={onPhotoReplaced ? restoreLightboxOriginal : undefined}
+	hasOriginal={lightboxPoolPhoto?.original !== undefined}
+>
+	{#snippet footer(photo)}
+		<PlateLightboxFooter
+			photo={photo.blob}
+			fieldId="licensePlate-lightbox-{vehicle.id}"
+			bind:licensePlate={vehicle.licensePlate}
+			licensePlateCountry={vehicle.licensePlateCountry}
+			error={errors?.licensePlate}
+			getVisibleRegion={lightboxVisibleRegion}
+		/>
+	{/snippet}
+</PhotoLightbox>

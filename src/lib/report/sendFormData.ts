@@ -1,4 +1,5 @@
 import type { AppMode } from '#lib/appMode.svelte.ts';
+import { sanitizePreviousReports, type PreviousReport } from '#lib/history/previousReport.ts';
 import type { VehicleEntry } from '#lib/validation/formSchema.ts';
 
 /** Die Melderdaten, die mit jeder einzelnen Fahrzeug-Anzeige übertragen werden. */
@@ -27,6 +28,8 @@ export interface BuildSendFormDataInput {
 	// 'demo' als Trust-Boundary-Prüfung, das Bauen der FormData selbst validiert nichts.
 	mode: string;
 	photos: { blob: Blob; fileName: string }[];
+	/** Frühere Meldungen, die der Melder in der E-Mail nennen will; leer = nicht erwähnen. */
+	previousReports?: PreviousReport[];
 }
 
 /** Serialisiert die Anzeige eines Fahrzeugs als FormData für POST /api/send. */
@@ -39,7 +42,8 @@ export const buildSendFormData = ({
 	vehicleIndex,
 	vehicleTotal,
 	mode,
-	photos
+	photos,
+	previousReports = []
 }: BuildSendFormDataInput): FormData => {
 	const body = new FormData();
 	body.set('firstName', profile.firstName);
@@ -69,6 +73,7 @@ export const buildSendFormData = ({
 	for (const id of vehicle.endangeredPersonIds) body.append('endangeredPersonIds', id);
 	body.set('endangeredPersonsNote', vehicle.endangeredPersonsNote ?? '');
 	body.set('notes', vehicle.notes ?? '');
+	if (previousReports.length > 0) body.set('previousReports', JSON.stringify(previousReports));
 	body.set('mode', mode);
 	photos.forEach((photo) => body.append('photos', photo.blob, photo.fileName));
 	return body;
@@ -81,6 +86,7 @@ export interface ParsedSendFormData {
 	vehicleIndex: number;
 	vehicleTotal: number;
 	mode: AppMode;
+	previousReports: PreviousReport[];
 	photoBlobs: File[];
 }
 
@@ -88,6 +94,17 @@ export interface ParsedSendFormData {
 const getUniqueStrings = (formData: FormData, name: string): string[] => [
 	...new Set(formData.getAll(name).filter((value): value is string => typeof value === 'string'))
 ];
+
+// Der Client schickt die Meldungen als JSON-Text; kaputtes JSON gilt als „keine Meldungen“,
+// der Versand der Anzeige selbst scheitert deshalb nicht.
+const parsePreviousReportsField = (value: FormDataEntryValue | null): PreviousReport[] => {
+	if (typeof value !== 'string') return [];
+	try {
+		return sanitizePreviousReports(JSON.parse(value));
+	} catch {
+		return [];
+	}
+};
 
 /**
  * Liest eine von `buildSendFormData` erzeugte FormData zurück. Sichert nur die Trust-Boundary
@@ -132,6 +149,7 @@ export const parseSendFormData = (formData: FormData): ParsedSendFormData => {
 		// Fällt bei fehlendem/ungültigem Wert bewusst auf 'demo' zurück — nie ungewollt live an die
 		// Bußgeldstelle senden, nur weil ein Client den Modus nicht mitschickt oder manipuliert.
 		mode: formData.get('mode') === 'live' ? 'live' : 'demo',
+		previousReports: parsePreviousReportsField(formData.get('previousReports')),
 		photoBlobs
 	};
 };

@@ -1,8 +1,11 @@
 import { parseExif } from '#lib/exif/parseExif.ts';
-import { compressImage } from '#lib/image/compress.ts';
+import { compressImage, type CompressOptions } from '#lib/image/compress.ts';
 import { convertHeicToJpeg, isHeicFile } from '#lib/image/convertHeic.ts';
 import { embedExifMetadata } from '#lib/image/embedExif.ts';
 import type { PhotoEntry } from '#lib/validation/formSchema.ts';
+
+/** Längste Kante und JPEG-Qualität, mit denen jedes Foto im Pool gespeichert wird. */
+export const PHOTO_COMPRESSION: CompressOptions = { maxDimension: 1600, quality: 0.8 };
 
 /** Signalisiert, dass ein HEIC-Foto nicht in ein verarbeitbares JPEG konvertiert werden konnte. */
 export class HeicConversionError extends Error {}
@@ -30,7 +33,7 @@ export const createPhotoEntry = async (file: File): Promise<PhotoEntry> => {
 		}
 	}
 
-	const compressed = await compressImage(rawBlob, { maxDimension: 1600, quality: 0.8 });
+	const compressed = await compressImage(rawBlob, PHOTO_COMPRESSION);
 	const withExif = await embedExifMetadata(compressed, exif);
 
 	return {

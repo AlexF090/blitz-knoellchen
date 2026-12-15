@@ -5,6 +5,7 @@ import {
 	buildEmailTemplateInput,
 	resolveVehicleIncidentTypes
 } from '#lib/email/buildEmailTemplateInput.ts';
+import { withAttachmentSpacing } from '#lib/email/attachmentSpacing.ts';
 import { readBrevoErrorCode } from '#lib/email/readBrevoErrorCode.ts';
 import { hasJpegSignature } from '#lib/image/hasJpegSignature.ts';
 import { parseSendFormData } from '#lib/report/sendFormData.ts';
@@ -12,7 +13,6 @@ import { getSendRateLimiter } from '#lib/server/rateLimiters.ts';
 import {
 	validateReportForm,
 	isFormValid,
-	normalizeLicensePlate,
 	type PhotoEntry,
 	type ReportFormData,
 	type VehicleEntry
@@ -47,17 +47,12 @@ export const POST: RequestHandler = async ({ request, getClientAddress }) => {
 		date: null,
 		time: null
 	}));
-	// normalizeLicensePlate bleibt hier statt in parseSendFormData: die Rohangabe muss dort
-	// unverändert bleiben, damit der Round-Trip-Test build->parse exakt das Eingabe-Objekt
-	// zurückerhält.
+	// Das Kennzeichen bleibt hier roh: parseSendFormData muss die Eingabe unverändert zurückgeben
+	// (Round-Trip-Test build->parse); buildEmailTemplateInput normalisiert es für den Mailtext.
 	const vehicle: VehicleEntry = {
 		id: '0',
 		photoIds: photos.map((photo) => photo.id),
-		...parsed.vehicle,
-		licensePlate: normalizeLicensePlate(
-			parsed.vehicle.licensePlate,
-			parsed.vehicle.licensePlateCountry
-		)
+		...parsed.vehicle
 	};
 	const { vehicleIndex, vehicleTotal, mode } = parsed;
 
@@ -87,7 +82,8 @@ export const POST: RequestHandler = async ({ request, getClientAddress }) => {
 			incidentTypes,
 			photoCount: photos.length,
 			vehicleIndex,
-			vehicleTotal
+			vehicleTotal,
+			previousReports: parsed.previousReports
 		})
 	);
 
@@ -122,7 +118,7 @@ export const POST: RequestHandler = async ({ request, getClientAddress }) => {
 				replyTo: { email: data.email },
 				bcc: [{ email: data.email }],
 				subject,
-				textContent: body,
+				textContent: withAttachmentSpacing(body),
 				attachment
 			})
 		});

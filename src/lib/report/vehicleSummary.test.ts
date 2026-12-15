@@ -1,11 +1,26 @@
 import { describe, expect, it } from 'vitest';
-import { buildVehicleSummaryRows } from './vehicleSummary';
+import {
+	buildLocationSummaryRows,
+	buildSubmitSummaryRows,
+	buildVehicleDetailsSummaryRows,
+	buildVehicleSummaryRows
+} from './vehicleSummary';
 import type { IncidentType } from '#lib/config/cities.ts';
 import type { VehicleEntry } from '#lib/validation/formSchema.ts';
 
 const incidentTypes: IncidentType[] = [
-	{ id: 'gehweg', label: 'Parken auf dem Gehweg', description: 'x' },
-	{ id: 'halteverbot', label: 'Parken im Halteverbot', description: 'y' }
+	{
+		id: 'gehweg',
+		label: 'Parken auf dem Gehweg',
+		description: 'x',
+		fines: { parking: { base: 25 } }
+	},
+	{
+		id: 'halteverbot',
+		label: 'Parken im Halteverbot',
+		description: 'y',
+		fines: { parking: { base: 25 } }
+	}
 ];
 
 const makeVehicle = (overrides: Partial<VehicleEntry> = {}): VehicleEntry => ({
@@ -78,7 +93,7 @@ describe('buildVehicleSummaryRows: Auswirkungen', () => {
 			{ includeEmpty: true }
 		);
 		expect(findRow(rows, 'Ausmaß der Behinderung')?.value).toBe(
-			'Gehweg vollständig blockiert, Sicht beim Queren der Fahrbahn eingeschränkt'
+			'Sicht beim Queren der Fahrbahn eingeschränkt, Gehweg vollständig blockiert'
 		);
 		expect(findRow(rows, 'Gefährdete Personen')?.value).toBe(
 			'Kinder auf dem Schulweg, Radfahrende – Grundschule gegenüber'
@@ -179,5 +194,95 @@ describe('buildVehicleSummaryRows: Bug-Fixes für Teilangaben (includeEmpty: fal
 		const vehicle = makeVehicle({ date: '', time: '14:30' });
 		const rows = buildVehicleSummaryRows(vehicle, incidentTypes, { includeEmpty: false });
 		expect(findRow(rows, 'Datum / Uhrzeit')?.value).toBe('14:30 Uhr');
+	});
+});
+
+describe('buildSubmitSummaryRows', () => {
+	it('zeigt nur Kennzeichen, Tatort, Zeit, Verstoß, Bußgeld und die Fotoanzahl', () => {
+		const rows = buildSubmitSummaryRows(
+			makeVehicle({ notes: 'Notiz', impairmentIds: ['sicht-verdeckt'] }),
+			incidentTypes
+		);
+		expect(rows.map((row) => row.label)).toEqual([
+			'Kennzeichen',
+			'Tatort',
+			'Datum / Uhrzeit',
+			'Art des Verstoßes',
+			'Geschätztes Bußgeld',
+			'Gebühren und Auslagen',
+			'Geschätzt insgesamt',
+			'Fotos'
+		]);
+	});
+
+	it('zählt die Fotos in Einzahl und Mehrzahl', () => {
+		expect(
+			buildSubmitSummaryRows(makeVehicle({ photoIds: ['a'] }), incidentTypes).at(-1)?.value
+		).toBe('1 Foto');
+		expect(
+			buildSubmitSummaryRows(makeVehicle({ photoIds: ['a', 'b'] }), incidentTypes).at(-1)?.value
+		).toBe('2 Fotos');
+	});
+});
+
+describe('Abschnitts-Zusammenfassungen', () => {
+	it('fasst den Tatort mit Zeit und Adresse zusammen', () => {
+		expect(buildLocationSummaryRows(makeVehicle()).map((row) => row.label)).toEqual([
+			'Datum / Uhrzeit',
+			'Tatort'
+		]);
+	});
+
+	it('fasst das Fahrzeug mit Kennzeichen und Beschreibung zusammen', () => {
+		expect(buildVehicleDetailsSummaryRows(makeVehicle()).map((row) => row.label)).toEqual([
+			'Kennzeichen',
+			'Fahrzeug'
+		]);
+	});
+
+	it('zeigt leere Abschnitte mit Platzhalter', () => {
+		const rows = buildLocationSummaryRows(
+			makeVehicle({
+				date: '',
+				time: '',
+				locationStreet: '',
+				locationPostcode: '',
+				locationCity: ''
+			})
+		);
+		expect(rows.map((row) => row.value)).toEqual(['—', '—']);
+	});
+});
+
+describe('Bußgeld-Zeilen', () => {
+	const findFineRow = (rows: { label: string; value: string }[], label: string) =>
+		rows.find((row) => row.label === label)?.value;
+
+	it('stehen nur in der Zusammenfassung vor dem Absenden und nur bei gewähltem Verstoß', () => {
+		const vehicle = makeVehicle({ incidentTypeIds: ['gehweg'], timeMode: 'parkverstoss' });
+		const rows = buildSubmitSummaryRows(vehicle, incidentTypes);
+		// 25 € liegt unter der Grenze von 55 €: keine Gebühren.
+		expect(findFineRow(rows, 'Geschätztes Bußgeld')).toBe('ca. 25 €');
+		expect(findFineRow(rows, 'Gebühren und Auslagen')).toBe('keine (Verwarnungsgeld bis 55 €)');
+		expect(findFineRow(rows, 'Geschätzt insgesamt')).toBe('ca. 25 € (ohne Gewähr)');
+		expect(
+			buildVehicleSummaryRows(vehicle, incidentTypes, { includeEmpty: true }).find(
+				(row) => row.label === 'Geschätztes Bußgeld'
+			)
+		).toBeUndefined();
+		expect(
+			buildSubmitSummaryRows(makeVehicle({ incidentTypeIds: [] }), incidentTypes).find(
+				(row) => row.label === 'Geschätztes Bußgeld'
+			)
+		).toBeUndefined();
+	});
+
+	it('rechnen Gebühr und Auslagen ab 56 € Bußgeld mit', () => {
+		const vehicle = makeVehicle({ incidentTypeIds: ['gehweg'], timeMode: 'parkverstoss' });
+		const rows = buildSubmitSummaryRows(vehicle, [
+			{ ...incidentTypes[0], fines: { parking: { base: 70 } } }
+		]);
+		expect(findFineRow(rows, 'Gebühren und Auslagen')).toBe('25 € + 3,50 € = 28,50 €');
+		expect(findFineRow(rows, 'Geschätzt insgesamt')).toBe('ca. 98,50 € (ohne Gewähr)');
 	});
 });

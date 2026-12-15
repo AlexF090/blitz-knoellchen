@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
+import { FINE_CATALOG_DATE } from '#lib/fines/fineCatalog.ts';
 import FaqPage from './+page.svelte';
 
 describe('FAQ-Seite', () => {
@@ -29,6 +30,7 @@ describe('FAQ-Seite', () => {
 			'Wer ist verantwortlich, und welche Daten verarbeitet die App überhaupt?',
 			'Wer bekommt welche Daten, wo werden sie gespeichert und wie lange?',
 			'Verlässt mein Foto mein Gerät, und woher weiß die App, wo der Verstoß war?',
+			'Wie mache ich unbeteiligte Personen auf dem Foto unkenntlich?',
 			'Was passiert mit meinen Daten beim Versand, und speichert die App etwas lokal?'
 		];
 
@@ -37,6 +39,22 @@ describe('FAQ-Seite', () => {
 			await userEvent.click(question);
 			await expect.element(question).toHaveAttribute('aria-expanded', 'true');
 		}
+	});
+
+	it('nutzt in Antworten keine Überschrift auf Ebene h3, die mit den Fragen kollidiert', async () => {
+		await render(FaqPage);
+
+		await userEvent.click(
+			page.getByRole('button', {
+				name: 'Woher kommen die Bußgeldbeträge, und sind sie verbindlich?'
+			})
+		);
+
+		const subheading = page.getByRole('heading', { name: 'Gebühren und Auslagen', level: 4 });
+		await expect.element(subheading).toBeVisible();
+		await expect
+			.element(page.getByRole('heading', { name: 'Gebühren und Auslagen', level: 3 }))
+			.not.toBeInTheDocument();
 	});
 
 	it('erklärt, wohin die Eingangsbestätigung geht und wie lange sie aufbewahrt wird', async () => {
@@ -52,5 +70,19 @@ describe('FAQ-Seite', () => {
 		await expect
 			.element(page.getByText('Der Betreiber bewahrt die Antworten der Bußgeldstelle 6 Monate auf'))
 			.toMatchTextContent('§ 26 Abs. 3 StVG');
+	});
+
+	it('weist die Bußgeldbeträge als unverbindliche Schätzung mit Stand des Katalogs aus', async () => {
+		await render(FaqPage);
+
+		await userEvent.click(
+			page.getByRole('button', {
+				name: 'Woher kommen die Bußgeldbeträge, und sind sie verbindlich?'
+			})
+		);
+
+		const answer = page.getByText('Die Beträge sind unverbindliche Schätzungen ohne Gewähr.');
+		await expect.element(answer).toBeVisible();
+		await expect.element(answer).toMatchTextContent(`Stand ${FINE_CATALOG_DATE}`);
 	});
 });

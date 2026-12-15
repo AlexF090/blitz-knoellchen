@@ -6,6 +6,7 @@ import {
 	clearDraft,
 	getDraft,
 	getProfile,
+	listEntries,
 	saveDraft,
 	saveProfile,
 	type LoadedDraft
@@ -22,6 +23,7 @@ vi.mock('#lib/history/db.ts', () => ({
 	saveDraft: vi.fn(),
 	clearDraft: vi.fn(),
 	addEntry: vi.fn(),
+	listEntries: vi.fn(),
 	getProfile: vi.fn(),
 	saveProfile: vi.fn()
 }));
@@ -38,6 +40,22 @@ vi.mock('#lib/report/sendClient.ts', () => ({
 	sendVehicleReport: vi.fn()
 }));
 
+// Das echte Verpixeln prüft pixelatePhoto.svelte.test.ts; hier zählt der Austausch im Formular.
+vi.mock('#lib/photo/pixelatePhoto.ts', () => ({
+	pixelatePhoto: vi.fn(async () => new Blob([PNG_BYTES], { type: 'image/png' }))
+}));
+
+// Echtes 2 × 2-PNG, damit die Lightbox Abmessungen kennt und eine Auswahl umrechnen kann. Per
+// vi.hoisted, weil das Modul-Mock oben vor allen Importen ausgewertet wird.
+const PNG_BYTES = vi.hoisted(() =>
+	Uint8Array.from(
+		atob(
+			'iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAEUlEQVR42mNkYPhfz0AAYByRAgD16w1zHxLGAgAAAABJRU5ErkJggg=='
+		),
+		(character) => character.charCodeAt(0)
+	)
+);
+
 vi.mock('#lib/photo/createPhotoEntry.ts', async (importOriginal) => {
 	const actual = await importOriginal<typeof import('#lib/photo/createPhotoEntry.ts')>();
 	return { ...actual, createPhotoEntry: vi.fn() };
@@ -48,6 +66,7 @@ const mockedSaveDraft = vi.mocked(saveDraft);
 const mockedClearDraft = vi.mocked(clearDraft);
 const mockedAddEntry = vi.mocked(addEntry);
 const mockedGetProfile = vi.mocked(getProfile);
+const mockedListEntries = vi.mocked(listEntries);
 const mockedSaveProfile = vi.mocked(saveProfile);
 const mockedFetchAddress = vi.mocked(fetchAddress);
 const mockedSendVehicleReport = vi.mocked(sendVehicleReport);
@@ -120,6 +139,7 @@ const setDefaultMocks = () => {
 	mockedSaveDraft.mockResolvedValue(undefined);
 	mockedClearDraft.mockResolvedValue(undefined);
 	mockedAddEntry.mockResolvedValue(undefined);
+	mockedListEntries.mockResolvedValue([]);
 	mockedFetchAddress.mockResolvedValue(null);
 	mockedFetchAddressSuggestions.mockResolvedValue({ suggestions: [], failed: false });
 	mockedSendVehicleReport.mockResolvedValue(true);
@@ -158,6 +178,18 @@ afterEach(async () => {
 	// sendVehicleReport testübergreifend erhalten und verfälschen nachfolgende Assertions.
 	vi.clearAllMocks();
 });
+
+/**
+ * Klickt „Absenden“ und bestätigt die Rückfrage, falls sie erscheint. Bei Validierungsfehlern
+ * öffnet sie sich nicht; die Prüfung läuft synchron vor `showModal()`.
+ */
+const submitForm = async () => {
+	await userEvent.click(page.getByRole('button', { name: 'Absenden' }));
+	const confirmDialog = document.getElementById('submit-confirm-dialog-title')?.closest('dialog');
+	if (confirmDialog?.open) {
+		await userEvent.click(page.getByRole('button', { name: 'Jetzt senden' }));
+	}
+};
 
 describe('ReportForm', () => {
 	it('befüllt das Formular beim Laden mit gespeichertem Profil und Entwurf', async () => {
@@ -234,6 +266,69 @@ describe('ReportForm', () => {
 		expect(mockedFetchAddress).not.toHaveBeenCalled();
 	});
 
+	it('protokolliert einen Fehler bei der Adresssuche, statt das Foto zu verwerfen', async () => {
+		setDefaultMocks();
+		const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+		const failure = new Error('Geocoding nicht erreichbar');
+		mockedCreatePhotoEntry.mockResolvedValue({
+			id: 'photo-geocode-fails',
+			blob: new Blob(['x'], { type: 'image/jpeg' }),
+			fileName: 'geocode-fails.jpg',
+			gps: { lat: 50.9413, lon: 6.9583 },
+			date: '2024-05-01',
+			time: '14:30'
+		});
+		mockedFetchAddress.mockRejectedValue(failure);
+
+		await renderForm();
+		await expect.element(page.getByRole('button', { name: 'Absenden' })).toBeInTheDocument();
+		uploadPhoto(new File(['x'], 'geocode-fails.jpg', { type: 'image/jpeg' }));
+
+		await expect
+			.poll(() => consoleError.mock.calls.map((call) => call[0]))
+			.toContain('Fehler beim Übernehmen der Fotodaten:');
+		expect(consoleError).toHaveBeenCalledWith('Fehler beim Übernehmen der Fotodaten:', failure);
+		await expect.element(page.getByLabelText('Datum')).toHaveValue('2024-05-01');
+		consoleError.mockRestore();
+	});
+
+	it('hängt frühere Meldungen desselben Fahrzeugs an den Versand, wenn der Melder zugestimmt hat', async () => {
+		setDefaultMocks();
+		mockedGetProfile.mockResolvedValue(validProfile);
+		mockedListEntries.mockResolvedValue([
+			{
+				id: 'history-1',
+				timestamp: Date.UTC(2026, 11, 3, 12),
+				firstName: 'Erika',
+				lastName: 'Musterfrau',
+				locationAddress: 'Domkloster 4, 50667 Köln',
+				incidentTypeLabels: ['Halteverbot'],
+				licensePlate: 'K-AA1111',
+				licensePlateCountry: 'D',
+				thumbnails: []
+			}
+		]);
+		mockDraft({
+			vehicles: [makeVehicle({ id: 'veh-1', mentionPreviousReports: true })],
+			photos: [makePhoto('photo-1')]
+		});
+
+		await renderForm();
+		await resumeDraft();
+		await expect.element(page.getByLabelText('Kennzeichen')).toHaveValue('K-AA1111');
+		await submitForm();
+
+		await expect
+			.element(page.getByRole('dialog', { name: 'Anzeige erfolgreich versendet' }))
+			.toBeInTheDocument();
+		const previousReports = JSON.parse(
+			String(mockedSendVehicleReport.mock.calls[0][0].get('previousReports'))
+		);
+		expect(previousReports).toEqual([
+			{ date: '2026-12-03', location: 'Domkloster 4, 50667 Köln', source: 'submission' }
+		]);
+	});
+
 	it('sperrt Zurücksetzen, solange Fotos verarbeitet werden', async () => {
 		setDefaultMocks();
 		let finishProcessing: (entry: PhotoEntry) => void = () => {};
@@ -292,15 +387,12 @@ describe('ReportForm', () => {
 		await expect
 			.poll(
 				() =>
-					document.querySelectorAll('button[aria-label^="Foto "][aria-label*="vergrößern"]').length
+					document.querySelectorAll('button[aria-label^="Foto "][aria-label$="auswählen"]').length
 			)
 			.toBe(5);
 		await expect
 			.poll(() => document.querySelectorAll('button[aria-pressed="true"]').length)
 			.toBe(3);
-		await expect
-			.element(page.getByText('Nicht zugeordnete Fotos werden nicht mitgesendet.'))
-			.toBeInTheDocument();
 	});
 
 	it('übernimmt die übrigen Fotos, wenn eine Datei scheitert, und nennt die gescheiterte', async () => {
@@ -322,7 +414,7 @@ describe('ReportForm', () => {
 			.element(page.getByText('1 von 3 Fotos konnten nicht verarbeitet werden: b.heic'))
 			.toBeInTheDocument();
 		expect(
-			document.querySelectorAll('button[aria-label^="Foto "][aria-label*="vergrößern"]')
+			document.querySelectorAll('button[aria-label^="Foto "][aria-label$="auswählen"]')
 		).toHaveLength(2);
 	});
 
@@ -394,7 +486,7 @@ describe('ReportForm', () => {
 		await resumeDraft();
 		await expect.element(page.getByLabelText('Kennzeichen')).toHaveValue('K-AA1111');
 
-		await userEvent.click(page.getByRole('button', { name: 'Absenden' }));
+		await submitForm();
 
 		await expect
 			.element(page.getByRole('dialog', { name: 'Anzeige erfolgreich versendet' }))
@@ -404,6 +496,132 @@ describe('ReportForm', () => {
 		expect(body.get('licensePlate')).toBe('K-AA1111');
 		expect(body.get('firstName')).toBe(validProfile.firstName);
 		expect(mockedAddEntry).toHaveBeenCalledTimes(1);
+	});
+
+	it('zeigt vor dem Versand eine Zusammenfassung und sendet erst nach „Jetzt senden“', async () => {
+		setDefaultMocks();
+		mockedGetProfile.mockResolvedValue(validProfile);
+		mockDraft({
+			vehicles: [makeVehicle({ id: 'veh-1' })],
+			photos: [makePhoto('photo-1')]
+		});
+		mockedSendVehicleReport.mockResolvedValue(true);
+
+		await renderForm();
+		await resumeDraft();
+		await expect.element(page.getByLabelText('Kennzeichen')).toHaveValue('K-AA1111');
+
+		await userEvent.click(page.getByRole('button', { name: 'Absenden' }));
+
+		const confirmDialog = page.getByRole('dialog', { name: 'Anzeige absenden?' });
+		await expect.element(confirmDialog).toBeVisible();
+		await expect.element(confirmDialog).toMatchTextContent('K-AA1111');
+		await expect.element(confirmDialog).toMatchTextContent('1 Foto');
+		await expect
+			.element(confirmDialog.getByRole('button', { name: 'Zurück', exact: true }))
+			.toHaveFocus();
+		expect(mockedSendVehicleReport).not.toHaveBeenCalled();
+
+		await userEvent.click(confirmDialog.getByRole('button', { name: 'Jetzt senden' }));
+
+		await expect
+			.element(page.getByRole('dialog', { name: 'Anzeige erfolgreich versendet' }))
+			.toBeInTheDocument();
+		expect(mockedSendVehicleReport).toHaveBeenCalledTimes(1);
+	});
+
+	it('sendet nicht, wenn die Zusammenfassung mit „Zurück“ geschlossen wird', async () => {
+		setDefaultMocks();
+		mockedGetProfile.mockResolvedValue(validProfile);
+		mockDraft({
+			vehicles: [makeVehicle({ id: 'veh-1' })],
+			photos: [makePhoto('photo-1')]
+		});
+
+		await renderForm();
+		await resumeDraft();
+		await expect.element(page.getByLabelText('Kennzeichen')).toHaveValue('K-AA1111');
+
+		await userEvent.click(page.getByRole('button', { name: 'Absenden' }));
+		await userEvent.click(
+			page
+				.getByRole('dialog', { name: 'Anzeige absenden?' })
+				.getByRole('button', { name: 'Zurück', exact: true })
+		);
+
+		await expect
+			.element(page.getByRole('dialog', { name: 'Anzeige absenden?' }))
+			.not.toBeInTheDocument();
+		expect(mockedSendVehicleReport).not.toHaveBeenCalled();
+		await expect.element(page.getByLabelText('Kennzeichen')).toHaveValue('K-AA1111');
+	});
+
+	it('klappt einen zugeklappten Abschnitt mit Fehler auf und fokussiert das Feld', async () => {
+		setDefaultMocks();
+		mockedGetProfile.mockResolvedValue(validProfile);
+		mockDraft({
+			vehicles: [makeVehicle({ id: 'veh-1', licensePlate: '' })],
+			photos: [makePhoto('photo-1')]
+		});
+
+		await renderForm();
+		await resumeDraft();
+		await userEvent.click(page.getByRole('button', { name: /^Fahrzeug\s*\(Pflichtfeld\)$/ }));
+		await expect.element(page.getByLabelText('Kennzeichen')).not.toBeInTheDocument();
+
+		await submitForm();
+
+		await expect.element(page.getByLabelText('Kennzeichen')).toHaveFocus();
+	});
+
+	it('summiert bei mehreren Vorfällen das geschätzte Bußgeld über dem Absenden-Button', async () => {
+		setDefaultMocks();
+		mockedGetProfile.mockResolvedValue(validProfile);
+		mockDraft({
+			vehicles: [
+				makeVehicle({ id: 'veh-1' }),
+				makeVehicle({ id: 'veh-2', incidentTypeIds: ['gehweg'] })
+			],
+			photos: [makePhoto('photo-1')]
+		});
+
+		await renderForm();
+		await resumeDraft();
+
+		// Halten im Halteverbot 20 € + Halten auf dem Gehweg 50 €, beides gebührenfrei.
+		const summary = page.getByRole('heading', { name: 'Geschätzte Kosten aller Vorfälle' });
+		await expect.element(summary).toBeInTheDocument();
+		const list = summary.element().parentElement;
+		expect(list?.textContent).toContain('Bußgelder');
+		expect(list?.textContent).toContain('ca. 70 €');
+		expect(list?.textContent).toContain('keine (Verwarnungsgeld bis 55 €)');
+	});
+
+	it('addiert bei mehreren Vorfällen die Gebühren je Bescheid', async () => {
+		setDefaultMocks();
+		mockedGetProfile.mockResolvedValue(validProfile);
+		const withObstruction = {
+			incidentTypeIds: ['gehweg'],
+			timeMode: 'parkverstoss' as const,
+			impairmentIds: ['sicht-verdeckt']
+		};
+		mockDraft({
+			vehicles: [
+				makeVehicle({ id: 'veh-1', ...withObstruction }),
+				makeVehicle({ id: 'veh-2', ...withObstruction })
+			],
+			photos: [makePhoto('photo-1')]
+		});
+
+		await renderForm();
+		await resumeDraft();
+
+		// Je Anzeige 55–70 €, gebührenfrei bis 28,50 €: zusammen 110–140 €, 0–57 €, 110–197 €.
+		const summary = page.getByRole('heading', { name: 'Geschätzte Kosten aller Vorfälle' });
+		const list = summary.element().parentElement;
+		expect(list?.textContent).toContain('ca. 110–140 €');
+		expect(list?.textContent).toContain('0–57 €');
+		expect(list?.textContent).toContain('ca. 110–197 €');
 	});
 
 	it('verhindert das Absenden bei Validierungsfehlern und fokussiert das erste fehlerhafte Feld', async () => {
@@ -418,7 +636,7 @@ describe('ReportForm', () => {
 		await resumeDraft();
 		await expect.element(page.getByLabelText('Kennzeichen')).toBeInTheDocument();
 
-		await userEvent.click(page.getByRole('button', { name: 'Absenden' }));
+		await submitForm();
 
 		expect(mockedSendVehicleReport).not.toHaveBeenCalled();
 		await expect
@@ -439,7 +657,7 @@ describe('ReportForm', () => {
 		await resumeDraft();
 		await expect.element(page.getByLabelText('Kennzeichen')).toBeInTheDocument();
 
-		await userEvent.click(page.getByRole('button', { name: 'Absenden' }));
+		await submitForm();
 
 		expect(mockedSendVehicleReport).not.toHaveBeenCalled();
 		await expect.poll(() => document.activeElement?.id).toBe('incidentTypeIds-veh-1');
@@ -459,7 +677,7 @@ describe('ReportForm', () => {
 		const block = document.getElementById('vehicle-block-veh-1') as HTMLElement;
 		const scrollIntoViewSpy = vi.spyOn(block, 'scrollIntoView');
 
-		await userEvent.click(page.getByRole('button', { name: 'Absenden' }));
+		await submitForm();
 
 		await expect.poll(() => scrollIntoViewSpy).toHaveBeenCalled();
 	});
@@ -480,7 +698,7 @@ describe('ReportForm', () => {
 		await resumeDraft();
 		await expect.element(page.getByRole('heading', { name: 'Vorfall 2' })).toBeInTheDocument();
 
-		await userEvent.click(page.getByRole('button', { name: 'Absenden' }));
+		await submitForm();
 
 		await expect
 			.element(page.getByText(/1 von 2 Anzeigen erfolgreich versendet/))
@@ -503,7 +721,7 @@ describe('ReportForm', () => {
 		await resumeDraft();
 		await expect.element(page.getByLabelText('Kennzeichen')).toHaveValue('K-AA1111');
 
-		await userEvent.click(page.getByRole('button', { name: 'Absenden' }));
+		await submitForm();
 
 		await expect
 			.element(
@@ -554,7 +772,7 @@ describe('ReportForm', () => {
 		// (externe, aus errors.vehicles gespeiste) Fehler-<p> ist von der lokalen
 		// missingFieldMessages-Liste getrennt (role="alert" mit stabiler id="licensePlate-veh-b-error"
 		// vs. role="status") — genau dieses externe Feld-Fehler-Element ist vom Bug betroffen.
-		await userEvent.click(page.getByRole('button', { name: 'Absenden' }));
+		await submitForm();
 		expect(mockedSendVehicleReport).not.toHaveBeenCalled();
 		await expect
 			.poll(() => document.getElementById('licensePlate-veh-b-error')?.textContent)
@@ -755,7 +973,7 @@ describe('ReportForm', () => {
 				)
 			)
 			.toBeInTheDocument();
-		const notesField = document.querySelector<HTMLTextAreaElement>('[id^="notes-"]');
+		const notesField = document.querySelector<HTMLTextAreaElement>('textarea[id^="notes-"]');
 		await expect
 			.poll(() => notesField?.value)
 			.toContain('GPS-Koordinaten des Fotos: 50.9413, 6.9583');
@@ -787,11 +1005,11 @@ describe('ReportForm', () => {
 		await expect
 			.element(page.getByRole('button', { name: 'Zurücksetzen', exact: true }))
 			.toBeEnabled();
-		expect(page.getByRole('button', { name: /vergrößern/ }).elements()).toHaveLength(3);
+		expect(page.getByRole('button', { name: /auswählen$/ }).elements()).toHaveLength(3);
 		expect(mockedFetchAddress).toHaveBeenCalledTimes(1);
 
 		finishLookup(null);
-		const notesField = document.querySelector<HTMLTextAreaElement>('[id^="notes-"]');
+		const notesField = document.querySelector<HTMLTextAreaElement>('textarea[id^="notes-"]');
 		await expect.poll(() => notesField?.value).toContain('GPS-Koordinaten des Fotos:');
 		expect(notesField?.value.match(/GPS-Koordinaten des Fotos:/g)).toHaveLength(1);
 	});
@@ -841,7 +1059,7 @@ describe('ReportForm', () => {
 		await resumeDraft();
 		await expect.element(page.getByLabelText('Kennzeichen')).toBeInTheDocument();
 
-		await userEvent.click(page.getByRole('button', { name: 'Absenden' }));
+		await submitForm();
 		await expect
 			.poll(() => document.getElementById('licensePlate-veh-1-error')?.textContent)
 			.toBe('Bitte Kennzeichen angeben.');
@@ -883,7 +1101,7 @@ describe('ReportForm', () => {
 		await resumeDraft();
 		await expect.element(page.getByLabelText('Kennzeichen')).toHaveValue('K-AA1111');
 
-		await userEvent.click(page.getByRole('button', { name: 'Absenden' }));
+		await submitForm();
 		const successDialog = document
 			.getElementById('success-dialog-title')
 			?.closest('dialog') as HTMLDialogElement;
@@ -902,7 +1120,7 @@ describe('ReportForm', () => {
 		await resumeDraft();
 		await expect.element(page.getByRole('button', { name: 'Absenden' })).toBeInTheDocument();
 
-		await userEvent.click(page.getByRole('button', { name: 'Absenden' }));
+		await submitForm();
 
 		await expect
 			.element(page.getByText('Mindestens ein Foto ist erforderlich.', { exact: true }))
@@ -922,7 +1140,7 @@ describe('ReportForm', () => {
 		await resumeDraft();
 		await expect.element(page.getByLabelText('Kennzeichen')).toHaveValue('K-AA1111');
 
-		await userEvent.click(page.getByRole('button', { name: 'Absenden' }));
+		await submitForm();
 
 		expect(mockedSendVehicleReport).not.toHaveBeenCalled();
 		await expect.poll(() => document.activeElement?.id).toBe('firstName');
@@ -940,7 +1158,7 @@ describe('ReportForm', () => {
 		await resumeDraft();
 		await expect.element(page.getByLabelText('Kennzeichen')).toHaveValue('K-AA1111');
 
-		await userEvent.click(page.getByRole('button', { name: 'Absenden' }));
+		await submitForm();
 
 		expect(mockedSendVehicleReport).not.toHaveBeenCalled();
 		// incidentTypeIds hat kein eigenes fokussierbares Eingabeelement (Checkbox-Gruppe) — die
@@ -1006,25 +1224,71 @@ describe('ReportForm', () => {
 		await expect.element(page.getByRole('button', { name: 'Speichern' })).toBeInTheDocument();
 	});
 
-	it('entfernt ein Foto aus dem Pool und aus der Zuordnung aller Fahrzeuge', async () => {
-		setDefaultMocks();
-		mockDraft({
-			vehicles: [makeVehicle({ id: 'veh-1', photoIds: ['photo-1'] })],
-			photos: [makePhoto('photo-1')]
+	describe('Foto entfernen', () => {
+		const renderWithAssignedPhoto = async () => {
+			setDefaultMocks();
+			mockDraft({
+				vehicles: [makeVehicle({ id: 'veh-1', photoIds: ['photo-1'] })],
+				photos: [makePhoto('photo-1')]
+			});
+
+			await renderForm();
+			await resumeDraft();
+			await expect.element(page.getByLabelText('Kennzeichen')).toHaveValue('K-AA1111');
+		};
+
+		it('fragt bei einem zugeordneten Foto zuerst nach und entfernt noch nichts', async () => {
+			await renderWithAssignedPhoto();
+
+			await userEvent.click(page.getByRole('button', { name: 'Foto photo-1.jpg entfernen' }));
+
+			await expect.element(page.getByText('Foto entfernen?')).toBeVisible();
+			await expect
+				.element(page.getByRole('button', { name: 'Foto photo-1.jpg entfernen' }))
+				.toBeInTheDocument();
 		});
 
-		await renderForm();
-		await resumeDraft();
-		await expect.element(page.getByLabelText('Kennzeichen')).toHaveValue('K-AA1111');
+		it('behält das Foto nach „Abbrechen“', async () => {
+			await renderWithAssignedPhoto();
 
-		await userEvent.click(page.getByRole('button', { name: 'Foto photo-1.jpg entfernen' }));
+			await userEvent.click(page.getByRole('button', { name: 'Foto photo-1.jpg entfernen' }));
+			await userEvent.click(page.getByRole('button', { name: 'Abbrechen' }));
 
-		await expect
-			.element(page.getByRole('button', { name: 'Foto photo-1.jpg entfernen' }))
-			.not.toBeInTheDocument();
-		await expect
-			.element(page.getByRole('button', { name: 'Foto photo-1.jpg auswählen' }))
-			.not.toBeInTheDocument();
+			await expect
+				.element(page.getByRole('button', { name: 'Foto photo-1.jpg auswählen' }))
+				.toBeInTheDocument();
+		});
+
+		it('entfernt das Foto aus Pool und Zuordnung erst nach der Bestätigung', async () => {
+			await renderWithAssignedPhoto();
+
+			await userEvent.click(page.getByRole('button', { name: 'Foto photo-1.jpg entfernen' }));
+			await userEvent.click(page.getByRole('button', { name: 'Entfernen', exact: true }));
+
+			await expect
+				.element(page.getByRole('button', { name: 'Foto photo-1.jpg entfernen' }))
+				.not.toBeInTheDocument();
+			await expect
+				.element(page.getByRole('button', { name: 'Foto photo-1.jpg auswählen' }))
+				.not.toBeInTheDocument();
+		});
+
+		it('entfernt ein nicht zugeordnetes Foto ohne Rückfrage', async () => {
+			setDefaultMocks();
+			mockDraft({
+				vehicles: [makeVehicle({ id: 'veh-1', photoIds: [] })],
+				photos: [makePhoto('photo-1')]
+			});
+			await renderForm();
+			await resumeDraft();
+			await expect.element(page.getByLabelText('Kennzeichen')).toHaveValue('K-AA1111');
+
+			await userEvent.click(page.getByRole('button', { name: 'Foto photo-1.jpg entfernen' }));
+
+			await expect
+				.element(page.getByRole('button', { name: 'Foto photo-1.jpg entfernen' }))
+				.not.toBeInTheDocument();
+		});
 	});
 
 	it('speichert das Profil per Enter-Taste in einem Profil-Feld, statt das ganze Formular abzuschicken', async () => {
@@ -1356,7 +1620,7 @@ describe('ReportForm', () => {
 			await expect.element(page.getByLabelText('Kennzeichen')).toHaveValue('K-AA1111');
 
 			await userEvent.fill(page.getByLabelText('Kennzeichen'), 'K-AA2222');
-			await userEvent.click(page.getByRole('button', { name: 'Absenden' }));
+			await submitForm();
 			await expect.poll(() => mockedAddEntry.mock.calls.length).toBe(1);
 
 			await new Promise((resolve) => setTimeout(resolve, 1000));
@@ -1613,5 +1877,48 @@ describe('ReportForm', () => {
 
 		finishProcessing(makePhoto('slow'));
 		await expect.element(page.getByText('Fotos werden noch verarbeitet …')).not.toBeInTheDocument();
+	});
+});
+
+describe('ReportForm – Verpixeln', () => {
+	it('ersetzt das verpixelte Foto im Pool und in allen Fahrzeugen, die es nutzen', async () => {
+		setDefaultMocks();
+		mockDraft({
+			vehicles: [makeVehicle({ id: 'veh-1' }), makeVehicle({ id: 'veh-2' })],
+			photos: [{ ...makePhoto('photo-1'), blob: new Blob([PNG_BYTES], { type: 'image/png' }) }],
+			ui: { collapsedVehicleIds: ['veh-1', 'veh-2'], scrollY: 0, geocodeWarnings: {} }
+		});
+		await renderForm();
+		await resumeDraft();
+
+		await userEvent.click(
+			page.getByRole('button', { name: 'Beweisfoto 1 von 1 vergrößern' }).first()
+		);
+		const image = page.getByRole('img', { name: 'Beweisfoto 1 von 1' });
+		await expect.poll(() => (image.element() as HTMLImageElement).naturalWidth).toBe(2);
+		await userEvent.click(page.getByRole('button', { name: 'Verpixeln' }));
+		const panArea = document.querySelector<HTMLElement>('dialog[open] [role="presentation"]')!;
+		panArea.setPointerCapture = vi.fn();
+		const rect = panArea.getBoundingClientRect();
+		for (const [type, x, y] of [
+			['pointerdown', rect.left, rect.top],
+			['pointermove', rect.right, rect.bottom],
+			['pointerup', rect.right, rect.bottom]
+		] as const) {
+			panArea.dispatchEvent(
+				new PointerEvent(type, { bubbles: true, pointerId: 1, clientX: x, clientY: y })
+			);
+		}
+
+		await expect
+			.poll(() => mockedSaveDraft.mock.lastCall?.[0].photos[0].id ?? 'photo-1', { timeout: 3000 })
+			.not.toBe('photo-1');
+		const saved = mockedSaveDraft.mock.lastCall![0];
+		expect(saved.photos).toHaveLength(1);
+		expect(saved.photos[0].fileName).toBe('photo-1.jpg');
+		expect(saved.vehicles.map((vehicle) => vehicle.photoIds)).toEqual([
+			[saved.photos[0].id],
+			[saved.photos[0].id]
+		]);
 	});
 });

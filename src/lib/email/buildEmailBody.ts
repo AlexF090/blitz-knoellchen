@@ -1,6 +1,7 @@
 import type { EmailTemplateInput } from '#lib/config/cities.ts';
 import { formatIsoDateDMY } from '#lib/format/germanDate.ts';
 import { joinGermanList } from '#lib/format/joinGermanList.ts';
+import { buildPreviousReportsParagraph } from '#lib/email/previousReportsSection.ts';
 import { formatAddress } from '#lib/geocode/formatAddress.ts';
 
 /** Betreff und Textkörper einer fertig gebauten Anzeigen-E-Mail. */
@@ -45,6 +46,8 @@ export const buildEmailBody = (input: EmailTemplateInput): EmailContent => {
 		? `\nGefährdete Personen: ${endangeredPersonsContent}\n`
 		: '';
 	const notesSection = notes ? `\nWeitere Angaben: ${notes}\n` : '';
+	const previousReportsParagraph = buildPreviousReportsParagraph(input.previousReports);
+	const previousReportsSection = previousReportsParagraph ? `\n${previousReportsParagraph}\n` : '';
 	const locationLine = formatAddress({
 		street: input.locationStreet,
 		houseNumber: input.locationHouseNumber,
@@ -92,7 +95,7 @@ Fahrzeugart: ${input.vehicleType?.trim() || 'nicht angegeben'}
 Fahrzeug: ${vehicleDescriptionLine}
 Art des Verstoßes: ${incidentLabels}
 ${descriptionLabel}${incidentDescriptions}
-${impairmentsSection}${endangeredPersonsSection}${notesSection}
+${impairmentsSection}${endangeredPersonsSection}${notesSection}${previousReportsSection}
 ${photoLine}
 
 Mit freundlichen Grüßen

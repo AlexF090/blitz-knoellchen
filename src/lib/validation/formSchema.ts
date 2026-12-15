@@ -2,7 +2,10 @@ import type { GeocodeAddress } from '#lib/geocode/geocodeAddress.ts';
 import { findParkingOnlyIncidentTypes } from '#lib/config/cities.ts';
 import { ENDANGERED_PERSON_OPTIONS, IMPAIRMENT_OPTIONS } from '#lib/config/impactOptions.ts';
 import { VEHICLE_TYPES } from '#lib/config/vehicleTypes.ts';
+import { UNKNOWN_VEHICLE_MAKE } from '#lib/config/vehicleMakes.ts';
+import { ISO_DATE_PATTERN, TIME_OF_DAY_PATTERN } from '#lib/validation/dateTimePatterns.ts';
 import { joinGermanList } from '#lib/format/joinGermanList.ts';
+import { LICENSE_PLATE_COUNTRY_PATTERN } from '#lib/config/licensePlateCountries.ts';
 
 /** Ein verarbeitetes Beweisfoto samt der aus ihm gelesenen Aufnahmedaten. */
 export interface PhotoEntry {
@@ -15,6 +18,17 @@ export interface PhotoEntry {
 	// Cache des Reverse-Geocoding-Ergebnisses: undefined = noch nicht versucht,
 	// null = versucht, aber fehlgeschlagen/unvollständig.
 	resolvedAddress?: GeocodeAddress | null;
+	/**
+	 * Unverpixelte Fassung eines verpixelten Fotos. Sie bleibt nur lokal im Entwurf, bis die
+	 * Anzeige abgesendet ist, und wird nie versendet.
+	 */
+	original?: PhotoOriginal;
+}
+
+/** Ein Foto vor dem ersten Verpixeln, mit seiner damaligen id. */
+export interface PhotoOriginal {
+	id: string;
+	blob: Blob;
 }
 
 /** Höchstzahl Fotos, die einem einzelnen Fahrzeug zugeordnet werden dürfen. */
@@ -29,7 +43,7 @@ export interface VehicleEntry {
 	photoIds: string[];
 	licensePlate: string;
 	// Nationalitätszeichen des Kennzeichens (z. B. "D"), im Original-Formular ein eigenes Feld
-	// neben dem Kennzeichen — Freitext mit sinnvollem Default statt Formatzwang.
+	// neben dem Kennzeichen — Textfeld mit 1 bis 3 Buchstaben, leer bedeutet Deutschland.
 	licensePlateCountry: string;
 	// Leer = noch nicht gewählt, wie bei incidentTypeIds ein Pflichtfeld ohne Default (das
 	// Original-Formular hat hier ebenfalls keine Vorauswahl).
@@ -52,11 +66,18 @@ export interface VehicleEntry {
 	locationHouseNumber?: string;
 	locationPostcode: string;
 	locationCity: string;
+	/**
+	 * Opt-in: frühere Anzeigen gegen dasselbe Fahrzeug in der Meldung nennen. Fehlt in älteren
+	 * Entwürfen (= false). Die genannten Meldungen werden nicht hier gespeichert, sondern beim
+	 * Erzeugen von Vorschau und E-Mail aus der Historie ermittelt.
+	 */
+	mentionPreviousReports?: boolean;
 }
 
 /** Fehlermeldungen je Feld eines Fahrzeugs; fehlende Schlüssel bedeuten „gültig". */
 export type VehicleErrors = Partial<
 	Record<
+		| 'licensePlateCountry'
 		| 'licensePlate'
 		| 'vehicleType'
 		| 'make'
@@ -121,11 +142,9 @@ export const HOUSE_NUMBER_SUFFIX_PATTERN = /\d+\s?[a-zA-ZäöüÄÖÜ]?$/;
 // damit bei fehlendem Trennzeichen (z. B. "KAB1234") die Buchstabenkombination korrekt lang
 // statt das Kürzel gierig lang gelesen wird.
 const LICENSE_PLATE_PATTERN = /^([A-ZÄÖÜ]{1,3}?)[\s-]?([A-ZÄÖÜ]{1,2})[\s-]?(\d{1,4})\s?(E|H)?$/i;
-const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
-const TIME_PATTERN = /^([01]\d|2[0-3]):([0-5]\d)$/;
 
 const isValidCalendarDate = (value: string): boolean => {
-	if (!DATE_PATTERN.test(value)) return false;
+	if (!ISO_DATE_PATTERN.test(value)) return false;
 	const [year, month, day] = value.split('-').map(Number);
 	const date = new Date(Date.UTC(year, month - 1, day));
 	return (
@@ -138,10 +157,14 @@ const toMinutes = (time: string): number => {
 	return hours * 60 + minutes;
 };
 
-// Deckt sowohl das Formular-Nationalitätszeichen ("D") als auch den ISO-Code ("DE") ab, weil
-// das kanonische Kennzeichenformat nur für deutsche Kennzeichen gilt.
-const isGermanLicensePlateCountry = (country: string): boolean =>
-	['D', 'DE'].includes(country.trim().toUpperCase());
+/**
+ * Gilt das Land als Deutschland? Das sind das Nationalitätszeichen „D“, der ISO-Code „DE“ (ohne
+ * Beachtung von Groß-/Kleinschreibung) und ein leeres Feld.
+ */
+// Leer bedeutet Deutschland (Fallback „D“ in der E-Mail); Prüfung und kanonisches Format gelten
+// deshalb auch dann.
+export const isGermanLicensePlateCountry = (country: string): boolean =>
+	['', 'D', 'DE'].includes(country.trim().toUpperCase());
 
 /**
  * Formt eine flexibel getippte Eingabe („K AB 1234", „KAB1234") in das von der Stadt Köln
@@ -157,10 +180,32 @@ export const normalizeLicensePlate = (value: string, country: string): string =>
 	return `${district.toUpperCase()}-${letters.toUpperCase()}${digits}${(suffix ?? '').toUpperCase()}`;
 };
 
-/** Prüft ein einzelnes Fahrzeug samt Foto-Zuordnung gegen den Foto-Pool der Anzeige. */
-export const validateVehicle = (vehicle: VehicleEntry, photos: PhotoEntry[]): VehicleErrors => {
+/** Prüft die Foto-Zuordnung eines Fahrzeugs gegen den Foto-Pool der Anzeige. */
+const validatePhotoAssignment = (
+	vehicle: VehicleEntry,
+	photos: PhotoEntry[]
+): Pick<VehicleErrors, 'photoIds'> => {
+	if (vehicle.photoIds.length === 0) {
+		return { photoIds: 'Bitte mindestens ein Foto für dieses Fahrzeug auswählen.' };
+	}
+	if (vehicle.photoIds.length > MAX_PHOTOS_PER_VEHICLE) {
+		return { photoIds: `Maximal ${MAX_PHOTOS_PER_VEHICLE} Fotos pro Fahrzeug.` };
+	}
+	if (vehicle.photoIds.some((id) => !photos.some((photo) => photo.id === id))) {
+		return { photoIds: 'Ungültige Foto-Zuordnung.' };
+	}
+	return {};
+};
+
+/** Prüft die Eingabefelder eines Fahrzeugs, ohne Foto-Zuordnung (dafür braucht es den Foto-Pool). */
+export const validateVehicleFields = (vehicle: VehicleEntry): VehicleErrors => {
 	const errors: VehicleErrors = {};
 
+	const country = vehicle.licensePlateCountry.trim().toUpperCase();
+	// Leer bedeutet Deutschland (Fallback „D“ in der E-Mail).
+	if (country && !LICENSE_PLATE_COUNTRY_PATTERN.test(country)) {
+		errors.licensePlateCountry = 'Länderkennzeichen: 1 bis 3 Buchstaben (z. B. D, NL, CH).';
+	}
 	if (!vehicle.licensePlate.trim()) {
 		errors.licensePlate = 'Bitte Kennzeichen angeben.';
 	} else if (
@@ -175,7 +220,7 @@ export const validateVehicle = (vehicle: VehicleEntry, photos: PhotoEntry[]): Ve
 	) {
 		errors.vehicleType = 'Bitte Fahrzeugart auswählen.';
 	}
-	if (!vehicle.make.trim()) errors.make = 'Marke ist erforderlich (ggf. „Unbekannt").';
+	if (!vehicle.make.trim()) errors.make = `Bitte Marke wählen (oder „${UNKNOWN_VEHICLE_MAKE}“).`;
 	if (!vehicle.color.trim())
 		errors.color = 'Farbe ist erforderlich (z. B. „hell"/„dunkel", falls unbekannt).';
 	if (vehicle.incidentTypeIds.length === 0)
@@ -201,14 +246,6 @@ export const validateVehicle = (vehicle: VehicleEntry, photos: PhotoEntry[]): Ve
 		errors.timeMode = `${labels} ${parkingOnlyTypes.length === 1 ? 'ist' : 'sind'} nur als Parkverstoß anzeigbar: Bitte „Parkverstoß“ mit Zeitraum wählen.`;
 	}
 
-	if (vehicle.photoIds.length === 0) {
-		errors.photoIds = 'Bitte mindestens ein Foto für dieses Fahrzeug auswählen.';
-	} else if (vehicle.photoIds.length > MAX_PHOTOS_PER_VEHICLE) {
-		errors.photoIds = `Maximal ${MAX_PHOTOS_PER_VEHICLE} Fotos pro Fahrzeug.`;
-	} else if (vehicle.photoIds.some((id) => !photos.some((photo) => photo.id === id))) {
-		errors.photoIds = 'Ungültige Foto-Zuordnung.';
-	}
-
 	if (!vehicle.date.trim()) {
 		errors.date = 'Datum ist erforderlich.';
 	} else if (!isValidCalendarDate(vehicle.date.trim())) {
@@ -218,7 +255,7 @@ export const validateVehicle = (vehicle: VehicleEntry, photos: PhotoEntry[]): Ve
 	}
 	if (!vehicle.time.trim()) {
 		errors.time = 'Uhrzeit ist erforderlich.';
-	} else if (!TIME_PATTERN.test(vehicle.time.trim())) {
+	} else if (!TIME_OF_DAY_PATTERN.test(vehicle.time.trim())) {
 		errors.time = 'Uhrzeit ist ungültig.';
 	}
 
@@ -226,7 +263,7 @@ export const validateVehicle = (vehicle: VehicleEntry, photos: PhotoEntry[]): Ve
 		const endTime = vehicle.endTime?.trim();
 		if (!endTime) {
 			errors.endTime = 'Bis-Uhrzeit ist erforderlich (Mindestparkzeit 4 Minuten).';
-		} else if (!TIME_PATTERN.test(endTime)) {
+		} else if (!TIME_OF_DAY_PATTERN.test(endTime)) {
 			errors.endTime = 'Bis-Uhrzeit ist ungültig.';
 		} else if (!errors.time) {
 			const diff = toMinutes(endTime) - toMinutes(vehicle.time.trim());
@@ -249,6 +286,12 @@ export const validateVehicle = (vehicle: VehicleEntry, photos: PhotoEntry[]): Ve
 
 	return errors;
 };
+
+/** Prüft ein einzelnes Fahrzeug samt Foto-Zuordnung gegen den Foto-Pool der Anzeige. */
+export const validateVehicle = (vehicle: VehicleEntry, photos: PhotoEntry[]): VehicleErrors => ({
+	...validateVehicleFields(vehicle),
+	...validatePhotoAssignment(vehicle, photos)
+});
 
 /** Prüft die Melderfelder — auch einzeln aufrufbar, etwa beim Speichern des Profils. */
 export const validateProfileFields = (data: ProfileFields): ProfileErrors => {

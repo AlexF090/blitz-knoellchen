@@ -1,12 +1,13 @@
 <script lang="ts">
 	/**
-	 * Der gemeinsame Foto-Pool der Anzeige: Auswahl neuer Dateien, Vorschau-Grid und Lightbox.
+	 * Der gemeinsame Foto-Pool der Anzeige: Auswahl neuer Dateien, Vorschau-Grid und Bildansicht.
 	 * Die Zuordnung einzelner Fotos zu Fahrzeugen passiert nicht hier, sondern in VehicleBlock.
 	 */
 	import { blobSrc } from '#lib/photo/blobSrc.ts';
 	import type { PhotoQueueProgress } from '#lib/photo/processPhotoQueue.ts';
 	import type { PhotoEntry } from '#lib/validation/formSchema.ts';
-	import PhotoLightbox from './PhotoLightbox.svelte';
+	import PhotoViewer from './PhotoViewer.svelte';
+	import { X } from '@lucide/svelte';
 
 	interface Props {
 		photos: PhotoEntry[];
@@ -36,7 +37,8 @@
 	}: Props = $props();
 
 	let fileInput: HTMLInputElement | undefined;
-	let lightboxPhoto: PhotoEntry | null = $state(null);
+	let viewerPhoto: PhotoEntry | null = $state(null);
+	let viewerOrigin: HTMLElement | null = $state(null);
 
 	const progressText = $derived(
 		progress ? `Foto ${progress.current} von ${progress.total} wird verarbeitet …` : ''
@@ -66,8 +68,6 @@
 		announcedTotal = 0;
 	});
 
-	const hasUnassignedPhotos = $derived(photos.some((photo) => !usageCounts[photo.id]));
-
 	/** Gibt alle ausgewählten Dateien gesammelt weiter. */
 	const onFileSelected = async (event: Event & { currentTarget: HTMLInputElement }) => {
 		const input = event.currentTarget;
@@ -79,7 +79,8 @@
 	};
 </script>
 
-<div
+<section
+	aria-labelledby="photo-pool-heading"
 	class="rounded-card bg-surface p-4 shadow-card sm:p-6"
 	class:border-2={error}
 	class:border-error-fg={error}
@@ -98,7 +99,10 @@
 			<div class="relative aspect-square">
 				<button
 					type="button"
-					onclick={() => (lightboxPhoto = photo)}
+					onclick={(event) => {
+						viewerOrigin = event.currentTarget;
+						viewerPhoto = photo;
+					}}
 					aria-label="Foto {photo.fileName} vergrößern{usageCounts[photo.id]
 						? ''
 						: ', nicht zugeordnet'}"
@@ -144,9 +148,14 @@
 					type="button"
 					onclick={() => onRemove(photo.id)}
 					aria-label="Foto {photo.fileName} entfernen"
-					class="absolute -top-1 -right-1 flex size-11 items-center justify-center rounded-full bg-surface text-ink shadow-card"
+					class="absolute top-0 right-0 flex size-11 items-start justify-end p-1.5 focus-visible:outline-offset-[-3px]"
 				>
-					×
+					<span
+						aria-hidden="true"
+						class="flex size-7 items-center justify-center rounded-full bg-photo-scrim text-on-primary ring-1 ring-on-primary/40 backdrop-blur-sm"
+					>
+						<X class="size-4" strokeWidth={2.5} />
+					</span>
 				</button>
 			</div>
 		{/each}
@@ -198,13 +207,10 @@
 	{#if progress}
 		<p aria-hidden="true" class="mt-2 text-lg text-ink-muted">{progressText}</p>
 	{/if}
-	{#if hasUnassignedPhotos}
-		<p class="mt-2 text-lg text-ink-muted">Nicht zugeordnete Fotos werden nicht mitgesendet.</p>
-	{/if}
 	{#if processingError}<p role="alert" class="mt-2 text-lg text-error-fg">
 			{processingError}
 		</p>{/if}
 	{#if error}<p role="alert" class="mt-2 text-lg text-error-fg">{error}</p>{/if}
-</div>
+</section>
 
-<PhotoLightbox photo={lightboxPhoto} onClose={() => (lightboxPhoto = null)} />
+<PhotoViewer photo={viewerPhoto} origin={viewerOrigin} onClose={() => (viewerPhoto = null)} />

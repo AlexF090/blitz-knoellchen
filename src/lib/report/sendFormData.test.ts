@@ -114,4 +114,22 @@ describe('buildSendFormData / parseSendFormData round trip', () => {
 		expect(parsed.vehicle.impairmentIds).toEqual(['sicht-verdeckt']);
 		expect(parsed.vehicle.endangeredPersonIds).toEqual(['radfahrende']);
 	});
+
+	it('übermittelt frühere Meldungen als JSON und bereinigt sie beim Lesen', () => {
+		const previousReports = [
+			{ date: '2026-12-03', time: '18:15', location: 'Domkloster 4', source: 'incident' as const }
+		];
+		const parsed = parseSendFormData(buildSendFormData({ ...baseInput, previousReports }));
+		expect(parsed.previousReports).toEqual(previousReports);
+
+		const body = buildSendFormData(baseInput);
+		expect(body.get('previousReports')).toBeNull();
+		expect(parseSendFormData(body).previousReports).toEqual([]);
+
+		body.set('previousReports', '{kaputt');
+		expect(parseSendFormData(body).previousReports).toEqual([]);
+
+		body.set('previousReports', JSON.stringify([{ date: 'morgen', source: 'incident' }]));
+		expect(parseSendFormData(body).previousReports).toEqual([]);
+	});
 });

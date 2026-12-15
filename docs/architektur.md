@@ -120,6 +120,80 @@ komprimiertes Foto-Thumbnail gespeichert, nie das Originalfoto. Das Nutzerprofil
 Adresse, E-Mail) liegt separat im Store `profile` derselben IndexedDB
 (`src/lib/profile/profileStore.svelte.ts`), damit es beim nächsten Öffnen sofort vorausgefüllt ist.
 
+### Historie speichert den vollständigen Vorfall
+
+`HistoryEntry.incident` (optional, keine DB-Migration, DB-Version bleibt) hält zum Versandzeitpunkt
+alle Angaben zum Vorfall fest: Tatzeit (`timeMode`, `date`, `time`, `endTime`), strukturierten Ort
+samt GPS des ersten Fotos, Kennzeichen (normalisiert), Fahrzeugart, Marke, Farbe, Verstöße,
+Behinderung und gefährdete Personen (jeweils ids und Beschriftungen), Notizen,
+`mentionPreviousReports` sowie Empfänger, Modus, Betreff und Mailtext der versendeten E-Mail.
+Wozu: der Wiederholungshinweis (unten), ein Nachweis, was genau gesendet wurde, und ein späterer
+Export. Den Mailtext erzeugt `submitVehicleReports` mit denselben Funktionen wie der Server
+(`buildEmailTemplateInput` + `city.buildEmailBody` + `withAttachmentSpacing`). Die flachen Felder
+bleiben für ältere Einträge und die bestehende Anzeige. Alles bleibt lokal; die
+Sicherungsdatei (`backupSchema.ts`) validiert und überträgt das Feld, ältere Sicherungen ohne das
+Feld bleiben gültig, und die Datenschutzerklärung nennt es.
+
+### Wiederholungshinweis aus der lokalen Historie
+
+Wird ein Fahrzeug erfasst, das bereits in der Historie steht (gleiches Kennzeichen und Land nach
+`normalizeLicensePlate`, leeres Land = D; bei ausländischen Kennzeichen zählen Leerzeichen und
+Bindestriche nicht, „AB 123“ = „AB-123“; kein Zeitfenster) und wurde die frühere Anzeige nicht im Demo-Modus versendet, zeigt `VehicleDetailsFieldset` unter dem Kennzeichen
+die früheren Meldungen und eine Opt-in-Checkbox „Frühere Anzeigen in der Meldung erwähnen“.
+Der Server nimmt höchstens `MAX_PREVIOUS_REPORTS_ACCEPTED` (50) frühere Meldungen an und behält
+bei Überschreitung die neuesten.
+Hintergrund: Bei Wiederholung kann die Behörde das Bußgeld nach § 17 Abs. 3 OWiG erhöhen, und die
+Bußgeldstelle erkennt Wiederholungen bei Parkverstößen nicht zuverlässig selbst. Die Schätzung
+rechnet bewusst keinen Aufschlag ein.
+
+- **Keine Demo-Sendungen:** Demo-Sendungen gingen an den Melder selbst und zählen nicht. Einträge
+  ohne gespeicherten Vorfall (`incident.email.mode`, ältere App-Versionen) speichern den Modus
+  nicht und gelten als live versendet, damit die Historie aus der Zeit vor dem
+  Wiederholungshinweis weiter zählt.
+- **Quelle:** `src/lib/history/findPreviousReports.ts`. Die Historie wird einmal beim Öffnen des
+  Formulars (und nach einem Versand) geladen und im Speicher gefiltert. Zeitpunkt je Meldung:
+  `incident.date/time/endTime`; für Einträge ohne Vorfall die EXIF-Aufnahmezeit (`parseExif`) der gespeicherten Fotos,
+  sonst der Versandtag („gemeldet am …“). EXIF wird nur für Treffer gelesen und je Eintrag einmal.
+- **Nicht im Entwurf:** Gespeichert wird nur das Opt-in (`VehicleEntry.mentionPreviousReports`,
+  fehlend = false). Die Meldungen selbst werden bei Vorschau und Versand frisch aus der Historie
+  ermittelt, damit sie stimmen.
+- **E-Mail:** `buildPreviousReportsParagraph` (`src/lib/email/previousReportsSection.ts`) fügt
+  nach den Weiteren Angaben einen sachlichen Absatz ein, höchstens 10 Meldungen einzeln, der Rest
+  als „sowie N weitere Male“. Vorschau und Versand nutzen dieselbe Template-Funktion.
+- **Server:** Der Client schickt die Meldungen als JSON-Feld `previousReports`. Der Server
+  vertraut ihnen nicht blind: `sanitizePreviousReports` prüft Datum, Uhrzeit und Quelle, kürzt den
+  Ort auf eine Zeile mit 200 Zeichen und begrenzt auf 50 Einträge. Er kann die lokale Historie
+  nicht prüfen; die Angaben sind wie alle Formularangaben Selbstauskunft des Melders.
+
+### Abgleich per Datei statt Server/CloudKit
+
+Der Anbieter soll keinen Server betreiben, der für Nutzerdaten verantwortlich ist. Historie und
+Profil lassen sich deshalb als eine versionierte JSON-Datei sichern und auf einem anderen Gerät
+wieder einlesen (Abschnitt „Sicherung & Abgleich“ auf `/historie`, `src/lib/backup/`).
+
+- **Format:** `{ format: 'blitz-knoellchen-backup', version: 1, exportedAt, profile?, history }`.
+  Die Vorschaubilder stehen als Base64-Data-URL (mit MIME-Typ) in der Datei. Der Entwurf gehört
+  bewusst nicht dazu: Er ist flüchtig (höchstens sieben Tage) und enthält die Originalfotos.
+- **Teilen:** `navigator.share({ files })`, wenn `navigator.canShare({ files })` zutrifft (iOS:
+  „In Dateien sichern“, z. B. iCloud Drive), sonst Download über `<a download>`. Ein Abbruch im
+  Teilen-Menü löst keinen Download aus.
+- **Import:** `parseBackup` validiert per Type-Guards, ohne Dependency. Ein einziger fehlerhafter
+  Eintrag verwirft die ganze Datei, damit nie ein Teil einer beschädigten Sicherung landet.
+  `mergeHistory` übernimmt nur ids, die lokal fehlen; vorhandene Einträge bleiben unverändert.
+  Das Profil wird nur automatisch übernommen, wenn lokal keines existiert; weicht es ab, fragt ein
+  `ConfirmDialog`. Validiert werden u. a. Bußgeld-Schätzung (`min <= max`) und Vorschaubilder
+  (nur `data:image/…`); Dateien über `MAX_BACKUP_FILE_SIZE_BYTES` (25 MB, die Meldung nennt das Limit) werden vor dem Lesen
+  abgelehnt. Das Einspielen ist nicht atomar: Scheitert ein Schreibzugriff, bleiben bereits
+  geschriebene Einträge, die Liste lädt neu, und die Meldung nennt den Teilerfolg. Scheitern
+  erst danach das Neuladen der Liste oder der Profilschritt, nennt eine eigene Meldung genau das,
+  statt die Sicherung als unvollständig eingespielt zu melden.
+- **Alternativen:** Ein eigener Sync-Server oder CloudKit scheiden aus: Beide machen den Anbieter
+  zum Verantwortlichen für personenbezogene Daten und Fotos und brächten Konten, Betrieb oder
+  eine Plattformbindung mit sich.
+- **Nachteil:** Der Abgleich ist manuell und kein Echtzeit-Sync. Die Datei enthält personenbezogene
+  Daten und Fotos unverschlüsselt und liegt in der Verantwortung des Nutzers (Hinweis in der UI,
+  der FAQ und der Datenschutzerklärung).
+
 ### Bildkompression über native Canvas API
 
 Vor dem Versand wird das Foto über `HTMLCanvasElement`/`toBlob` verkleinert
@@ -290,7 +364,8 @@ E-Mail-Satz zur Auswahl „Halteverstoß“ bzw. „Parkverstoß“ stimmig.
 
 Die Platzhalter tragen alle Verstoßarten, bei denen schon das Halten verboten ist (Gehweg,
 Halteverbot, zweite Reihe, Feuerwehrzufahrt, Radweg, entgegen der Fahrtrichtung, Fußgängerüberweg); ihr Formular-Label lautet „Halten/Parken
-…“. Parkverbot, Schwerbehinderten-Parkplatz und Kreuzungsbereich verbieten nur das Parken und
+…“. Parkverbot, Schwerbehinderten-Parkplatz, Kreuzungsbereich und Grundstücksein-/-ausfahrt
+(§ 12 Abs. 3 Nr. 3 StVO) verbieten nur das Parken und
 bleiben beim festen „parkte“. Sie tragen in der Konfiguration `parkingOnly: true`;
 `validateVehicle` lehnt sie zusammen mit „Halteverstoß“ ab (Fehler am Zeitmodus, auch
 serverseitig mit 400), weil kurzes Halten dort erlaubt ist und die Anzeige sonst keine Grundlage
@@ -303,6 +378,13 @@ insbesondere X, Y und Z gefährdet bzw. behindert.“) mit optionaler Freitextno
 kommt aus `src/lib/config/impactOptions.ts` (`IMPAIRMENT_OPTIONS`, `ENDANGERED_PERSON_OPTIONS`,
 je `label` für die Checkbox und `emailText` für die E-Mail); `joinGermanList` verbindet die
 Aufzählung mit „und“. Ohne Auswahl entfällt der Abschnitt vollständig.
+
+Die Gruppe „Gefährdete Personen“ startet zugeklappt (`initiallyCollapsed`), weil sie selten
+zutrifft. Aufgeklappt steht darin in Rot `ENDANGERMENT_NOTICE` (Prop `notice` von
+`CheckboxGroupFieldset`). Der Bußgeldkatalog erhöht den Satz nur bei einer konkreten
+Gefährdung durch das angezeigte Fahrzeug. Dass eine Personengruppe anwesend war oder das Queren
+erschwert wurde, gilt als Behinderung. Dafür gibt es eigene Optionen in `IMPAIRMENT_OPTIONS`, z. B.
+`queren-kinder-erschwert`. Die konkrete Situation gehört in die Freitextnotiz.
 
 Alle drei Checkbox-Gruppen (Verstöße, Ausmaß der Behinderung, gefährdete Personen) zeigen vor
 jedem Label ein Icon, damit sich die langen Listen schneller überfliegen lassen. Die Zuordnung
@@ -329,8 +411,9 @@ er Tage alt ist oder aus einem früheren Vorgang stammt.
   (`flush`). `ReportForm.svelte` ruft `flush` bei `pagehide` und bei `visibilitychange` auf
   `hidden` auf und beim Verlassen der Seite (z. B. Wechsel zur Historie).
 - Der Entwurf speichert neben Fahrzeugen und Fotos den Ansichtszustand (zugeklappte Karten,
-  Scrollposition, Adress-Hinweise). Die Fotos liegen in einem eigenen Store `draftPhotos`; ein
-  Speichern schreibt nur die Metadaten neu und legt die Blobs unbekannter Fotos an
+  Scrollposition, Adress-Hinweise). Die Fotos (samt Originalen verpixelter Fotos) liegen in
+  einem eigenen Store `draftPhotos`; ein Speichern schreibt nur die Metadaten neu und legt die
+  Blobs unbekannter Fotos an
   (`src/lib/history/db.ts`, Schema und Validierung in `src/lib/history/draftSchema.ts`).
 - Beim Öffnen wird ein vorhandener Entwurf nicht still wiederhergestellt: `DraftResumeBanner.svelte`
   fragt „Fortsetzen oder Verwerfen“. Bis zur Entscheidung ist der Autosave ausgeschaltet, und
@@ -402,16 +485,20 @@ erneut mit der Stadt Köln abgleichen**:
   und Ziffernkombination darf kein weiteres Zeichen, auch kein Leerzeichen stehen." Die Eingabe
   bleibt tippfreundlich/flexibel; `normalizeLicensePlate()` (`src/lib/validation/formSchema.ts`)
   formt sie erst beim Versand/in der Historie ins kanonische Format um — kein
-  Formatzwang beim Tippen selbst.
+  Formatzwang beim Tippen selbst. Für den Mailtext geschieht das einmalig in
+  `buildEmailTemplateInput`, damit der in der Historie gespeicherte Text dem versendeten
+  entspricht.
 - **Marke und Farbe:** "Bitte geben Sie die Farbe an. Hilfsweise gehen auch Beschreibungen wie
   hell, dunkel et cetera." Beide Angaben sind Pflichtfelder (`VehicleEntry.make`/`.color`);
-  Marke hat "Unbekannt" als vorausgewählten Default (`<datalist>`-Vorschlagsliste in
-  `src/lib/config/vehicleMakes.ts`, Freitext bleibt trotzdem möglich), Farbe ist reiner
-  Freitext ohne Formatvorgabe.
+  Die Marke startet leer und wird bewusst gewählt: `MakeCombobox.svelte` (ARIA-Combobox nach
+  APG, ersetzt die `<datalist>`, die auf iOS Safari unzuverlässig ist) bietet Chips für die
+  häufigsten Marken und „Unbekannt“ sowie eine per `filterVehicleMakes()` gefilterte
+  Vorschlagsliste aus `src/lib/config/vehicleMakes.ts`; Freitext bleibt möglich. Farbe ist
+  reiner Freitext ohne Formatvorgabe.
 - **Fahrzeugart:** Das Original-Formular erwartet eine geschlossene Auswahl statt Freitext.
   Umgesetzt als feste Liste (`VEHICLE_TYPES` in `src/lib/config/vehicleTypes.ts`: PKW, LKW, LKW
   mit Anhänger, Motorrad, Bus, Anhänger ohne Zugfahrzeug, Sonstiges) — anders als bei Marke
-  bewusst kein Freitext/keine `<datalist>`, da hier keine offene Auswahl erwartet wird.
+  bewusst kein Freitext/keine Vorschlagsliste, da hier keine offene Auswahl erwartet wird.
 - **Länderkennzeichen:** Pflichtfeld, Default `"D"` (weit überwiegender Regelfall bei in Köln
   gemeldeten Verstößen, bleibt aber editierbar für ausländische Kennzeichen).
 
@@ -454,6 +541,273 @@ Bußgeldstelle Köln für Fremdanzeigen ist laut
 **`bussgeldstelle@stadt-koeln.de`** (Stand 2026-09-13, vor Produktivbetrieb erneut
 gegenprüfen, s. auch FAQ-Rohtext-Abschnitt oben).
 
+### Bußgeld-Schätzung aus der Konfiguration, ohne Gewähr
+
+Jede Verstoßart trägt in `src/lib/config/cities.ts` ihre Regelsätze nach Bußgeldkatalog
+(`fines`: Halten und Parken, je Grundbetrag, „mit Behinderung“ und „mit Gefährdung“). Die
+reinen Funktionen in `src/lib/fines/` rechnen daraus die Schätzung je Fahrzeug:
+
+- Mehrere Verstöße eines Fahrzeugs sind Tateinheit (§ 19 OWiG): Es zählt der höchste
+  Einzelbetrag, nicht die Summe.
+- Angaben zu Behinderung bzw. gefährdeten Personen heben das Maximum auf die nächste Stufe. Das
+  Minimum bleibt der Grundbetrag, weil offen ist, ob die Behörde die Folge anerkennt.
+- Der Katalog staffelt nicht nach Art der Behinderung oder Personengruppe; die Hinweise an den
+  Checkboxen zeigen darum für alle Optionen dieselbe Aufschlag-Spanne.
+
+Zum Bußgeld kommen Gebühren und Auslagen, getrennt ausgewiesen als grobe Rechnung
+(`estimateFees.ts`, `formatFees.ts`, Konstanten in `PROCEEDING_COSTS` in `fineCatalog.ts`):
+
+- Rechtsgrundlage ist § 107 OWiG: Gebühr 5 % der Geldbuße, mindestens 25 €, höchstens 7.500 €;
+  Auslagen pauschal 3,50 € je Zustellung. Beides fällt nur beim Bußgeldbescheid an, also bei
+  Geldbußen über 55 €; Verwarnungsgeld bis 55 € (§ 56 OWiG) ist gebührenfrei.
+- Gerechnet wird in ganzen Cent. Die 5 % werden ganzzahlig kaufmännisch gerundet (halbe Cent
+  nach oben). Bei Parkverstößen ergibt das praktisch immer 25 € + 3,50 € = 28,50 €.
+- Die Kosten wachsen mit dem Bußgeld: Die untere Grenze der Spanne bekommt die niedrigsten, die
+  obere die höchsten Kosten. Liegt nur die untere Grenze im gebührenfreien Bereich, zeigt die App
+  z. B. „0–28,50 €“ mit Erklärung.
+- Jede Anzeige ist ein eigenes Verfahren mit eigenem Bescheid; bei mehreren Fahrzeugen und in der
+  Historie addieren sich Bußgeld, Gebühren und Auslagen je Bescheid.
+- Annahmen: ein Bescheid mit einer Zustellung, Verfahren endet nicht vor Gericht. Nicht enthalten
+  sind der Kostenbescheid an den Halter bei unbekanntem Fahrer (§ 25a StVG, 20 € zzgl. Auslagen),
+  der Übergang eines unbezahlten Verwarnungsgelds in einen Bußgeldbescheid und Gerichtskosten;
+  die FAQ nennt sie. Die Historie leitet die Gebühren aus dem gespeicherten `fineEstimate` ab,
+  das Schema bleibt unverändert.
+
+Die Historie speichert die Schätzung beim Versand (`HistoryEntry.fineEstimate`). Ältere Einträge
+ohne Feld werden über die gespeicherten Labels rekonstruiert (ohne Zeitmodus mit dem Park-Satz)
+oder bleiben ohne Schätzung. In die E-Mail an die Behörde fließt kein Betrag ein. Der Hinweis
+„ohne Gewähr“ steht in der FAQ (`/faq#bussgeld`); das Impressum ist eine externe Seite.
+
+### Zwei Bildansichten: einfacher Viewer und Kennzeichen-Lightbox
+
+Fotos öffnen an zwei Stellen unterschiedlich. `PhotoViewer.svelte` ist die einfache Ansicht für
+Foto-Pool, E-Mail-Vorschau und Historie: natives `<dialog>` (Top-Layer, liegt also über
+`ConfirmDialog` und `VehiclePreviewDialog`), das Bild mobil in voller Viewport-Breite, ein
+44-px-Schließen-Button rechts oben (mit Safe-Area), kein Zoom und kein Verschieben. Schließen per
+Button, Escape oder Tippen auf den Hintergrund; der Fokus kehrt zum Vorschaubild zurück. Die
+Lightbox im Vorfall (`PhotoLightbox.svelte`, aus `VehicleBlock.svelte`) bleibt bewusst getrennt:
+Dort wird das Kennzeichen abgelesen und eingegeben, dafür braucht es Zoom und Verschieben samt
+Kennzeichenfeld und „Aus Foto lesen“ (s. ADR „Kennzeichen lokal per OCR“). Wer nur ein Foto
+ansehen will, soll nicht mit diesen Bedienelementen konfrontiert werden.
+
+Öffnen und Schließen laufen als Shared-Element-Transition (FLIP): Das Foto wächst aus dem
+angetippten Vorschaubild (`origin`) in die Endposition und schrumpft zurück
+(`computeFlipTransform` in `src/lib/motion/flipTransform.ts`, rein und ohne Browser testbar).
+Animiert werden nur `transform`, `clip-path` (beschneidet wie `object-fit: cover` des
+Vorschaubilds) und `opacity` per Web Animations API; Öffnen dauert 280 ms mit ease-out, Schließen
+200 ms. Fehlt das Ursprungselement oder ist es nicht sichtbar, blendet das Foto mit leichtem Scale
+ein und aus. Bei `prefers-reduced-motion` entfällt die Animation. Die View Transitions API
+(`document.startViewTransition`) ist bewusst nicht im Einsatz: Sie fotografiert die ganze Seite,
+braucht einen synchron aktualisierten DOM-Zustand (unpassend zum asynchronen Dekodieren des
+Bildes und zum Top-Layer-Dialog), und ein Fallback ohne die API wäre ohnehin nötig. Die
+Web-Animations-Lösung ist plattformübergreifend gleich und unterbrechbar (laufende Animationen
+werden beim Wechsel der Richtung abgebrochen).
+
+### Kennzeichen lokal per OCR
+
+**Ziel:** Das Kennzeichen aus einem Foto lesen, ohne dass das Bild das Gerät verlässt. Ein Treffer wird
+nie still übernommen: Er landet im Kennzeichenfeld, bekommt den Fokus mit markiertem Text, und
+eine Statusmeldung (`aria-live`) sagt „Kennzeichen erkannt, bitte prüfen“.
+
+**Dependency-Begründung:** `tesseract.js` 7.0.0 (Apache-2.0, exakt gepinnt) mit
+`@tesseract.js-data/eng` 1.0.0. Eine Web-Standard-API reicht nicht: `TextDetector`
+(Shape Detection API) fehlt in Safari und Firefox, die App ist aber primär eine iPhone-PWA.
+Das Install-Skript von `tesseract.js` (opencollective-Werbung) wird in `allowScripts` abgelehnt
+(`"tesseract.js@7.0.0": false`); Installieren mit `--ignore-scripts`, dann
+`npm install-scripts deny tesseract.js`.
+
+**Einschränkungen:** Der Button „Aus Foto lesen“ erscheint nur bei Land „D“, „DE“ oder leer, weil der
+Parser nur das deutsche Schema kennt. Offline (`navigator.onLine === false`) meldet die Leiste
+vorab „Die Texterkennung braucht eine Internetverbindung.“, solange noch kein Worker geladen ist.
+Der Start-Timeout wird nach dem Start abgeräumt.
+
+**Bedienung:** Die Kennzeichen-Lightbox (`PhotoLightbox.svelte`) schmiegt sich an das Foto: Die
+Bildfläche ist so hoch wie das eingepasste Foto plus die Hälfte des Rests bis zur vollen
+verfügbaren Höhe (CSS mit `cqw` und dem Seitenverhältnis des geladenen Fotos), der Grund dahinter
+ist in beiden Farbmodi dunkel (`--color-viewer-stage`). Auf dem Foto liegen oben rechts das X,
+oben links die Position („2 / 3“), links und rechts die Blätter-Pfeile und unten in der Mitte eine
+schwebende Leiste mit Zoom, „Verpixeln“, „Rückgängig“ und „Verpixelung entfernen“ (s. ADR
+„Personen verpixeln“), einhändig mit dem Daumen erreichbar. Darunter folgt das Kennzeichenfeld
+(`PlateLightboxFooter.svelte`, gebunden an `vehicle.licensePlate`) mit genau einem Button „Aus
+Foto lesen“. Ein `ResizeObserver` misst die Einpassung neu, sobald sich die Bildfläche ändert. Der Button
+liest **exakt den gerade sichtbaren Bildausschnitt** (Zoom und Verschieben). Es gibt keine
+Rechteck-Auswahl: Zoom per Button bzw. Mausrad ersetzt sie und erfüllt WCAG 2.5.7 (Alternative
+zu Ziehgesten) ohne zusätzliche Bedienlogik. Dieselbe Lightbox öffnet auch der Button „Aus Foto
+lesen“ am Kennzeichenfeld des Formulars (`VehicleDetailsFieldset.svelte`), dann ohne Zoom (ganzes
+Foto). Beim Lesen zeigt der Button „Liest …“ (`aria-busy`, deaktiviert). Ohne Treffer bleibt das
+Feld unverändert, die Meldung rät zum Heranzoomen.
+
+**Ablauf (reine Funktionen, ohne Rendering testbar):**
+
+- `visibleImageRegion` rechnet Zoom/Verschiebung rückwärts auf den sichtbaren Pixelbereich des
+  Fotos um (Schnitt mit der `object-contain`-Bildbox) und liefert zusätzlich den Anteil am
+  Gesamtbild (`coverage`).
+- `readPixels` (`pixelBuffers.ts`) liest den Bereich als RGBA-Bildpunkte (begrenzt auf die
+  Bildgrenzen).
+- `findPlateRectangles` sucht helle Flächen mit dem Seitenverhältnis eines Kennzeichens (2,8 bis
+  6,5, Ideal 4,7), ausreichend gefüllt (Zeichen sind Löcher) und mindestens 40 Bildpunkte breit,
+  bewertet nach Nähe zur Bildmitte. Neben der Otsu-Schwelle gelten zwei höhere Schwellen: Bei
+  silbernem Lack unter Laternenlicht verschmilzt das Kennzeichen sonst mit dem Fahrzeug.
+  Vollständig sichtbare Flächen kommen vor solchen am Bildrand; geprüft werden höchstens zwei.
+- `isolatePlateCharacters` (Vorverarbeitung) vergrößert die Fläche bikubisch
+  (`resizeGrayImage`, eigene Umsetzung statt Canvas, damit jeder Browser dasselbe Bild liefert)
+  auf eine Ziel-Zeichenhöhe, binarisiert lokal adaptiv nach Sauvola (`binarizeSauvola`, gleicht
+  ungleichmäßige Beleuchtung und Streulicht aus) und entfernt lange waagerechte und senkrechte
+  Strecken (Rahmen, an dem Zeichen hängen). Übrig bleiben nur Flächen in Zeichenhöhe, die in
+  Höhe und Lage zur Mehrheit passen; blauer Euro-Streifen, runde Plaketten (HU, Stadtsiegel),
+  Händlerschriftzug und Schrauben werden weißer Grund. Ergebnis ist ein Schwarz-Weiß-Bild nur mit
+  den Zeichen. Ist die Fläche links angeschnitten oder stößt ein Zeichen oben/unten an den
+  Bildrand, gibt es kein Ergebnis (Zeichen könnten fehlen).
+- `readPlateFromPhoto` liest dieses Bild als Einzelzeile (`SINGLE_LINE`) in drei Aufbereitungen
+  (Zielhöhe 44/36/52 Bildpunkte mit unterschiedlichem Binarisierungsfenster) und entscheidet per
+  Mehrheit (`decideByMajority`: mindestens zwei gleiche Lesungen, strikt vorn). Stehen zwei
+  gleiche Lesungen fest, entfällt die dritte; meist genügen zwei Läufe. Ist die Fläche rechts
+  angeschnitten, zählt eine Lesung nur mit vier Ziffern oder dem Abschluss E/H.
+  Ohne Kennzeichenfläche oder ohne Mehrheit bleibt das Ergebnis `null`. Gemessen an einem
+  echten Nachtfoto (Kennzeichen nach der Kompression rund 130 × 27 Bildpunkte, Schrift etwa
+  18 Bildpunkte, Plaketten zwischen Unterscheidungszeichen und Buchstaben): Den ganzen
+  Ausschnitt in Graustufen als Zeile bzw. verstreuten Text zu lesen, liefert bei Zoom 2 bis 5
+  kein oder ein falsches Kennzeichen und erfindet auf Flächen ohne Kennzeichen (Pflaster,
+  Fassade) Kennzeichen. Jede einzelne Aufbereitung liest bei manchen Ausschnitten falsch (z. B. „0“ als
+  „G“ oder ein fehlendes Endzeichen), die Mehrheit war in allen Messungen richtig oder leer.
+  Den ganzen Ausschnitt ohne Freistellung zu lesen, entfällt deshalb; zweizeilige Kennzeichen
+  (Motorräder) erkennt die App damit nicht.
+- `joinSymbolsByGap` fügt Leerzeichen an Wortanfängen, großen Lücken und Größensprüngen ein. Der
+  blaue Euro-Streifen („D“) wird sonst mit dem Kennzeichen verschmolzen („3K-AB 1234“).
+- `parsePlateFromOcr` ist ein strenger Parser: positionsabhängige Verwechslungskorrektur
+  (O/0, I/1, B/8, S/5, Z/2, G/6, 4→A), höchstens zwei Korrekturen, höchstens zwei
+  abgeschnittene Zeichen am Ende, mindestens ein echter Buchstabe, Ziffernblock beginnt nicht
+  mit 0. Die Bewertung zieht Korrekturen (0,9) und abgeschnittene Zeichen (0,25) von der Länge
+  ab. Ein „großzügiger“ Rückfallpfad existiert bewusst nicht: Er lieferte falsche
+  Kennzeichen. Das Ergebnis läuft durch `normalizeLicensePlate` aus `formSchema.ts`.
+- `plateRecognizer` kapselt den Worker (`createPlateRecognizerWith` mit injizierbarem
+  `loadTesseract` für Tests). Whitelist `A–Z 0–9 Leerzeichen -`, `OEM.LSTM_ONLY`. Ein stiller
+  Start-Fehler lässt `tesseract.js` hängen, daher gilt ein Timeout von 90 s und ein
+  `errorHandler`; ein zu spät startender oder nach einem Fehler verbliebener Worker wird
+  beendet.
+
+**Assets und Bundle:** `tesseract.js` wird per dynamischem `import()` erst beim ersten Lesen
+geladen, der Worker, die WASM-Kerne und `eng.traineddata.gz` liegen selbst gehostet unter
+`/ocr` (kein CDN, keine Drittanbieter-Anfrage). `scripts/copy-ocr-assets.mjs` kopiert sie aus
+`node_modules` nach `static/ocr` (nicht eingecheckt, `.gitignore`); `npm run dev`/`build` rufen
+es über `predev`/`prebuild` auf. Ein Vite-Plugin (`requireOcrAssets` in `vite.config.ts`) lässt
+`vite build` ohne die Dateien scheitern, statt eine App ohne OCR auszuliefern. Ein Skript statt
+eines Vite-Plugins zum Kopieren, weil die Dateien auch für `wrangler`/`playwright` und den Dev-
+Server als echte statische Dateien vorliegen müssen. Die Dateien stehen in `globIgnores` des
+Service Workers: Sie werden **nicht vorab gecacht** (OCR ist optional und mehrere MB groß); die
+größte Datei bleibt unter dem Cloudflare-Limit von 25 MiB pro Datei. `cacheMethod: 'none'`
+verhindert, dass `tesseract.js` das Sprachmodell zusätzlich in IndexedDB ablegt.
+
+**CSP:** Das WASM im Blob-Worker braucht `'wasm-unsafe-eval'` in `script-src`
+(`vite.config.ts`, begründet im Kommentar). Im Production-Build war ohne diese Quelle die
+Verletzung „violates … 'unsafe-eval'“ nachweisbar. `'unsafe-eval'` selbst bleibt gesperrt.
+`e2e/plate-ocr.e2e.ts` sammelt `securitypolicyviolation`-Ereignisse und erwartet eine leere
+Liste.
+
+**Datenschutz:** Foto und erkannter Text bleiben im Browser; die Datenschutzerklärung nennt das
+im Abschnitt „Foto und Metadaten“.
+
+**Tests:** Unit (Parser, Lücken-Verbindung, Bildausschnitt, Kennzeichensuche, Freistellung,
+Binarisierung, Skalierung, Mehrheitsentscheidung, Recognizer mit injiziertem Tesseract inkl.
+Timeout mit Fake-Timers), Komponenten (Lightbox-Leisten, Footer-Phasen, VehicleBlock) und echte
+OCR im Production-Build (`e2e/plate-ocr.e2e.ts` mit den synthetischen Fotos
+`e2e/fixtures/plate-photo.jpg` und `e2e/fixtures/plate-photo-night.jpg`, erzeugt von
+`scripts/generate-plate-fixture.mjs`; erfundene Kennzeichen, kein echtes Fahrzeug). Die
+Nachtaufnahme bildet die schwierigen Bedingungen nach: kleines Kennzeichen, zwei Plaketten,
+rotes Streulicht, Rauschen, Unschärfe, JPEG-Qualität 0,8. Echte Fotos fremder Fahrzeuge gehören
+nicht ins Repository.
+
+### Inline-Validierung: Gültig-Zustand für Eingabefelder
+
+Felder mit `liveValidation` (`FormField`, `LicensePlateInput`, `MakeCombobox`,
+`AddressAutocomplete`) zeigen ihren Zustand: grüner 2-px-Rand mit Haken (`FieldStatusIcon`),
+roter Rand mit Meldung oder neutral. Die Regeln stehen nur in `validateVehicleFields` und
+`validateProfileFields`; die Fieldsets führen sie als `$derived` aus und reichen das Ergebnis
+als `liveError` an die Felder.
+
+- **Grün** erscheint für einen nicht leeren, gültigen Wert, sobald das Feld verlassen wurde
+  (`nextVisited`), bei diskreter Auswahl (Select, Chip, Listenoption, `change` von Datum und
+  Uhrzeit) oder wenn der Wert von außen kommt (Entwurf, Profil, EXIF, GPS). Entwurf und Profil
+  sind beim ersten Rendern ohne Animation grün. Das OCR-Kennzeichen wird erst nach Fokus und
+  Verlassen grün (`externalChangeCompletes={false}`), weil ein Lesefehler formal gültig sein kann.
+- **Rot** erscheint für einen ungültigen Wert, auch für ein leeres Pflichtfeld, beim Verlassen
+  oder bei Auswahl (`nextErrorRevealed`), nie beim Fokussieren oder Tippen, und für Absende-Fehler. Ein Fehler zeigt immer den
+  aktuellen Text der Live-Validierung und verschwindet sofort, sobald der Wert stimmt.
+- Optionale Felder ohne Regel (Telefon, Hausnummer) werden grün, sobald sie Inhalt haben. Land,
+  Textareas und Checkbox-Gruppen werden nie grün.
+- Der Haken ist `aria-hidden`, es gibt keine Live-Ansage, `aria-invalid` gilt nur für Fehler.
+  `prefers-reduced-motion` schaltet die Animation ab. Farbe: Token `--color-success-indicator`.
+- Rechts bleibt in `inputBase` immer Platz für den Haken (`pr-10`); schmale Spalten (PLZ,
+  Hausnummer) sind deshalb 7 rem breit, das Land-Feld nutzt `inputCompact` ohne reserviertes Padding.
+
+### Personen verpixeln in der Kennzeichen-Lightbox
+
+**Ziel:** Unbeteiligte Personen auf dem Beweisfoto unkenntlich machen, bevor es gespeichert oder
+versendet wird, auf dem Handy wie am Desktop.
+
+**Entscheidung.**
+
+- Der Button „Verpixeln“ in der schwebenden Leiste unten auf dem Foto (`aria-pressed`) schaltet
+  einen Modus um. Ein einzeiliger Hinweis steht darüber, nie unter der Leiste. Darin
+  zeichnet ein Ziehen mit Finger oder Maus (Pointer Events, `touch-action: none`) ein Rechteck
+  statt zu verschieben; zwei Finger zoomen weiterhin. Auswahlen unter 8 Bildschirmpixeln gelten
+  als Versehen. Escape verlässt zuerst den Modus, erst das nächste Escape schließt. Das Zeichnen
+  hat keine Tastatur-Alternative; der Modus-Button und „Rückgängig“ sind per Tastatur erreichbar.
+- `selectionToImageRectangle` (rein, Umkehrung derselben Einpassung wie `visibleImageRegion`)
+  rechnet die Auswahl unter Zoom und Verschiebung in Bildpunkte um. `pixelateRegion` (rein)
+  ersetzt jeden Block durch den Mittelwert seiner Bildpunkte; die Blockgröße ist ein Vierzigstel
+  der längeren Bildkante (mindestens 8, bei 1600 px also 40 px), damit Gesichter wirklich
+  unkenntlich werden. Ein leichter Weichzeichner ließe sich teilweise zurückrechnen.
+- `pixelatePhoto` (`src/lib/photo/`) kodiert das Ergebnis mit derselben JPEG-Qualität wie beim
+  Import (`PHOTO_COMPRESSION`) neu und bettet Datum und GPS aus dem alten Foto per
+  `embedExifMetadata` wieder ein.
+- Das verpixelte Foto **ersetzt** das Original unter einer neuen id im Pool und in allen
+  Fahrzeugen (`replacePhoto` in `ReportForm.svelte`). Damit nutzen Vorschau, Entwurf, E-Mail
+  und „Aus Foto lesen“ automatisch die verpixelte Fassung; der Entwurfsspeicher legt den Blob an,
+  weil die id neu ist. Zoom und Verschiebung bleiben beim Ersetzen erhalten.
+- **Original bis zum Absenden:** Das Foto vor dem ersten Verpixeln hängt als
+  `PhotoEntry.original` (`{ id, blob }`, alte id) am verpixelten Foto (`toPixelatedPhoto` in
+  `src/lib/photo/photoOriginal.ts`). „Verpixelung entfernen“ in der Leiste (nur bei vorhandenem
+  Original) ersetzt das Foto überall wieder durch das Original unter seiner alten id
+  (`restorePhotoOriginal`), auch nach dem Schließen der Lightbox und nach einem Neuladen.
+  „Rückgängig“ nimmt einzelne Schritte (auch das Wiederherstellen) zurück, solange die Lightbox
+  offen ist, und betrifft nur das gerade gezeigte Foto (`findUndoStep` in
+  `src/lib/photo/pixelateSteps.ts`); beim Schließen verwirft `VehicleBlock` den Verlauf. Während
+  ein Bereich verpixelt wird, sperrt die Lightbox das Blättern.
+- **Bekannte Einschränkung:** Das Verpixeln lässt sich nicht per Tastatur bedienen, weil das
+  Rechteck nur per Zeiger gezogen wird. Die Pfeiltasten verschieben das gezoomte Foto
+  (`keyboardPanTranslation`) und blättern nur im ungezoomten Zustand.
+- Der Entwurf speichert das Original wie ein Foto im Store `draftPhotos` unter seiner alten id,
+  die Metadaten tragen nur `originalId`; keine Datenbank-Migration, alte Entwürfe bleiben gültig.
+  Ein id-Blob-Paar ändert sich so nie, und ein Original ohne Foto, das es trägt, löscht der
+  nächste Autosave. `joinPhotoBlobs`/`parseStoredDraft` setzen das Original wieder an und
+  verwerfen ein unvollständiges Original, ohne das verpixelte Foto zu verlieren.
+- Versendet wird nur `blob`, nie `original` (`submitVehicleReports`); die Historie speichert nur
+  Vorschaubilder der versendeten Fassung. Nach einem erfolgreichen Versand entfernt
+  `discardPhotoOriginals` die Originale der versendeten Fotos. Entfernen eines Fotos sowie
+  Verwerfen oder Zurücksetzen des Entwurfs löschen das Original mit.
+
+**Konsequenzen.** Bis zum Absenden liegt eine unverpixelte Fassung lokal in der IndexedDB
+(höchstens sieben Tage wie der ganze Entwurf); die Datenschutzerklärung nennt das. Ein Entwurf
+mit verpixelten Fotos braucht bis zu doppelt so viel Speicher.
+
+**Tests:** Unit (`pixelateRegion`, `selectionToImageRectangle`), Browser (`pixelatePhoto` mit
+EXIF-Erhalt), Komponenten (Lightbox-Modus, VehicleBlock, ReportForm) und
+`e2e/pixelate.e2e.ts` (Maus am Desktop, echte Touch-Ereignisse mobil; Pixel im Pool, Rückgängig,
+EXIF in Foto und Original im Entwurf, Lage der Leiste, „Verpixelung entfernen“ nach Schließen und
+Neuladen, Versand nur der verpixelten Fassung über ein gemocktes `/api/send`, Original danach
+gelöscht). Unit: `photoOriginal`, `draftSchema` (Original anhängen und bereinigen), `db` (Blobs
+von Foto und Original).
+
+### Formularabschnitte auf- und zuklappbar
+
+Tatort, Fahrzeug, Verstöße, Ausmaß der Behinderung und Gefährdete Personen nutzen
+`CollapsibleFieldset` (Disclosure-Muster nach WAI-ARIA APG: Button in der Legende mit
+`aria-expanded`/`aria-controls`). Zugeklappt zeigt ein Abschnitt seine Angaben schreibgeschützt,
+die Eingabefelder sind dann nicht im DOM. Ein Validierungsfehler klappt den Abschnitt auf, damit
+die Fokussierung des ersten Fehlers (`fieldOrder.ts`) ein Ziel hat. Die Freitextfelder klappen nur
+auf Mobile (`FreeTextDisclosure`); ab `sm` sind sie immer offen.
+
 ### Versionsnummer: einzige Quelle der Wahrheit ist `package.json`
 
 Die in der App angezeigte Versionsnummer (site-weiter Footer, `src/lib/components/
@@ -481,6 +835,7 @@ und ließ jeden Commit `package.json` berühren. Der Hook führt jetzt nur noch 
 | `src/lib/components/IncidentLocationFieldset.svelte` | Tatort-Block einer Fahrzeug-Karte: Art der Zeitangabe, Zeitpunkt/Zeitraum, Adresse                                                                              |
 | `src/lib/components/VehicleDetailsFieldset.svelte`   | Fahrzeugangaben einer Fahrzeug-Karte: Kennzeichen, Fahrzeugart, Marke, Farbe                                                                                    |
 | `src/lib/components/VehiclePreviewDialog.svelte`     | Vorschau der E-Mail zu einem Fahrzeug vor dem Absenden                                                                                                          |
+| `src/lib/components/SubmitConfirmDialog.svelte`      | Rückfrage vor dem Absenden: Zusammenfassung je Fahrzeug, Empfänger und Betriebsmodus                                                                            |
 | `src/lib/report/submitVehicleReports.ts`             | Reine Funktion: Versand-Schleife über alle Fahrzeuge plus Historie, Seiteneffekte injiziert                                                                     |
 | `src/lib/server/fixedWindowRateLimiter.ts`           | Rate-Limit pro Schlüssel (IP) im Speicher, drosselt `/api/send`                                                                                                 |
 | `src/lib/server/applySecurityHeaders.ts`             | Sicherheits-Header für jede Response, aufgerufen aus `src/hooks.server.ts`                                                                                      |
@@ -490,11 +845,47 @@ und ließ jeden Commit `package.json` berühren. Der Hook führt jetzt nur noch 
 | `src/lib/config/cities.server.ts`                    | Serverseitige, modusabhängige Empfänger-Zuordnung (`$app/env/private`), getrennt von `cities.ts`                                                                |
 | `src/lib/appMode.svelte.ts`                          | Client-Runen-Modul für die Demo-/Live-Modus-Wahl, s. ADR "Live-Modus als Standard" oben                                                                         |
 | `src/lib/components/AppModeDialog.svelte`            | Live-/Demo-Auswahldialog, öffnet sich über das Header-Badge, global in `+layout.svelte`                                                                         |
-| `src/lib/config/vehicleMakes.ts`                     | Kuratierte Marken-Liste für die Marke-`<datalist>` (Fahrzeugbeschreibung), Freitext bleibt möglich                                                              |
+| `src/lib/config/vehicleMakes.ts`                     | Kuratierte Marken (alphabetisch), häufige Marken (KBA) und „Unbekannt“ für die Marke-Combobox                                                                   |
+| `src/lib/vehicle/filterVehicleMakes.ts`              | Filtert Marken akzent- und groß-/kleinschreibungsunabhängig, Präfix-Treffer zuerst                                                                              |
+| `src/lib/components/MakeCombobox.svelte`             | Marke-Feld: Chips plus ARIA-Combobox mit Vorschlagsliste, Freitext erlaubt                                                                                      |
 | `src/lib/config/vehicleTypes.ts`                     | Feste Fahrzeugart-Liste (`VEHICLE_TYPES`), geschlossene Auswahl statt Freitext                                                                                  |
+| `src/lib/config/licensePlateCountries.ts`            | Muster für das Unterscheidungszeichen eines Kennzeichens (1 bis 3 Großbuchstaben)                                                                               |
 | `src/lib/email/buildEmailBody.ts`                    | Reine Funktion: Formulardaten → E-Mail-Betreff/-Text                                                                                                            |
+| `src/lib/email/attachmentSpacing.ts`                 | Hängt Leerzeilen an den E-Mail-Text, damit inline angezeigte Foto-Anhänge nicht an der Grußformel kleben                                                        |
+| `src/lib/fines/estimateFine.ts`                      | Reine Funktionen: Bußgeldspanne aus Verstößen, Halte-/Parkverstoß, Behinderung und Gefährdung samt Formatierung                                                 |
+| `src/lib/fines/estimateVehicleFine.ts`               | Schätzt das Bußgeld aus den Angaben eines Fahrzeugs (`VehicleEntry`)                                                                                            |
+| `src/lib/fines/estimateFees.ts`                      | Ergänzt eine Bußgeldspanne um Gebühren und Auslagen (in Cent), s. Abschnitt zur Bußgeldschätzung                                                                |
+| `src/lib/fines/fineHints.ts`                         | Bußgeld-Hinweise je Verstoß, Behinderung und gefährdeter Personengruppe für die Checkbox-Gruppen                                                                |
+| `src/lib/components/FineBreakdown.svelte`            | Grobe Rechnung einer Bußgeld-Schätzung als Definitionsliste: Bußgeld, Gebühren, Gesamtbetrag                                                                    |
+| `src/lib/components/FineEstimateNote.svelte`         | Geschätztes Bußgeld eines Fahrzeugs samt Gebühren und Unverbindlichkeitshinweis                                                                                 |
 | `src/lib/exif/parseExif.ts`                          | Wrapper um `exifreader`, robust gegen fehlende/korrupte EXIF-Tags                                                                                               |
 | `src/lib/image/embedExif.ts`                         | Bettet Datum/GPS (`piexifjs`) nach Konvertierung/Kompression zurück ins JPEG                                                                                    |
+| `src/lib/image/pixelBuffers.ts`                      | Liest einen Pixelbereich als RGBA (begrenzt auf das Bild), kodiert Graustufen verlustfrei als PNG                                                               |
+| `src/lib/image/rasterImages.ts`                      | Typen `RgbaImage`, `GrayImage`, `PixelRectangle` und die Helligkeitsformel                                                                                      |
+| `src/lib/image/pixelateRegion.ts`                    | Reine Funktion: Mosaik über einem Rechteck, Blockgröße relativ zur Bildgröße                                                                                    |
+| `src/lib/image/selectionToImageRectangle.ts`         | Reine Funktion: gezogene Auswahl (Bildschirm, Zoom, Verschiebung) → Rechteck in Bildpunkten                                                                     |
+| `src/lib/image/lightboxZoom.ts`                      | Reine Funktionen und Konstanten für Zoomstufen, Doppeltipp und Verschiebung der Lightbox                                                                        |
+| `src/lib/photo/pixelatePhoto.ts`                     | Verpixelt einen Bereich eines Fotos und kodiert es mit Datum/GPS neu als JPEG                                                                                   |
+| `src/lib/photo/photoOriginal.ts`                     | Reine Funktionen: Original beim Verpixeln merken, wiederherstellen, nach dem Versand verwerfen                                                                  |
+| `src/lib/photo/pixelateSteps.ts`                     | Reine Funktionen: Verpixelungsschritte anhängen, den Schritt des gezeigten Fotos finden und entfernen                                                           |
+| `src/lib/image/resizeGrayImage.ts`                   | Reine Funktion: bikubische Skalierung von Graustufen, browserunabhängig                                                                                         |
+| `src/lib/image/binarizeSauvola.ts`                   | Reine Funktion: lokal adaptive Binarisierung nach Sauvola (gegen ungleichmäßige Beleuchtung)                                                                    |
+| `src/lib/image/otsuThreshold.ts`                     | Reine Funktion: Histogramm und globale Schwelle nach Otsu                                                                                                       |
+| `src/lib/ocr/plateRecognizer.ts`                     | Kapselt den `tesseract.js`-Worker (lazy, selbst gehostet, Timeout), s. ADR "Kennzeichen lokal per OCR"                                                          |
+| `src/lib/ocr/readPlateFromPhoto.ts`                  | Sucht Kennzeichenflächen im sichtbaren Ausschnitt, liest die freigestellten Zeichen in drei Aufbereitungen per Mehrheit                                         |
+| `src/lib/ocr/findPlateRectangles.ts`                 | Reine Funktion: helle Flächen mit Kennzeichen-Seitenverhältnis, vollständige und mittige zuerst                                                                 |
+| `src/lib/ocr/isolatePlateCharacters.ts`              | Reine Funktion: vergrößert, binarisiert, behält nur die Zeichen (ohne Rahmen, Plaketten, Euro-Streifen)                                                         |
+| `src/lib/ocr/connectedComponents.ts`                 | Reine Funktion: zusammenhängende Flächen einer Maske mit Rahmen und Größe                                                                                       |
+| `src/lib/ocr/decideByMajority.ts`                    | Reine Funktion: Mehrheitsentscheidung über Lesungen mit vorzeitigem Abbruch                                                                                     |
+| `src/lib/ocr/visibleImageRegion.ts`                  | Reine Funktion: Zoom/Verschiebung → sichtbarer Pixelbereich des Fotos                                                                                           |
+| `src/lib/ocr/joinSymbolsByGap.ts`                    | Setzt Leerzeichen anhand von Symbol-Abständen (trennt den Euro-Streifen vom Kennzeichen)                                                                        |
+| `src/lib/ocr/parsePlateFromOcr.ts`                   | Strenger Parser: OCR-Rohtext → Kennzeichen oder `null`, mit positionsabhängiger Verwechslungskorrektur                                                          |
+| `src/lib/ocr/ocrAssets.ts`                           | Liste der selbst gehosteten OCR-Dateien unter `/ocr`, geteilt von Kopier-Skript, Build-Guard und Laufzeit                                                       |
+| `src/lib/components/LicensePlateInput.svelte`        | Kennzeichenfeld (Großschreibung live, Normalisierung beim Verlassen), im Formular und in der Lightbox                                                           |
+| `src/lib/components/PlateLightboxFooter.svelte`      | Untere Leiste der Kennzeichen-Lightbox: Kennzeichenfeld und „Aus Foto lesen“ mit Statusmeldung                                                                  |
+| `scripts/copy-ocr-assets.mjs`                        | Kopiert die OCR-Dateien nach `static/ocr` (`predev`/`prebuild`), s. ADR "Kennzeichen lokal per OCR"                                                             |
+| `scripts/generate-plate-fixture.mjs`                 | Erzeugt die synthetischen Testfotos (Tageslicht, Nachtaufnahme mit Plaketten) mit erfundenen Kennzeichen                                                        |
+| `e2e/plate-ocr.e2e.ts`                               | Echte OCR im Production-Build: Zoom-Button, Mausrad, ohne Zoom, Nachtaufnahme, Korrektur; prüft CSP-Verletzungen                                                |
 | `src/lib/geocode/reverseGeocode.ts`                  | Geoapify-Provider und providerbasierte Abfrage, unabhängig von SvelteKit testbar                                                                                |
 | `src/lib/geocode/geocodeAddress.ts`                  | `GeocodeAddress`-Interface (Straße/Hausnr./PLZ/Ort), von Server und Client geteilt                                                                              |
 | `src/lib/geocode/formatAddress.ts`                   | Reine Funktion: `GeocodeAddress`-Felder → ein Adress-String (E-Mail-Text, Historie)                                                                             |
@@ -504,8 +895,23 @@ und ließ jeden Commit `package.json` berühren. Der Hook führt jetzt nur noch 
 | `src/lib/geocode/httpErrors.ts`                      | Gemeinsame HTTP-Fehlertext-Logik für Reverse-Geocode und Autocomplete                                                                                           |
 | `src/lib/geocode/rateLimiter.ts`                     | Gemeinsames Throttle-Modul (blocking + non-blocking) für beide Geocode-Proxys                                                                                   |
 | `src/lib/history/db.ts`                              | `idb`-Wrapper für Historie, Profil und Entwurf (Stores `entries`, `profile`, `draft`, `draftPhotos`)                                                            |
+| `src/lib/history/findPreviousReports.ts`             | Findet frühere Meldungen zum Fahrzeug in der Historie; Zeitpunkt aus Vorfall, EXIF oder Versandtag (Wiederholungshinweis)                                       |
+| `src/lib/history/previousReport.ts`                  | Typ `PreviousReport`, Sortierung, Anzeigezeile, `sanitizePreviousReports` für die Server-Grenze                                                                 |
+| `src/lib/history/plateIdentity.ts`                   | Vergleichsschlüssel eines Fahrzeugs aus Kennzeichen und Land (leeres Land = D, ausländische Kennzeichen ohne Trennzeichen)                                      |
+| `src/lib/history/historyFine.ts`                     | Geschätztes Bußgeld eines Historien-Eintrags, rekonstruiert aus den gespeicherten Labels, falls keine Schätzung vorliegt                                        |
+| `src/lib/email/previousReportsSection.ts`            | Absatz „Dieses Fahrzeug habe ich bereits …“ für den Mailtext                                                                                                    |
+| `src/lib/backup/backupSchema.ts`                     | Sicherungsdatei: `serializeBackup`, `parseBackup` (Type-Guard-Validierung, Ergebnis-Union), s. ADR „Abgleich per Datei“                                         |
+| `src/lib/backup/blobBase64.ts`                       | Blob ↔ Base64-Data-URL für die Vorschaubilder in der Sicherung                                                                                                  |
+| `src/lib/backup/mergeHistory.ts`                     | Führt importierte Einträge per id mit der lokalen Historie zusammen                                                                                             |
+| `src/lib/backup/isSameProfile.ts`                    | Vergleicht zwei Melderprofile (Entscheidung, ob nachgefragt wird)                                                                                               |
+| `src/lib/backup/shareBackup.ts`                      | Teilen-Menü (`navigator.share`) mit Download-Fallback                                                                                                           |
+| `src/lib/components/BackupSection.svelte`            | Abschnitt „Sicherung & Abgleich“ auf der Historie-Seite                                                                                                         |
 | `src/lib/components/DraftResumeBanner.svelte`        | Hinweis „Entwurf fortsetzen?“ beim Öffnen, s. ADR „Entwurf“ oben                                                                                                |
 | `src/lib/components/CheckboxGroupFieldset.svelte`    | Mehrfachauswahl als Checkbox-Gruppe (Ausmaß der Behinderung, gefährdete Personen)                                                                               |
+| `src/lib/components/Checkbox.svelte`                 | Eigen gestaltete Checkbox auf Basis eines nativen `<input type="checkbox">`                                                                                     |
+| `src/lib/components/CollapsibleFieldset.svelte`      | Auf- und zuklappbarer Formularabschnitt mit schreibgeschützter Zusammenfassung im zugeklappten Zustand                                                          |
+| `src/lib/components/FreeTextDisclosure.svelte`       | Optionales Freitextfeld, auf Mobile auf- und zuklappbar                                                                                                         |
+| `src/lib/components/FieldStatusIcon.svelte`          | Dekorativer Haken für ein gültig ausgefülltes Eingabefeld                                                                                                       |
 | `src/lib/config/impactOptions.ts`                    | Auswahllisten für „Ausmaß der Behinderung“ und „Gefährdete Personen“ samt E-Mail-Formulierung                                                                   |
 | `src/lib/config/impactOptionIcons.ts`                | Icons für „Ausmaß der Behinderung“ und „Gefährdete Personen“                                                                                                    |
 | `src/lib/config/incidentTypeIcons.ts`                | Icons der Verstoßarten (Verkehrszeichen, Emoji, Lucide)                                                                                                         |
@@ -518,12 +924,17 @@ und ließ jeden Commit `package.json` berühren. Der Hook führt jetzt nur noch 
 | `src/lib/photo/processPhotoQueue.ts`                 | Verarbeitet ausgewählte Fotos nacheinander mit Fortschritt, sammelt gescheiterte                                                                                |
 | `src/lib/photo/autoAssign.ts`                        | Entscheidet, ob ein neues Foto ein Fahrzeug anlegt, dem ersten zugeordnet wird oder im Pool bleibt                                                              |
 | `src/lib/photo/blobSrc.ts`                           | Svelte-Attachment: `blob:`-URL für ein Bild, wird beim Entfernen freigegeben                                                                                    |
+| `src/lib/components/PhotoViewer.svelte`              | Einfache Bildansicht (Dialog, X rechts oben, FLIP-Transition), s. ADR „Zwei Bildansichten“ oben                                                                 |
+| `src/lib/motion/flipTransform.ts`                    | Reine Funktionen: Ursprungs- und Zielrechteck → translate/scale/Beschnitt für die FLIP-Transition                                                               |
 | `src/lib/history/draftSchema.ts`                     | Validierung und Zusammenführung des gespeicherten Entwurfs (Metadaten + Foto-Blobs, Höchstalter)                                                                |
 | `src/lib/history/draftAutosave.ts`                   | Entprelltes Speichern des Entwurfs mit sofortigem `flush`, Schreibvorgänge nacheinander                                                                         |
 | `src/lib/profile/profileStore.svelte.ts`             | Runen-Store für das Melderprofil, persistiert in der IndexedDB (Store `profile`)                                                                                |
 | `src/lib/image/compress.ts`                          | Canvas-basierte Bildkompression                                                                                                                                 |
 | `src/lib/pwa/isIosSafari.ts`                         | Reine, testbare UA-Erkennung für den iOS-Install-Hinweis                                                                                                        |
 | `src/lib/validation/formSchema.ts`                   | Handgeschriebene Formular-Validierung                                                                                                                           |
+| `src/lib/validation/dateTimePatterns.ts`             | Gemeinsame Muster für ISO-Datum und Uhrzeit (Formular, Sicherung, frühere Meldungen)                                                                            |
+| `src/lib/validation/fieldStatus.ts`                  | Reine Funktionen: sichtbarer Feldzustand (neutral, gültig, Fehler) und angezeigte Fehlermeldung                                                                 |
+| `src/lib/validation/fieldVisit.ts`                   | Reine Funktionen: wann ein Feld als abgeschlossen gilt und ein Fehler aufgedeckt wird                                                                           |
 | `src/routes/datenschutz/+page.svelte`                | Datenschutzerklärung, aus `Footer.svelte` verlinkt                                                                                                              |
 | `src/routes/sitemap.xml/+server.ts`                  | Vorgerenderte Sitemap der öffentlichen Seiten (`src/lib/seo/sitemap.ts`)                                                                                        |
 | `src/routes/impressum/+server.ts`                    | 301-Weiterleitung auf `https://appool.de/impressum`                                                                                                             |
@@ -581,7 +992,13 @@ npm run og-image    # Link-Vorschaubild static/og-image.png neu erzeugen
 - Farben ausschließlich als `oklch()` — kein `#hex`, `rgb()`/`rgba()`, `hsl()`/`hsla()` oder
   benannte CSS-Farben (`white`, `red`, …) mehr. Neue Design-Tokens gehören in den
   `@theme`-Block in `src/routes/layout.css`; Komponenten referenzieren ausschließlich diese
-  Tokens über Tailwind-Utility-Klassen, nie rohe Farbwerte im Markup.
+  Tokens über Tailwind-Utility-Klassen, nie rohe Farbwerte im Markup. Ausgenommen sind Eingaben
+  für die Bildverarbeitung: `pwa-assets.config.ts` und `scripts/generate-plate-fixture.mjs`.
+- **Mobile Schriftskala.** `src/routes/layout.css` überschreibt unterhalb des `sm`-Breakpoints die
+  Tailwind-Größen (`text-lg` 17 px = iOS Body, `text-base` 15 px = Subheadline, `text-sm` 13 px,
+  Überschriften proportional kleiner); ab `sm` gelten die Tailwind-Standardwerte. Komponenten
+  nutzen weiter nur die `text-*`-Klassen. Eingaben bleiben mit `text-lg` bei mindestens 16 px
+  (Safari-Autozoom). Bedienelemente sind mobil 44 px hoch (`py-2.25`, ab `sm` `py-3`).
 
 ## Weitere Stadt hinzufügen (hypothetisch, aktuell nicht umgesetzt)
 

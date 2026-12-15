@@ -4,7 +4,9 @@ import {
 	IMPAIRMENT_OPTIONS,
 	resolveImpactOptions
 } from '#lib/config/impactOptions.ts';
+import type { PreviousReport } from '#lib/history/previousReport.ts';
 import { applyTimeModeWording } from '#lib/email/timeModeWording.ts';
+import { normalizeLicensePlate } from '#lib/validation/formSchema.ts';
 import type { ProfileFields, VehicleEntry } from '#lib/validation/formSchema.ts';
 
 /** Bausteine einer Anzeige: Melderprofil, Fahrzeug und dessen Position in der Gesamtmeldung. */
@@ -24,6 +26,8 @@ export interface BuildEmailTemplateInputOptions {
 	photoCount: number;
 	vehicleIndex: number;
 	vehicleTotal: number;
+	/** Frühere Meldungen, die in der E-Mail genannt werden sollen; leer = nicht erwähnen. */
+	previousReports?: PreviousReport[];
 }
 
 /** Flacht Profil- und Fahrzeugdaten zu der von der E-Mail-Vorlage erwarteten Struktur ab. */
@@ -48,7 +52,8 @@ export const buildEmailTemplateInput = (
 		label: applyTimeModeWording(t.emailLabel ?? t.label, opts.vehicle.timeMode),
 		description: applyTimeModeWording(t.description, opts.vehicle.timeMode)
 	})),
-	licensePlate: opts.vehicle.licensePlate,
+	// Hier statt im Aufrufer: Client (Historie) und Server bauen den Text so aus derselben Quelle.
+	licensePlate: normalizeLicensePlate(opts.vehicle.licensePlate, opts.vehicle.licensePlateCountry),
 	licensePlateCountry: opts.vehicle.licensePlateCountry,
 	vehicleType: opts.vehicle.vehicleType,
 	make: opts.vehicle.make,
@@ -62,6 +67,7 @@ export const buildEmailTemplateInput = (
 		opts.vehicle.endangeredPersonIds
 	).map((option) => option.emailText),
 	endangeredPersonsNote: opts.vehicle.endangeredPersonsNote,
+	previousReports: opts.previousReports,
 	photoCount: opts.photoCount,
 	vehicleIndex: opts.vehicleIndex,
 	vehicleTotal: opts.vehicleTotal

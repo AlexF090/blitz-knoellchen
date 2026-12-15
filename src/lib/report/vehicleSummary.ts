@@ -6,7 +6,22 @@ import {
 } from '#lib/config/impactOptions.ts';
 import { formatIsoDateDMY, formatTimeRange } from '#lib/format/germanDate.ts';
 import { formatAddress } from '#lib/geocode/formatAddress.ts';
+import { estimateFees } from '#lib/fines/estimateFees.ts';
+import { formatFineBreakdown } from '#lib/fines/formatFees.ts';
+import { estimateVehicleFine } from '#lib/fines/estimateVehicleFine.ts';
 import type { VehicleEntry } from '#lib/validation/formSchema.ts';
+
+/** Zeilen für Bußgeld, Gebühren samt Auslagen und Gesamtbetrag; leer ohne gewählten Verstoß. */
+const buildFineRows = (vehicle: VehicleEntry, incidentTypes: IncidentType[]): SummaryRow[] => {
+	const estimate = estimateFees(estimateVehicleFine(vehicle, incidentTypes));
+	if (!estimate) return [];
+	const breakdown = formatFineBreakdown(estimate);
+	return [
+		{ label: 'Geschätztes Bußgeld', value: breakdown.fine },
+		{ label: 'Gebühren und Auslagen', value: breakdown.fees },
+		{ label: 'Geschätzt insgesamt', value: `${breakdown.total} (ohne Gewähr)` }
+	];
+};
 
 /** Eine Beschriftung/Wert-Zeile der Fahrzeug-Zusammenfassung. */
 export interface SummaryRow {
@@ -82,3 +97,39 @@ export const buildVehicleSummaryRows = (
 
 	return rows;
 };
+
+/** Wählt Zeilen der Fahrzeug-Zusammenfassung in der Reihenfolge von `labels` aus. */
+const pickSummaryRows = (rows: SummaryRow[], labels: string[]): SummaryRow[] =>
+	labels.flatMap((label) => rows.filter((row) => row.label === label));
+
+const formatPhotoCount = (count: number): string => (count === 1 ? '1 Foto' : `${count} Fotos`);
+
+/** Kurzfassung eines Fahrzeugs für die Rückfrage vor dem Absenden. */
+// Nur was man vor dem Absenden gegenprüfen muss, damit die Rückfrage kurz bleibt.
+export const buildSubmitSummaryRows = (
+	vehicle: VehicleEntry,
+	incidentTypes: IncidentType[]
+): SummaryRow[] => [
+	...pickSummaryRows(buildVehicleSummaryRows(vehicle, incidentTypes, { includeEmpty: false }), [
+		'Kennzeichen',
+		'Tatort',
+		'Datum / Uhrzeit',
+		'Art des Verstoßes'
+	]),
+	...buildFineRows(vehicle, incidentTypes),
+	{ label: 'Fotos', value: formatPhotoCount(vehicle.photoIds.length) }
+];
+
+/** Zeilen für den zugeklappten Abschnitt „Tatort“. */
+export const buildLocationSummaryRows = (vehicle: VehicleEntry): SummaryRow[] =>
+	pickSummaryRows(buildVehicleSummaryRows(vehicle, [], { includeEmpty: true }), [
+		'Datum / Uhrzeit',
+		'Tatort'
+	]);
+
+/** Zeilen für den zugeklappten Abschnitt „Fahrzeug“. */
+export const buildVehicleDetailsSummaryRows = (vehicle: VehicleEntry): SummaryRow[] =>
+	pickSummaryRows(buildVehicleSummaryRows(vehicle, [], { includeEmpty: true }), [
+		'Kennzeichen',
+		'Fahrzeug'
+	]);

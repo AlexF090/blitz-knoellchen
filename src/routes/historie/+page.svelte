@@ -1,14 +1,19 @@
 <script lang="ts">
 	/**
-	 * Historie der bereits versendeten Anzeigen — alles aus der lokalen IndexedDB, mit Lightbox
+	 * Historie der bereits versendeten Anzeigen — alles aus der lokalen IndexedDB, mit Bildansicht
 	 * für die Beweisfotos und Löschfunktion je Eintrag bzw. für die gesamte Liste.
 	 */
 	import { onDestroy, onMount } from 'svelte';
 	import { resolve } from '$app/paths';
+	import BackupSection from '#lib/components/BackupSection.svelte';
 	import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
+	import FineBreakdown from '#lib/components/FineBreakdown.svelte';
 	import PageHeader from '#lib/components/PageHeader.svelte';
-	import PhotoLightbox, { type LightboxPhoto } from '#lib/components/PhotoLightbox.svelte';
+	import PhotoViewer, { type ViewerPhoto } from '#lib/components/PhotoViewer.svelte';
+	import { CITIES } from '#lib/config/cities.ts';
+	import { estimateFees, sumFineEstimatesWithFees } from '#lib/fines/estimateFees.ts';
 	import { clearEntries, deleteEntry, listEntries, type HistoryEntry } from '#lib/history/db.ts';
+	import { estimateHistoryEntryFine } from '#lib/history/historyFine.ts';
 	import {
 		buttonDestructive,
 		buttonDestructiveSecondary,
@@ -18,17 +23,26 @@
 
 	let entries = $state<HistoryEntry[]>([]);
 	let loaded = $state(false);
-	let lightboxTarget = $state<{ entryId: string; index: number } | null>(null);
+	let viewerTarget = $state<{ entryId: string; index: number } | null>(null);
+	let viewerOrigin = $state<HTMLElement | null>(null);
 	let entryToDelete = $state<HistoryEntry | null>(null);
 	let entryDialog = $state<HTMLDialogElement | undefined>(undefined);
 	let deleteAllDialog = $state<HTMLDialogElement | undefined>(undefined);
 
 	// Object-URLs werden einmalig beim Laden erzeugt (die Liste ändert sich danach nicht mehr)
-	// und müssen daher explizit freigegeben werden, statt reaktiv wie in PhotoLightbox selbst.
+	// und müssen daher explizit freigegeben werden, statt reaktiv wie in PhotoViewer selbst.
 	// eslint-disable-next-line svelte/prefer-svelte-reactivity
 	const objectUrlsByEntry = new Map<string, string[]>();
 
-	onMount(async () => {
+	/** Gibt die Object-URLs eines Eintrags frei, sobald er aus der Liste verschwindet. */
+	const revokeEntryUrls = (entryId: string) => {
+		for (const url of objectUrlsByEntry.get(entryId) ?? []) URL.revokeObjectURL(url);
+		objectUrlsByEntry.delete(entryId);
+	};
+
+	/** Lädt die Historie und erzeugt die Object-URLs der Vorschaubilder neu. */
+	const loadEntries = async () => {
+		for (const entryId of [...objectUrlsByEntry.keys()]) revokeEntryUrls(entryId);
 		entries = await listEntries();
 		for (const entry of entries) {
 			objectUrlsByEntry.set(
@@ -37,7 +51,9 @@
 			);
 		}
 		loaded = true;
-	});
+	};
+
+	onMount(loadEntries);
 
 	onDestroy(() => {
 		for (const urls of objectUrlsByEntry.values()) {
@@ -45,9 +61,22 @@
 		}
 	});
 
-	/** Das aktuell in der Lightbox angezeigte Foto samt beschreibendem Alternativtext. */
-	const lightboxPhoto = $derived.by((): LightboxPhoto | null => {
-		const target = lightboxTarget;
+	const fineEstimates = $derived(
+		new Map(
+			entries.map((entry) => [
+				entry.id,
+				estimateFees(estimateHistoryEntryFine(entry, CITIES.koeln.incidentTypes))
+			])
+		)
+	);
+	const fineTotal = $derived(sumFineEstimatesWithFees([...fineEstimates.values()]));
+	const entriesWithoutEstimate = $derived(
+		[...fineEstimates.values()].filter((estimate) => !estimate).length
+	);
+
+	/** Das aktuell in der Bildansicht angezeigte Foto samt beschreibendem Alternativtext. */
+	const viewerPhoto = $derived.by((): ViewerPhoto | null => {
+		const target = viewerTarget;
 		if (!target) return null;
 		const entry = entries.find((candidate) => candidate.id === target.entryId);
 		const blob = entry?.thumbnails[target.index];
@@ -60,12 +89,6 @@
 				: `Beweisfoto ${position}`
 		};
 	});
-
-	/** Gibt die Object-URLs eines Eintrags frei, sobald er aus der Liste verschwindet. */
-	const revokeEntryUrls = (entryId: string) => {
-		for (const url of objectUrlsByEntry.get(entryId) ?? []) URL.revokeObjectURL(url);
-		objectUrlsByEntry.delete(entryId);
-	};
 
 	/** Öffnet die Rückfrage vor dem Löschen eines einzelnen Eintrags. */
 	const openEntryDialog = (entry: HistoryEntry) => {
@@ -122,6 +145,7 @@
 
 	<ul class="flex flex-col gap-3">
 		{#each entries as entry (entry.id)}
+			{@const estimate = fineEstimates.get(entry.id)}
 			<li class="rounded-card bg-surface p-3 shadow-card">
 				<div class="flex items-start justify-between gap-2">
 					<h2 class="text-lg font-medium text-ink">{entry.incidentTypeLabels.join(', ')}</h2>
@@ -156,6 +180,13 @@
 						Weitere Angaben zu gefährdeten Personen: {entry.endangeredPersonsNote.trim()}
 					</p>
 				{/if}
+				{#if estimate}
+					<FineBreakdown {estimate} class="mt-1">
+						{#snippet disclaimer()}
+							<span class="text-base text-ink-muted">(ohne Gewähr)</span>
+						{/snippet}
+					</FineBreakdown>
+				{/if}
 				<p class="text-base text-ink-muted">{new Date(entry.timestamp).toLocaleString('de-DE')}</p>
 
 				{#if entry.thumbnails.length > 0}
@@ -163,7 +194,10 @@
 						{#each objectUrlsByEntry.get(entry.id) ?? [] as url, index (url)}
 							<button
 								type="button"
-								onclick={() => (lightboxTarget = { entryId: entry.id, index })}
+								onclick={(event) => {
+									viewerOrigin = event.currentTarget;
+									viewerTarget = { entryId: entry.id, index };
+								}}
 								aria-label="Beweisfoto {index + 1} von {entry.thumbnails.length} vergrößern"
 								class="block aspect-square overflow-hidden rounded-control border border-border"
 							>
@@ -182,9 +216,38 @@
 			</li>
 		{/each}
 	</ul>
+
+	{#if entries.length > 0}
+		<section
+			aria-labelledby="fine-total-heading"
+			class="rounded-card border-2 border-primary-500 bg-surface p-3"
+		>
+			<h2 id="fine-total-heading" class="text-lg font-semibold text-ink">Summe aller Meldungen</h2>
+			<p class="text-lg text-ink">
+				{entries.length}
+				{entries.length === 1 ? 'Meldung' : 'Meldungen'}, geschätzt:
+			</p>
+			<FineBreakdown estimate={fineTotal} fineLabel="Bußgelder" />
+			{#if entriesWithoutEstimate > 0}
+				<p class="text-base text-ink-muted">
+					Davon {entriesWithoutEstimate} ohne Schätzung (ältere Einträge).
+				</p>
+			{/if}
+			<p class="text-base text-ink-muted">
+				Unverbindliche Schätzung ohne Gewähr, <a
+					href="{resolve('/faq')}#bussgeld"
+					class="underline"
+				>
+					wie die Beträge entstehen
+				</a>.
+			</p>
+		</section>
+	{/if}
+
+	<BackupSection onImported={loadEntries} />
 </main>
 
-<PhotoLightbox photo={lightboxPhoto} onClose={() => (lightboxTarget = null)} />
+<PhotoViewer photo={viewerPhoto} origin={viewerOrigin} onClose={() => (viewerTarget = null)} />
 
 <ConfirmDialog
 	bind:dialog={entryDialog}

@@ -2,6 +2,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, getBrevoMockRequestsSince, test } from './fixtures';
 import { chooseAppMode } from './helpers/appMode';
+import { submitReport } from './helpers/submitReport';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const FIXTURE = path.join(__dirname, 'fixtures/photo-with-gps.jpg');
@@ -42,6 +43,7 @@ test('Mehrere Fahrzeuge: ein Foto wird für zwei getrennte Anzeigen verwendet', 
 	await expect(vehicleBlocks).toHaveCount(1);
 	await vehicleBlocks.first().getByLabel('Kennzeichen').fill(plateA.replace(/(\d)/, ' $1'));
 	await vehicleBlocks.first().getByLabel('Fahrzeugart').selectOption('PKW');
+	await vehicleBlocks.first().getByRole('button', { name: 'Unbekannt', exact: true }).click();
 	await vehicleBlocks.first().getByLabel('Farbe').fill('Blau');
 	await vehicleBlocks.first().getByLabel('Halten/Parken auf dem Gehweg').check();
 
@@ -52,10 +54,11 @@ test('Mehrere Fahrzeuge: ein Foto wird für zwei getrennte Anzeigen verwendet', 
 	await secondVehicle.getByRole('button', { name: /auswählen/ }).click();
 	await secondVehicle.getByLabel('Kennzeichen').fill(plateB.replace(/(\d)/, ' $1'));
 	await secondVehicle.getByLabel('Fahrzeugart').selectOption('PKW');
+	await secondVehicle.getByRole('button', { name: 'Unbekannt', exact: true }).click();
 	await secondVehicle.getByLabel('Farbe').fill('Grün');
 	await secondVehicle.getByLabel('Halten/Parken im Halteverbot').check();
 
-	await page.getByRole('button', { name: 'Absenden' }).click();
+	await submitReport(page);
 
 	// Namentlich scopen, nicht bloß page.getByRole('dialog'): der (geschlossene, aber wegen
 	// CSS-Exit-Animation kurz noch im A11y-Baum sichtbare) AppModeDialog würde sonst ebenfalls

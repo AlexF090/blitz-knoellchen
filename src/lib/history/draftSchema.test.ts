@@ -44,6 +44,22 @@ describe('parseStoredDraft', () => {
 		expect(vehicle?.endangeredPersonsNote).toBe('');
 	});
 
+	it('behandelt ein fehlendes Feld zu früheren Meldungen in alten Entwürfen als false', () => {
+		const vehicle = parseStoredDraft(makeDraft(), NOW, MAX_AGE)?.vehicles[0];
+		expect(vehicle?.mentionPreviousReports).toBe(false);
+	});
+
+	it('behält ein gesetztes mentionPreviousReports und verwirft Nicht-Booleans', () => {
+		const parse = (value: unknown) =>
+			parseStoredDraft(
+				makeDraft({ vehicles: [makeVehicle({ mentionPreviousReports: value })] }),
+				NOW,
+				MAX_AGE
+			)?.vehicles[0].mentionPreviousReports;
+		expect(parse(true)).toBe(true);
+		expect(parse('ja')).toBe(false);
+	});
+
 	it('übernimmt bekannte ids und die Notiz, verwirft unbekannte und doppelte ids', () => {
 		const raw = makeDraft({
 			vehicles: [
@@ -63,7 +79,12 @@ describe('parseStoredDraft', () => {
 	it('liefert Fahrzeuge und Fotos eines gültigen Entwurfs', () => {
 		const raw = makeDraft({
 			vehicles: [
-				makeVehicle({ impairmentIds: [], endangeredPersonIds: [], endangeredPersonsNote: '' })
+				makeVehicle({
+					impairmentIds: [],
+					endangeredPersonIds: [],
+					endangeredPersonsNote: '',
+					mentionPreviousReports: false
+				})
 			]
 		});
 		const draft = parseStoredDraft(raw, NOW, MAX_AGE);
@@ -214,5 +235,54 @@ describe('joinPhotoBlobs', () => {
 		expect(
 			parseStoredDraft(joinPhotoBlobs(raw, new Map([['p1', blob]])), NOW, MAX_AGE)
 		).toBeUndefined();
+	});
+});
+
+describe('Original eines verpixelten Fotos', () => {
+	const pixelated = new Blob(['verpixelt']);
+	const original = new Blob(['original']);
+
+	it('setzt das Original aus dem Store über originalId an das Foto', () => {
+		const raw = makeDraft({ photos: [makePhoto({ blob: undefined, originalId: 'p0' })] });
+		const joined = joinPhotoBlobs(
+			raw,
+			new Map([
+				['p1', pixelated],
+				['p0', original]
+			])
+		);
+		const photo = parseStoredDraft(joined, NOW, MAX_AGE)?.photos[0];
+		expect(photo?.blob).toBe(pixelated);
+		expect(photo?.original).toEqual({ id: 'p0', blob: original });
+		expect(photo).not.toHaveProperty('originalId');
+	});
+
+	it('behält das verpixelte Foto ohne Original, wenn dessen Blob im Store fehlt', () => {
+		const raw = makeDraft({ photos: [makePhoto({ blob: undefined, originalId: 'p0' })] });
+		const photo = parseStoredDraft(joinPhotoBlobs(raw, new Map([['p1', pixelated]])), NOW, MAX_AGE)
+			?.photos[0];
+		expect(photo?.blob).toBe(pixelated);
+		expect(photo).not.toHaveProperty('original');
+		expect(photo).not.toHaveProperty('originalId');
+	});
+
+	it('lädt alte Entwürfe ohne Original unverändert', () => {
+		const photo = parseStoredDraft(makeDraft(), NOW, MAX_AGE)?.photos[0];
+		expect(photo).not.toHaveProperty('original');
+	});
+
+	it.each([
+		['kein Objekt', 'kaputt'],
+		['ohne Blob', { id: 'p0' }],
+		['ohne id', { blob: original }],
+		['mit der id des Fotos selbst', { id: 'p1', blob: original }]
+	])('verwirft ein ungültiges Original (%s) und behält das Foto', (_name, value) => {
+		const photo = parseStoredDraft(
+			makeDraft({ photos: [makePhoto({ original: value })] }),
+			NOW,
+			MAX_AGE
+		)?.photos[0];
+		expect(photo?.id).toBe('p1');
+		expect(photo).not.toHaveProperty('original');
 	});
 });

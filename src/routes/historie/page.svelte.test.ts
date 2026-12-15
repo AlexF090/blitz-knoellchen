@@ -8,10 +8,16 @@ const deleteEntryMock = vi.fn(async (id: string) => {
 	void id;
 });
 const clearEntriesMock = vi.fn(async () => {});
+const addEntryMock = vi.fn(async (entry: HistoryEntry) => {
+	void entry;
+});
 vi.mock('#lib/history/db.ts', () => ({
 	listEntries: () => listEntriesMock(),
 	deleteEntry: (id: string) => deleteEntryMock(id),
-	clearEntries: () => clearEntriesMock()
+	clearEntries: () => clearEntriesMock(),
+	addEntry: (entry: HistoryEntry) => addEntryMock(entry),
+	getProfile: async () => undefined,
+	saveProfile: async () => {}
 }));
 
 const makeEntry = (overrides: Partial<HistoryEntry> = {}): HistoryEntry => ({
@@ -124,7 +130,7 @@ describe('Historie-Seite', () => {
 		await expect.element(page.getByText('K-AB1234 · BMW · Rot')).toBeInTheDocument();
 	});
 
-	it('zeigt Beweisfotos an und öffnet sie in der Lightbox', async () => {
+	it('zeigt Beweisfotos an und öffnet sie in der Bildansicht', async () => {
 		const entry = makeEntry({
 			licensePlate: undefined,
 			thumbnails: [new Blob(['x'], { type: 'image/jpeg' })]
@@ -139,14 +145,14 @@ describe('Historie-Seite', () => {
 		await expect.element(page.getByText('K-AB1234 · BMW · Rot')).not.toBeInTheDocument();
 
 		await userEvent.click(thumbButton);
-		const lightboxDialog = page.getByRole('dialog');
-		await expect.element(lightboxDialog).toBeInTheDocument();
+		const viewerDialog = page.getByRole('dialog', { name: 'Bildansicht' });
+		await expect.element(viewerDialog).toBeInTheDocument();
 
-		await userEvent.click(lightboxDialog.getByRole('button', { name: 'Schließen' }));
-		await expect.element(lightboxDialog).not.toBeInTheDocument();
+		await userEvent.click(viewerDialog.getByRole('button', { name: 'Bild schließen' }));
+		await expect.element(viewerDialog).not.toBeInTheDocument();
 	});
 
-	it('zeigt das Kennzeichen im Alt-Text der Lightbox, wenn eines hinterlegt ist', async () => {
+	it('zeigt das Kennzeichen im Alt-Text der Bildansicht, wenn eines hinterlegt ist', async () => {
 		const entry = makeEntry({ thumbnails: [new Blob(['x'], { type: 'image/jpeg' })] });
 		listEntriesMock.mockResolvedValueOnce([entry]);
 		const { default: HistoriePage } = await import('./+page.svelte');
@@ -189,5 +195,68 @@ describe('Historie-Seite', () => {
 
 		expect(clearEntriesMock).not.toHaveBeenCalled();
 		await expect.element(page.getByRole('button', { name: 'Alle löschen' })).toBeInTheDocument();
+	});
+
+	it('übernimmt beim Wiederherstellen neue Einträge und zeigt sie in der Liste', async () => {
+		const existing = makeEntry({ id: 'vorhanden' });
+		const imported = makeEntry({ id: 'neu', licensePlate: 'D-EF5678' });
+		listEntriesMock.mockResolvedValueOnce([existing]);
+		listEntriesMock.mockResolvedValueOnce([existing]);
+		listEntriesMock.mockResolvedValueOnce([imported, existing]);
+		const { default: HistoriePage } = await import('./+page.svelte');
+		const { serializeBackup } = await import('#lib/backup/backupSchema.ts');
+		const text = await serializeBackup([imported, existing], undefined);
+
+		await render(HistoriePage);
+		await userEvent.upload(
+			page.getByLabelText('Sicherungsdatei auswählen'),
+			new File([text], 'sicherung.json', { type: 'application/json' })
+		);
+
+		await expect
+			.element(page.getByRole('status').filter({ hasText: 'neue' }))
+			.toMatchTextContent('1 neue Meldung übernommen, 1 bereits vorhanden.');
+		await expect.element(page.getByText('D-EF5678 · BMW · Rot')).toBeInTheDocument();
+		expect(addEntryMock).toHaveBeenCalledTimes(1);
+		expect(addEntryMock).toHaveBeenCalledWith(expect.objectContaining({ id: 'neu' }));
+	});
+
+	it('zeigt bei einer kaputten Sicherungsdatei einen Fehler und schreibt nichts', async () => {
+		listEntriesMock.mockResolvedValue([]);
+		const { default: HistoriePage } = await import('./+page.svelte');
+
+		await render(HistoriePage);
+		await userEvent.upload(
+			page.getByLabelText('Sicherungsdatei auswählen'),
+			new File(['{kaputt'], 'sicherung.json', { type: 'application/json' })
+		);
+
+		await expect.element(page.getByRole('alert')).toMatchTextContent('keine gültige Sicherung');
+		expect(addEntryMock).not.toHaveBeenCalled();
+		listEntriesMock.mockReset();
+		listEntriesMock.mockImplementation(async () => []);
+	});
+
+	it('zeigt je Eintrag Bußgeld, Gebühren und Gesamtbetrag und unten die Summe aller Meldungen', async () => {
+		listEntriesMock.mockResolvedValueOnce([
+			makeEntry({ fineEstimate: { min: 70, max: 70 } }),
+			makeEntry({ fineEstimate: { min: 10, max: 15 } }),
+			makeEntry({ incidentTypeLabels: ['Unbekannter alter Verstoß'] })
+		]);
+		const { default: HistoriePage } = await import('./+page.svelte');
+
+		await render(HistoriePage);
+
+		await expect.element(page.getByText('ca. 98,50 €').first()).toBeInTheDocument();
+		await expect
+			.element(page.getByText('keine (Verwarnungsgeld bis 55 €)').first())
+			.toBeInTheDocument();
+		const total = page.getByRole('region', { name: 'Summe aller Meldungen' });
+		await expect.element(total).toMatchTextContent('3 Meldungen');
+		// 70 € + 10–15 €; nur der erste Bescheid kostet Gebühren.
+		await expect.element(total).toMatchTextContent('ca. 80–85 €');
+		await expect.element(total).toMatchTextContent('25 € + 3,50 € = 28,50 €');
+		await expect.element(total).toMatchTextContent('ca. 108,50–113,50 €');
+		await expect.element(total).toMatchTextContent('Davon 1 ohne Schätzung');
 	});
 });
