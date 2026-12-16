@@ -186,7 +186,7 @@
 
 	/** Stand je Vorfall für die Übersicht in der Desktop-Zusammenfassung. */
 	const vehicleOverview = $derived(
-		liveErrors ? listVehicleOverview(liveErrors, form.vehicles) : []
+		liveErrors ? listVehicleOverview(liveErrors, form.vehicles, checkedVehicleIds) : []
 	);
 
 	// Entspricht dem Tailwind-Breakpoint `lg`: Ab dort steht neben der Arbeitsspalte eine
@@ -701,7 +701,6 @@
 			// Aufklapp-Aufforderung öffnen ihn.
 			if (!field) {
 				errors = validateReportForm(form);
-				submitAttempted = true;
 				errorRevealCount += 1;
 				await tick();
 				field = document.getElementById(target.fieldElementId);
@@ -716,10 +715,14 @@
 		}
 	};
 
+	const preventFileNavigation = (event: DragEvent) => {
+		if (event.dataTransfer?.types.includes('Files')) event.preventDefault();
+	};
+
 	/** Springt aus der Übersicht zur ersten fehlenden Angabe eines Vorfalls oder zum Vorfall selbst. */
 	const jumpToVehicle = (entry: VehicleOverviewEntry) => {
 		// Vor dem Absende-Versuch führt die Übersicht nur zum Vorfall, nicht zu seinen Lücken.
-		if (checkedVehicleIds.has(entry.vehicleId) && entry.firstIssue) {
+		if (entry.isChecked && entry.firstIssue) {
 			return focusErrorTarget(entry.firstIssue);
 		}
 		const block = document.getElementById(vehicleBlockElementId(entry.vehicleId));
@@ -1010,6 +1013,10 @@
 	</div>
 {/snippet}
 
+<!-- Daneben abgelegte Dateien öffnete der Browser sonst selbst und verließe damit das Formular;
+     das gilt auch, solange der Foto-Bereich noch nicht da ist (Entwurfs-Hinweis, Laden). -->
+<svelte:window ondragover={preventFileNavigation} ondrop={preventFileNavigation} />
+
 <!-- novalidate: Die Prüfung übernimmt validateReportForm mit eigenen Meldungen und Sprungzielen;
      die Browser-Blasen würden sonst vor der eigenen Fehlerführung erscheinen. -->
 {#if isDesktop.current}
@@ -1031,10 +1038,11 @@
 				{@render draftBanner(pendingDraft)}
 			{:else if formReady}
 				{@render photosSection()}
+				<!-- Ohne Vorfall führt die Ablagefläche weiter; ein „Weiteres Fahrzeug“ gibt es erst danach. -->
 				{#if form.vehicles.length > 0}
 					{@render vehicleList()}
+					{@render addVehicleButton()}
 				{/if}
-				{@render addVehicleButton()}
 			{/if}
 		</div>
 
@@ -1049,7 +1057,7 @@
 				{@render profileSection()}
 			{/if}
 			{#if formReady && !pendingDraft}
-				<VehicleOverview entries={vehicleOverview} {checkedVehicleIds} onSelect={jumpToVehicle} />
+				<VehicleOverview entries={vehicleOverview} onSelect={jumpToVehicle} />
 			{/if}
 			{@render totalCost()}
 			<div

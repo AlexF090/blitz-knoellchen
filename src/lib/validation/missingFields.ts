@@ -77,12 +77,18 @@ export interface VehicleOverviewEntry {
 	missingCount: number;
 	/** Erste fehlende Angabe des Vorfalls; fehlt, wenn er vollständig ist. */
 	firstIssue?: ErrorTarget;
+	/**
+	 * Bestand der Vorfall schon beim letzten Absende-Versuch? Nur dann nennt die Übersicht seine
+	 * Lücken und springt zu ihnen; ein später hinzugekommener startet ohne Warnungen.
+	 */
+	isChecked: boolean;
 }
 
 /** Fasst je Vorfall Kennzeichen und Zahl der fehlenden Angaben zusammen, in Seitenreihenfolge. */
 export const listVehicleOverview = (
 	formErrors: FormErrors,
-	vehicles: Pick<VehicleEntry, 'id' | 'licensePlate'>[]
+	vehicles: Pick<VehicleEntry, 'id' | 'licensePlate'>[],
+	checkedVehicleIds: ReadonlySet<string>
 ): VehicleOverviewEntry[] =>
 	vehicles.map((vehicle, index) => {
 		const issues = listVehicleFieldIssues(formErrors.vehicles?.[index] ?? {}, vehicle.id);
@@ -95,6 +101,7 @@ export const listVehicleOverview = (
 				type: 'vehicleField',
 				fieldElementId: first.elementId,
 				blockElementId: vehicleBlockElementId(vehicle.id)
-			}
+			},
+			isChecked: checkedVehicleIds.has(vehicle.id)
 		};
 	});

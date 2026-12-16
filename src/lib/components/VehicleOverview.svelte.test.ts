@@ -12,19 +12,20 @@ const incomplete: VehicleOverviewEntry = {
 		type: 'vehicleField',
 		fieldElementId: 'licensePlate-a',
 		blockElementId: 'vehicle-block-a'
-	}
+	},
+	isChecked: true
 };
 const complete: VehicleOverviewEntry = {
 	vehicleId: 'b',
 	licensePlate: 'K-AB 123',
-	missingCount: 0
+	missingCount: 0,
+	isChecked: true
 };
 
 describe('VehicleOverview', () => {
 	it('zeigt je Vorfall Kennzeichen und Stand', async () => {
 		await render(VehicleOverview, {
 			entries: [incomplete, complete],
-			checkedVehicleIds: new Set(['a', 'b']),
 			onSelect: vi.fn()
 		});
 
@@ -38,7 +39,6 @@ describe('VehicleOverview', () => {
 	it('nennt eine einzelne fehlende Angabe im Singular', async () => {
 		await render(VehicleOverview, {
 			entries: [{ ...incomplete, missingCount: 1 }],
-			checkedVehicleIds: new Set(['a', 'b']),
 			onSelect: vi.fn()
 		});
 
@@ -47,8 +47,10 @@ describe('VehicleOverview', () => {
 
 	it('verschweigt fehlende Angaben ungeprüfter Vorfälle, meldet aber vollständige', async () => {
 		await render(VehicleOverview, {
-			entries: [incomplete, complete],
-			checkedVehicleIds: new Set<string>(),
+			entries: [
+				{ ...incomplete, isChecked: false },
+				{ ...complete, isChecked: false }
+			],
 			onSelect: vi.fn()
 		});
 
@@ -60,7 +62,6 @@ describe('VehicleOverview', () => {
 	it('erklärt ohne Vorfälle, woher sie kommen', async () => {
 		await render(VehicleOverview, {
 			entries: [],
-			checkedVehicleIds: new Set<string>(),
 			onSelect: vi.fn()
 		});
 
@@ -74,7 +75,6 @@ describe('VehicleOverview', () => {
 		const onSelect = vi.fn();
 		await render(VehicleOverview, {
 			entries: [incomplete, complete],
-			checkedVehicleIds: new Set(['a', 'b']),
 			onSelect
 		});
 

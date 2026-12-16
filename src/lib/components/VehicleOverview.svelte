@@ -1,9 +1,8 @@
 <script lang="ts">
 	/**
 	 * Übersicht aller Vorfälle für die Desktop-Zusammenfassung: je Vorfall Kennzeichen und Stand
-	 * (vollständig oder Zahl der fehlenden Angaben). Die Zahl erscheint nur für Vorfälle aus
-	 * `checkedVehicleIds`, also solche, die beim letzten Absende-Versuch schon bestanden. Ein Klick springt zum Vorfall bzw. zu seiner ersten fehlenden
-	 * Angabe.
+	 * (vollständig oder Zahl der fehlenden Angaben). Die Zahl erscheint nur für geprüfte Vorfälle
+	 * (`isChecked`). Ein Klick springt zum Vorfall bzw. zu seiner ersten fehlenden Angabe.
 	 */
 	import { Check, ChevronRight } from '@lucide/svelte';
 	import {
@@ -13,11 +12,10 @@
 
 	interface Props {
 		entries: VehicleOverviewEntry[];
-		checkedVehicleIds: ReadonlySet<string>;
 		onSelect: (entry: VehicleOverviewEntry) => void;
 	}
 
-	let { entries, checkedVehicleIds, onSelect }: Props = $props();
+	let { entries, onSelect }: Props = $props();
 </script>
 
 <section aria-labelledby="vehicle-overview-heading">
@@ -42,7 +40,7 @@
 						<Check class="size-4 shrink-0" aria-hidden="true" />
 						vollständig
 					</span>
-				{:else if checkedVehicleIds.has(entry.vehicleId)}
+				{:else if entry.isChecked}
 					<span class="text-base font-semibold text-warning-fg">
 						{formatMissingCountShort(entry.missingCount)}
 					</span>

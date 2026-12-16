@@ -134,7 +134,8 @@ describe('listVehicleOverview', () => {
 			[
 				{ id: 'a', licensePlate: '' },
 				{ id: 'b', licensePlate: ' K-AB 123 ' }
-			]
+			],
+			new Set(['a'])
 		);
 
 		expect(overview).toEqual([
@@ -146,15 +147,28 @@ describe('listVehicleOverview', () => {
 					type: 'vehicleField',
 					fieldElementId: 'licensePlate-a',
 					blockElementId: 'vehicle-block-a'
-				}
+				},
+				isChecked: true
 			},
-			{ vehicleId: 'b', licensePlate: 'K-AB 123', missingCount: 0, firstIssue: undefined }
+			{
+				vehicleId: 'b',
+				licensePlate: 'K-AB 123',
+				missingCount: 0,
+				firstIssue: undefined,
+				isChecked: false
+			}
 		]);
 	});
 
 	it('behandelt Fahrzeuge ohne Fehlereintrag als vollständig', () => {
-		expect(listVehicleOverview({}, [{ id: 'a', licensePlate: 'K-A 1' }])).toEqual([
-			{ vehicleId: 'a', licensePlate: 'K-A 1', missingCount: 0, firstIssue: undefined }
+		expect(listVehicleOverview({}, [{ id: 'a', licensePlate: 'K-A 1' }], new Set())).toEqual([
+			{
+				vehicleId: 'a',
+				licensePlate: 'K-A 1',
+				missingCount: 0,
+				firstIssue: undefined,
+				isChecked: false
+			}
 		]);
 	});
 });
