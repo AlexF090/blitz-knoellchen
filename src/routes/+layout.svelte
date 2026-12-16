@@ -25,8 +25,9 @@
 	{#each pwaAssetsHead.links as link (link.href)}
 		<link rel={link.rel} href={link.href} sizes={link.sizes} type={link.type} media={link.media} />
 	{/each}
-	<meta name="theme-color" media="(prefers-color-scheme: light)" content="oklch(100% 0 0)" />
-	<meta name="theme-color" media="(prefers-color-scheme: dark)" content="oklch(20% 0.004 173.48)" />
+	<!-- Entspricht --color-bar-solid: Die Statusleiste geht nahtlos in die Kopfleiste über. -->
+	<meta name="theme-color" media="(prefers-color-scheme: light)" content="oklch(96.5% 0.004 260)" />
+	<meta name="theme-color" media="(prefers-color-scheme: dark)" content="oklch(15% 0.004 260)" />
 	<meta name="apple-mobile-web-app-status-bar-style" content="default" />
 	<meta name="description" content={description} />
 	<!-- Link-Vorschau in Messengern und sozialen Netzwerken. Crawler brauchen absolute URLs; sie

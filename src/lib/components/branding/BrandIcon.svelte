@@ -22,7 +22,7 @@
 	class="shrink-0"
 	xmlns="http://www.w3.org/2000/svg"
 >
-	<rect width="512" height="512" fill="oklch(42.99% 0.0572 185.34)" />
+	<rect width="512" height="512" fill="oklch(41% 0.18 262)" />
 	<clipPath id={clipId}>
 		<polygon points="97.75,97.75 376.27,97.75 414.25,135.73 414.25,414.25 97.75,414.25" />
 	</clipPath>
@@ -31,6 +31,6 @@
 	</g>
 	<polygon
 		points="269.96,168.73 203.64,264.73 249.02,264.73 235.06,343.27 311.86,242.04 262.98,242.04"
-		fill="oklch(42.99% 0.0572 185.34)"
+		fill="oklch(41% 0.18 262)"
 	/>
 </svg>

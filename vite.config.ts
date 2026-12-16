@@ -130,8 +130,9 @@ export default defineConfig({
 					lang: 'de',
 					start_url: '/',
 					display: 'standalone',
-					background_color: 'oklch(100% 0 0)',
-					theme_color: 'oklch(100% 0 0)'
+					// Seitenhintergrund und Kopfleiste im hellen Modus (--color-grouped-background).
+					background_color: 'oklch(96.5% 0.004 260)',
+					theme_color: 'oklch(96.5% 0.004 260)'
 					// icons: von @vite-pwa/assets-generator generiert, s. pwaAssets unten
 					// (overrideManifestIcons).
 				},

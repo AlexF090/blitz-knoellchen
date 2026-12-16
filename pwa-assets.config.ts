@@ -24,12 +24,12 @@ export default defineConfig({
 		maskable: {
 			sizes: [512],
 			padding: 0,
-			resizeOptions: { background: '#255a54' }
+			resizeOptions: { background: '#063ea9' }
 		},
 		apple: {
 			sizes: [180],
 			padding: 0,
-			resizeOptions: { background: '#255a54' }
+			resizeOptions: { background: '#063ea9' }
 		}
 	}
 });
