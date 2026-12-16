@@ -155,9 +155,10 @@ const run = async () => {
 	/**
 	 * Schreibt einen Screenshot. Ohne `anchor` wird an den Seitenanfang gescrollt; mit `anchor`
 	 * an das passende Element — sonst zeigt das Bild die Stelle, an der das letzte ausgefüllte
-	 * Feld stand, statt den Zustand, um den es geht.
+	 * Feld stand, statt den Zustand, um den es geht. `scale: 'css'` hält Desktop-Bilder in
+	 * CSS-Pixeln, statt sie mit der Pixeldichte des emulierten Telefons zu vervielfachen.
 	 */
-	const shot = async (name, anchor) => {
+	const shot = async (name, anchor, { scale = 'device' } = {}) => {
 		if (anchor) {
 			// Oben ausrichten statt „falls nötig“: Das Bild soll beim Anker beginnen. Den Platz unter
 			// der sticky Kopfleiste hält scroll-padding-top (layout.css) frei.
@@ -170,7 +171,7 @@ const run = async () => {
 		await page.waitForFunction(() =>
 			document.getAnimations().every((animation) => animation.playState !== 'running')
 		);
-		await page.screenshot({ path: path.join(TEMPORARY_OUT_DIR, `${name}.png`) });
+		await page.screenshot({ path: path.join(TEMPORARY_OUT_DIR, `${name}.png`), scale });
 		console.log(`✓ ${name}.png`);
 	};
 
@@ -202,6 +203,12 @@ const run = async () => {
 	// Kernaussage des Bildes: Tatort und Datum des Vorfalls stammen aus den EXIF-Daten des Fotos
 	// (Kompaktzeile „aus Foto“), die Fahrzeugdaten stehen darunter.
 	await shot('02-vorgang-ausgefuellt', page.getByRole('heading', { name: 'Vorfall', exact: true }));
+
+	// Derselbe Stand auf Desktop-Breite: Arbeitsfläche links, Zusammenfassung rechts.
+	await page.setViewportSize({ width: 1440, height: 900 });
+	await page.getByRole('complementary', { name: 'Zusammenfassung' }).waitFor();
+	await shot('04-desktop', undefined, { scale: 'css' });
+	await page.setViewportSize(devices['Pixel 7'].viewport);
 
 	await page.getByRole('button', { name: 'Vorschau' }).first().click();
 	// Der eigentliche Schutz vor dem Adress-Leak: Zeigt die Vorschau nicht die Platzhalter-Adresse,

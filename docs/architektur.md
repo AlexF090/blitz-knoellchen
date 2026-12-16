@@ -823,7 +823,10 @@ Tatort, Fahrzeug, Verstöße, Ausmaß der Behinderung und Gefährdete Personen n
 `CollapsibleFieldset` (Disclosure-Muster nach WAI-ARIA APG: Button in der Legende mit
 `aria-expanded`/`aria-controls`). Zugeklappt zeigt ein Abschnitt seine Angaben schreibgeschützt,
 die Eingabefelder sind dann nicht im DOM. Ein Validierungsfehler klappt den Abschnitt auf, damit
-die Fokussierung des ersten Fehlers (`fieldOrder.ts`) ein Ziel hat. Die Freitextfelder klappen nur
+die Fokussierung des ersten Fehlers (`fieldOrder.ts`) ein Ziel hat. Wurde ein fehlerhafter
+Abschnitt von Hand wieder zugeklappt, öffnet ihn ein Sprung aus Statuszeile oder Fehlerübersicht
+trotzdem: `ReportForm` stellt per Context (`errorReveal.ts`) einen Zähler bereit, den jeder Sprung
+zu einem ausgehängten Feld erhöht. Die Freitextfelder klappen nur
 auf Mobile (`FreeTextDisclosure`); ab `sm` sind sie immer offen.
 
 ### Design-System „Inset Grouped“
@@ -851,35 +854,55 @@ Kommentarblock enthält die Tokens mit gemessenen Kontrasten.
   `theme-color` und `theme_color` im Manifest folgen dagegen der Kopfleiste (`bar-solid`, hell
   und dunkel), damit die Statusleiste des Browsers nahtlos in die Glasleiste übergeht.
 
-### Desktop-Layout: Seitenleiste ab `lg`
+### Desktop-Layout: Arbeitsfläche mit Zusammenfassung ab `lg`
 
-Ab dem Breakpoint `lg` (64rem) steht das Formular in zwei Spalten. Links liegt eine sticky
-Seitenleiste mit 22.5rem Breite: Deine Angaben, Beweisfotos, die Übersicht der Vorfälle
-(`VehicleOverview.svelte`), „+ Weiteres Fahrzeug hinzufügen“, die Gesamtkosten und die
-Aktionen. Rechts stehen Fehlerübersicht, Meldungen und die Vorfälle. Die Übersicht zeigt je
-Vorfall Kennzeichen und Stand aus `listVehicleOverview` (`src/lib/validation/missingFields.ts`);
-ein Klick springt zur ersten fehlenden Angabe oder, wenn der Vorfall vollständig ist, zum Vorfall
-selbst.
+Ab dem Breakpoint `lg` (64rem) steht das Formular wie eine Checkout-Seite in zwei Spalten. Links
+liegt die breite Arbeitsspalte: Fehlerübersicht, Meldungen, „Deine Angaben“ solange sie bearbeitet
+werden, Beweisfotos, die Vorfälle und „+ Weiteres Fahrzeug hinzufügen“. Rechts steht eine sticky
+Zusammenfassung (`<aside>`, 18rem, ab `xl` 21rem): das gespeicherte Profil im Lesemodus, die
+Übersicht der Vorfälle (`VehicleOverview.svelte`), die Gesamtkosten, die Statuszeile mit den
+Aktionen und im Demo-Modus ein Hinweis auf die Test-Adresse. Die Übersicht zeigt je Vorfall
+Kennzeichen und Stand aus `listVehicleOverview` (`src/lib/validation/missingFields.ts`); ein Klick
+springt zur ersten fehlenden Angabe oder, wenn der Vorfall vollständig ist, zum Vorfall selbst.
+Ohne Vorfälle erklärt sie, dass sie aus den Fotos entstehen.
+
+Fehlende Angaben erscheinen erst nach dem ersten Absende-Versuch: vorher nennt die
+Statuszeile keine, „Absenden“ wirkt aktiv, und die Übersicht nennt nur vollständige Vorfälle und führt
+bei den übrigen zum Vorfall statt zur ersten Lücke. Ein frisches Formular startet so nicht mit
+Warnungen zu Feldern, die noch niemand ausfüllen konnte. Danach rechnen Statuszeile,
+Fehlerübersicht und Übersicht live mit, bis alles vollständig ist. Sperrgründe ohne Bezug zu
+fehlenden Angaben (offener Entwurf, laufende Fotoverarbeitung) stehen sofort da.
+
+„Deine Angaben“ wandert: Beim Bearbeiten (erster Besuch, „Bearbeiten“) steht die Karte in der
+Arbeitsspalte, nach „Speichern“ in der Zusammenfassung. `ProfileCard` setzt den Fokus nach dem
+Wechsel per id auf „Bearbeiten“ bzw. in „Vorname“, weil die Karte dabei neu gemountet wird.
+
+Die breite Spalte nutzt den Platz: Ab `lg` stehen Marke und Farbe nebeneinander, ebenso Straße mit
+Hausnummer und PLZ mit Ort; ab `xl` (80rem) bekommt das Profil eine Spalte für die Kontaktdaten
+und die Checkbox-Gruppen zwei Spalten. Ein zugeklappter, vollständiger Vorfall fasst seine Angaben
+zweispaltig zusammen. Ohne Fotos wird die Foto-Kachel zur großen Ablagefläche („Fotos hierher
+ziehen“ oder „Fotos auswählen“). Der ganze Foto-Abschnitt nimmt auf allen Breiten abgelegte Dateien
+an; `pickImageFiles` (`src/lib/photo/pickImageFiles.ts`) lässt dabei wie `accept="image/*"` nur
+Fotos durch, HEIC/HEIF auch ohne MIME-Typ. Der Dateidialog bleibt der gleichwertige Weg ohne
+Ziehen (SC 2.5.7).
 
 `ReportForm` rendert je nach `MediaQuery` genau eine der beiden Anordnungen; die Blöcke sind
 Snippets und stehen so nur einmal im Code. Eine reine CSS-Umordnung hätte die DOM-Reihenfolge
-(und damit die Tab-Reihenfolge) von der sichtbaren Reihenfolge entkoppelt, weil Aktionen und
-„+ Weiteres Fahrzeug“ auf Mobile unter den Vorfällen, auf Desktop daneben stehen. Der Preis: Beim
-Wechsel über den Breakpoint (z. B. Tablet drehen) werden die Vorfälle neu gemountet; die
-Eingaben liegen im Formularzustand und bleiben erhalten, nur der lokale UI-Zustand wie
-aufgeklappte Abschnitte setzt sich zurück.
+(und damit die Tab-Reihenfolge) von der sichtbaren Reihenfolge entkoppelt, weil Profil und
+Aktionen auf Mobile im Fluss, auf Desktop in der Zusammenfassung stehen. Der Preis: Beim Wechsel
+über den Breakpoint (z. B. Tablet drehen) werden die Vorfälle neu gemountet; die Eingaben liegen
+im Formularzustand und bleiben erhalten, nur der lokale UI-Zustand wie aufgeklappte Abschnitte
+setzt sich zurück.
 
-Die Seitenleiste scrollt bei wenig Höhe in sich. Ihre Höhe ist auf `100dvh - 10rem` begrenzt,
-also auf den Platz unter Kopfleiste und Seitentitel, damit die Aktionen auch ganz oben auf der
-Seite im Bild sind. Die Aktionen kleben sticky am unteren Rand der Seitenleiste; ein
-`scroll-padding-bottom` in ihrer Höhe hält angesprungene Elemente darüber sichtbar. Auf Mobile
-ist die Aktionsleiste fixiert und meldet ihre Höhe über `--bar-height` an die Seite, auf Desktop
-ist `--bar-height` 0.
+Die Zusammenfassung scrollt nur in sich, wenn sie höher als der sichtbare Bereich wird (viele
+Vorfälle, niedriges Fenster); im Normalfall passt sie ganz hinein. Auf Mobile ist die
+Aktionsleiste fixiert und meldet ihre Höhe über `--bar-height` an die Seite, auf Desktop ist
+`--bar-height` 0.
 
 Hover-Zustände brauchen keine eigene Abfrage: Tailwind 4 setzt `hover:` nur unter
 `@media (hover: hover)` um, Touch-Geräte behalten so keinen hängenden Hover-Zustand. Die
-Feldbreiten begrenzt die Inhaltsspalte selbst (höchstens etwa 45rem, wie die einspaltige Ansicht
-ab `sm`).
+Feldbreiten begrenzen die Raster der Arbeitsspalte: Schmale Angaben wie PLZ oder Hausnummer
+haben feste Spalten statt der vollen Breite.
 
 ### Versionsnummer: einzige Quelle der Wahrheit ist `package.json`
 
@@ -905,7 +928,7 @@ und ließ jeden Commit `package.json` berühren. Der Hook führt jetzt nur noch 
 | `src/routes/api/geocode/autocomplete/+server.ts`     | Adress-Autocomplete-Proxy (Geoapify, non-blocking Throttling)                                                                                                   |
 | `src/lib/components/`                                | Svelte-Komponenten (`ReportForm.svelte`, `VehicleBlock.svelte`, `AddressAutocomplete.svelte`, `Footer.svelte`, `IosInstallBanner.svelte`) — dünn, primär Markup |
 | `src/lib/components/ProfileCard.svelte`              | Melderprofil („Deine Angaben“) mit Lese- und Bearbeitungsmodus                                                                                                  |
-| `src/lib/components/VehicleOverview.svelte`          | Vorfall-Übersicht der Desktop-Seitenleiste mit Stand je Vorfall, s. ADR "Desktop-Layout"                                                                        |
+| `src/lib/components/VehicleOverview.svelte`          | Vorfall-Übersicht der Desktop-Zusammenfassung mit Stand je Vorfall, s. ADR "Desktop-Layout"                                                                     |
 | `src/lib/components/ErrorSummary.svelte`             | Fehlerübersicht nach einem Absende-Versuch, jede Meldung springt zu ihrem Feld                                                                                  |
 | `src/lib/components/IncidentLocationFieldset.svelte` | Tatort-Block einer Fahrzeug-Karte: Art der Zeitangabe, Zeitpunkt/Zeitraum, Adresse                                                                              |
 | `src/lib/components/VehicleDetailsFieldset.svelte`   | Fahrzeugangaben einer Fahrzeug-Karte: Kennzeichen, Fahrzeugart, Marke, Farbe                                                                                    |
@@ -941,6 +964,7 @@ und ließ jeden Commit `package.json` berühren. Der Hook führt jetzt nur noch 
 | `src/lib/image/pixelateRegion.ts`                    | Reine Funktion: Mosaik über einem Rechteck, Blockgröße relativ zur Bildgröße                                                                                    |
 | `src/lib/image/selectionToImageRectangle.ts`         | Reine Funktion: gezogene Auswahl (Bildschirm, Zoom, Verschiebung) → Rechteck in Bildpunkten                                                                     |
 | `src/lib/image/lightboxZoom.ts`                      | Reine Funktionen und Konstanten für Zoomstufen, Doppeltipp und Verschiebung der Lightbox                                                                        |
+| `src/lib/photo/pickImageFiles.ts`                    | Wählt aus abgelegten Dateien die Fotos aus (wie `accept="image/*"`, HEIC/HEIF auch ohne MIME-Typ)                                                               |
 | `src/lib/photo/pixelatePhoto.ts`                     | Verpixelt einen Bereich eines Fotos und kodiert es mit Datum/GPS neu als JPEG                                                                                   |
 | `src/lib/photo/photoOriginal.ts`                     | Reine Funktionen: Original beim Verpixeln merken, wiederherstellen, nach dem Versand verwerfen                                                                  |
 | `src/lib/photo/pixelateSteps.ts`                     | Reine Funktionen: Verpixelungsschritte anhängen, den Schritt des gezeigten Fotos finden und entfernen                                                           |
@@ -986,6 +1010,7 @@ und ließ jeden Commit `package.json` berühren. Der Hook führt jetzt nur noch 
 | `src/lib/components/CheckboxGroupFieldset.svelte`    | Mehrfachauswahl als Checkbox-Gruppe (Ausmaß der Behinderung, gefährdete Personen)                                                                               |
 | `src/lib/components/Checkbox.svelte`                 | Eigen gestaltete Checkbox auf Basis eines nativen `<input type="checkbox">`                                                                                     |
 | `src/lib/components/CollapsibleFieldset.svelte`      | Auf- und zuklappbarer Formularabschnitt mit schreibgeschützter Zusammenfassung im zugeklappten Zustand                                                          |
+| `src/lib/components/errorReveal.ts`                  | Context, über den `ReportForm` zugeklappte Abschnitte bei einem Sprung zu einem Fehler aufklappt                                                                |
 | `src/lib/components/FreeTextDisclosure.svelte`       | Optionales Freitextfeld, auf Mobile auf- und zuklappbar                                                                                                         |
 | `src/lib/components/FieldStatusIcon.svelte`          | Dekorativer Haken für ein gültig ausgefülltes Eingabefeld                                                                                                       |
 | `src/lib/config/impactOptions.ts`                    | Auswahllisten für „Ausmaß der Behinderung“ und „Gefährdete Personen“ samt E-Mail-Formulierung                                                                   |

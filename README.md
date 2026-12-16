@@ -22,6 +22,11 @@ Bußgeldstelle Köln anzeigen lassen — Foto machen, Rest füllt sich selbst au
   </tr>
 </table>
 
+<p align="center">
+  <img src="docs/screenshots/04-desktop.png" alt="Desktop-Ansicht: Vorfall in der breiten Arbeitsspalte, rechts die Zusammenfassung mit Absender, Vorfällen und Absenden" />
+  <br /><sub>Am Desktop: Arbeitsfläche mit Zusammenfassung</sub>
+</p>
+
 ## Warum die App existiert
 
 Die Stadt Köln hat für Fremdanzeigen ein
@@ -45,8 +50,9 @@ Blitz-Knöllchen dreht diesen Ablauf um:
 
 ## Ablauf in der App
 
-1. **Foto aufnehmen oder auswählen.** Aufnahmedatum und GPS-Position werden aus den EXIF-Daten
-   gelesen — auch bei iPhone-HEIC-Fotos, die dafür clientseitig zu JPEG konvertiert werden.
+1. **Foto aufnehmen oder auswählen.** Am Desktop lassen sich Fotos auch einfach in die Seite
+   ziehen. Aufnahmedatum und GPS-Position werden aus den EXIF-Daten gelesen — auch bei
+   iPhone-HEIC-Fotos, die dafür clientseitig zu JPEG konvertiert werden.
 2. **Adresse per Reverse-Geocoding.** Aus den Koordinaten ermittelt die App Straße, Hausnummer,
    PLZ und Ort. Fehlt das GPS-Tag oder schlägt das Geocoding fehl, wird das Adressfeld editierbar
    (mit Autocomplete beim Nachbessern).
