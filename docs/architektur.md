@@ -900,9 +900,23 @@ nicht selbst öffnet und das Formular verlässt.
 Snippets und stehen so nur einmal im Code. Eine reine CSS-Umordnung hätte die DOM-Reihenfolge
 (und damit die Tab-Reihenfolge) von der sichtbaren Reihenfolge entkoppelt, weil Profil und
 Aktionen auf Mobile im Fluss, auf Desktop in der Zusammenfassung stehen. Der Preis: Beim Wechsel
-über den Breakpoint (z. B. Tablet drehen) werden die Vorfälle neu gemountet; die Eingaben liegen
-im Formularzustand und bleiben erhalten, nur der lokale UI-Zustand wie aufgeklappte Abschnitte
-setzt sich zurück.
+über den Breakpoint (z. B. Tablet drehen) werden die Vorfälle neu gemountet. Verloren geht der
+lokale Zustand der Komponenten: aufgeklappte Abschnitte, der Aufdeckungszustand der Fehler je
+Feld (`visited`, `errorRevealed`; ein bereits angezeigtes „erforderlich“ verschwindet bis zur
+nächsten Berührung oder zum nächsten Absende-Versuch), offene Dialoge in `VehicleBlock` und der
+Lightbox sowie der Fokus. Erhalten bleiben Formulardaten und `collapsedVehicles`, weil beide in
+`ReportForm` liegen.
+
+Beim serverseitigen Rendern ist die Fensterbreite unbekannt; `MediaQuery` liefert dort den
+Fallback `false`, SSR rendert also die Mobil-Anordnung. Auf Desktop schaltet das Formular beim
+Hydrieren auf die Zwei-Spalten-Anordnung um. Der Sprung bleibt unsichtbar: Vor `formReady` steht
+in „Deine Angaben“ ein Skelett, und die Vorfälle entstehen erst aus Fotos im Browser, sodass SSR
+und Hydrierung nur Kopf, Meldungs-Auswahl und Skelett umsortieren. Gemessen (Stand 2026-12-16,
+Playwright mit `PerformanceObserver` auf `layout-shift` gegen `npm run build` und
+`npm run preview`, Erstbesuch ohne Profil): CLS 0,0000 bei 1440×900 und 390×844, auch mit
+4-fach gedrosselter CPU (einzige Verschiebung 0,000007, ein Button). Das Skelett vor `formReady`
+verdeckt den Wechsel also; geprüft ist nur der Erstbesuch, nicht ein Besuch mit gespeichertem Profil
+oder Entwurf.
 
 Die Zusammenfassung scrollt nur in sich, wenn sie höher als der sichtbare Bereich wird (viele
 Vorfälle, niedriges Fenster); im Normalfall passt sie ganz hinein. Die Aktionen kleben dabei an
