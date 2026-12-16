@@ -5,7 +5,7 @@ import { parsePlateFromOcr } from '#lib/ocr/parsePlateFromOcr.ts';
 import type { PlateRecognizer } from '#lib/ocr/plateRecognizer.ts';
 import { readPlateFromPhoto } from '#lib/ocr/readPlateFromPhoto.ts';
 import type { VisibleRegion } from '#lib/ocr/visibleImageRegion.ts';
-import { SUBMIT_ATTEMPT_KEY } from '#lib/validation/submitAttempt.ts';
+import { submitAttemptContext } from '#lib/validation/submitAttempt.ts';
 import PlateLightboxFooter from './PlateLightboxFooter.svelte';
 
 // Die Bildverarbeitung testet readPlateFromPhoto.svelte.test.ts. Hier liest der Ersatz nur einmal
@@ -393,7 +393,7 @@ describe('PlateLightboxFooter', () => {
 					licensePlateCountry: 'D',
 					liveError: 'Bitte Kennzeichen angeben.'
 				},
-				context: new Map([[SUBMIT_ATTEMPT_KEY, { attempted }]])
+				context: submitAttemptContext(attempted)
 			});
 
 		it('zeigt ihn nach einem Absende-Versuch ohne Blur', async () => {
@@ -407,7 +407,7 @@ describe('PlateLightboxFooter', () => {
 		it('zeigt ihn vor dem Absende-Versuch nicht', async () => {
 			await renderWithLiveError(false);
 
-			expect(document.querySelector('[role="alert"]')).toBeNull();
+			await expect.element(page.getByRole('alert')).not.toBeInTheDocument();
 		});
 	});
 

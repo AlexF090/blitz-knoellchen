@@ -1193,7 +1193,7 @@ describe('ReportForm', () => {
 
 		await userEvent.fill(page.getByLabelText('Vorname'), '');
 
-		expect(document.getElementById('firstName-error')).toBeNull();
+		await expect.poll(() => document.getElementById('firstName-error')).toBeNull();
 	});
 
 	it('kehrt nach dem Entfernen des letzten Vorfalls nach einem Absende-Versuch in den Leerzustand zurück', async () => {

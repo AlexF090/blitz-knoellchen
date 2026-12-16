@@ -8,13 +8,16 @@ export interface SubmitAttempt {
 	readonly attempted: boolean;
 }
 
-/** Context-Schlüssel des Versuchsstands; Komponententests setzen ihn über die Mount-Option `context`. */
-export const SUBMIT_ATTEMPT_KEY = Symbol('submitAttempt');
+const SUBMIT_ATTEMPT_KEY = Symbol('submitAttempt');
 
 /** Stellt den Versuchsstand allen Feldern unterhalb der aufrufenden Komponente bereit. */
 export const provideSubmitAttempt = (submitAttempt: SubmitAttempt) => {
 	setContext(SUBMIT_ATTEMPT_KEY, submitAttempt);
 };
+
+/** Der Versuchsstand als Mount-Option `context` für Komponententests, ohne `ReportForm` als Bereich. */
+export const submitAttemptContext = (attempted: boolean) =>
+	new Map([[SUBMIT_ATTEMPT_KEY, { attempted } satisfies SubmitAttempt]]);
 
 /** Der Versuchsstand des nächsten umgebenden Bereichs; außerhalb eines Bereichs `undefined`. */
 export const readSubmitAttempt = (): SubmitAttempt | undefined => getContext(SUBMIT_ATTEMPT_KEY);

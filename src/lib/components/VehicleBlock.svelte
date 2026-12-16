@@ -58,6 +58,15 @@
 	import VehicleDetailsFieldset from './VehicleDetailsFieldset.svelte';
 	import VehiclePreviewDialog from './VehiclePreviewDialog.svelte';
 
+	/**
+	 * Auswahlen aus festen Listen melden nur unbekannte Einträge und bleiben beim Stand des Versuchs
+	 * (Snapshot `errors`); sie zählen nicht für die Live-Anzeige „Angaben unvollständig“.
+	 */
+	const SNAPSHOT_ONLY_ERROR_FIELDS = [
+		'impairmentIds',
+		'endangeredPersonIds'
+	] as const satisfies readonly (keyof VehicleErrors)[];
+
 	interface Props {
 		vehicle: VehicleEntry;
 		index: number;
@@ -178,12 +187,11 @@
 		shownError(liveVehicleErrors.endangeredPersonsNote)
 	);
 	const shownPhotoIdsError = $derived(shownError(liveVehicleErrors.photoIds));
-	// Behinderungs- und Gefährdungsangaben sind Auswahlen aus festen Listen, deren Fehler nie live
-	// erscheinen; sie zählen deshalb nicht für „Angaben unvollständig“.
 	const hasShownFieldError = $derived(
 		Object.entries(liveVehicleErrors).some(
 			([field, message]) =>
-				Boolean(shownError(message)) && field !== 'impairmentIds' && field !== 'endangeredPersonIds'
+				Boolean(shownError(message)) &&
+				!SNAPSHOT_ONLY_ERROR_FIELDS.some((snapshotField) => snapshotField === field)
 		)
 	);
 	const shownIncidentTypeIdsError = $derived(shownError(liveVehicleErrors.incidentTypeIds));
