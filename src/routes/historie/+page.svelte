@@ -42,10 +42,30 @@
 		objectUrlsByEntry.delete(entryId);
 	};
 
-	/** Lädt die Historie und erzeugt die Object-URLs der Vorschaubilder neu. */
+	/** Zählt die Ladevorgänge; nur das Ergebnis des jüngsten wird übernommen. */
+	let latestLoad = 0;
+
+	/**
+	 * Lädt die Historie und erzeugt die Object-URLs der Vorschaubilder neu. Laufen zwei Ladevorgänge
+	 * gleichzeitig (erneuter Versuch und Import), gilt nur der jüngere.
+	 */
 	const loadEntries = async () => {
+		latestLoad += 1;
+		const load = latestLoad;
+		let loadedEntries: HistoryEntry[];
+		try {
+			loadedEntries = await listEntries();
+		} catch (error) {
+			if (load === latestLoad) throw error;
+			// Ein jüngerer Ladevorgang hat das Ergebnis schon ersetzt; dieser Fehler ändert nichts mehr.
+			console.error('Überholter Ladevorgang der Historie gescheitert', error);
+			return;
+		}
+		if (load !== latestLoad) return;
+		// Erst nach erfolgreichem Laden freigeben, sonst zeigte die alte Liste bei einem Fehler
+		// ungültige Vorschaubilder.
 		for (const entryId of [...objectUrlsByEntry.keys()]) revokeEntryUrls(entryId);
-		entries = await listEntries();
+		entries = loadedEntries;
 		for (const entry of entries) {
 			objectUrlsByEntry.set(
 				entry.id,
@@ -88,7 +108,8 @@
 		retrying = false;
 		if (loadFailed) return;
 		await tick();
-		mainElement?.focus();
+		// Nur wenn der Fokus mit dem Button verloren ging; einen anderswo gesetzten Fokus nicht stehlen.
+		if (document.activeElement === document.body || !document.activeElement) mainElement?.focus();
 	};
 
 	onDestroy(() => {
@@ -188,7 +209,7 @@
 				onclick={retryLoad}
 				aria-disabled={retrying}
 				aria-describedby={retrying ? 'history-retry-status' : undefined}
-				class="{buttonSecondary} aria-disabled:cursor-not-allowed aria-disabled:border-border aria-disabled:font-normal aria-disabled:text-ink-muted"
+				class="{buttonSecondary} aria-disabled:cursor-not-allowed aria-disabled:border-border aria-disabled:font-normal aria-disabled:text-ink-muted aria-disabled:hover:bg-transparent"
 			>
 				Erneut versuchen
 			</button>

@@ -321,6 +321,38 @@ describe('Historie-Seite', () => {
 		consoleError.mockRestore();
 	});
 
+	it('übernimmt bei gleichzeitigem erneuten Versuch und Import nur den jüngeren Ladevorgang', async () => {
+		const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+		const imported = makeEntry({ id: 'neu', licensePlate: 'D-EF5678' });
+		const { promise: retryResult, reject: failRetry } = Promise.withResolvers<HistoryEntry[]>();
+		listEntriesMock.mockRejectedValueOnce(new Error('IndexedDB gesperrt'));
+		listEntriesMock.mockReturnValueOnce(retryResult);
+		listEntriesMock.mockResolvedValueOnce([]);
+		listEntriesMock.mockResolvedValueOnce([imported]);
+		const { default: HistoriePage } = await import('./+page.svelte');
+		const { serializeBackup } = await import('#lib/backup/backupSchema.ts');
+		const text = await serializeBackup([imported], undefined);
+
+		await render(HistoriePage);
+		await userEvent.click(page.getByRole('button', { name: 'Erneut versuchen' }));
+		await userEvent.upload(
+			page.getByLabelText('Sicherungsdatei auswählen'),
+			new File([text], 'sicherung.json', { type: 'application/json' })
+		);
+		await expect.element(page.getByText('D-EF5678 · BMW · Rot')).toBeInTheDocument();
+
+		failRetry(new Error('IndexedDB weiter gesperrt'));
+
+		await expect
+			.poll(() => consoleError.mock.calls.map(([message]) => message))
+			.toContain('Überholter Ladevorgang der Historie gescheitert');
+		await expect
+			.element(page.getByText('Die Historie konnte nicht geladen werden.'))
+			.not.toBeInTheDocument();
+		await expect.element(page.getByText('D-EF5678 · BMW · Rot')).toBeInTheDocument();
+		consoleError.mockRestore();
+	});
+
 	it('klappt „Sicherung & Abgleich“ zu, sobald die Historie Einträge hat', async () => {
 		listEntriesMock.mockResolvedValueOnce([makeEntry()]);
 		const { default: HistoriePage } = await import('./+page.svelte');
