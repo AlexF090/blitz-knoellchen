@@ -1,3 +1,4 @@
+import { tick } from 'svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
@@ -1186,24 +1187,27 @@ describe('ReportForm', () => {
 			photos: [makePhoto('photo-1')]
 		});
 		let finishProcessing: (entry: PhotoEntry) => void = () => {};
-		mockedCreatePhotoEntry.mockReturnValue(
-			new Promise<PhotoEntry>((resolve) => {
-				finishProcessing = resolve;
-			})
-		);
+		const processing = new Promise<PhotoEntry>((resolve) => {
+			finishProcessing = resolve;
+		});
+		mockedCreatePhotoEntry.mockReturnValue(processing);
 
 		await renderForm();
 		await resumeDraft();
 		await expect.element(page.getByLabelText('Kennzeichen')).toBeInTheDocument();
 		uploadPhoto(new File(['x'], 'slow.jpg', { type: 'image/jpeg' }));
+		await expect.poll(() => mockedCreatePhotoEntry.mock.calls.length).toBe(1);
 
 		await userEvent.click(page.getByRole('button', { name: 'Vorfall entfernen' }));
 		await userEvent.click(page.getByRole('button', { name: 'Entfernen', exact: true }));
 		await expect.element(page.getByLabelText('Kennzeichen')).not.toBeInTheDocument();
 		finishProcessing(makePhoto('late'));
 
-		// Gibt der Mock nach dem Abbruch nichts mehr zurück, bleibt der Leerzustand stehen.
-		await new Promise((resolve) => setTimeout(resolve, 300));
+		// Das Promise ist aufgelöst und seine Fortsetzungen sind abgearbeitet; erst dann gilt der
+		// Leerzustand als endgültig.
+		await processing;
+		await tick();
+		await tick();
 		await expect.element(page.getByLabelText('Kennzeichen')).not.toBeInTheDocument();
 	});
 

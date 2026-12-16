@@ -22,15 +22,26 @@ describe('PageHeader', () => {
 	it('richtet die Kopfleiste an der Formular- oder an der Lesespalte aus', async () => {
 		// Ab lg ist die Formularspalte breiter als die Lesespalte; bei 1400 px unterscheiden sich beide.
 		await page.viewport(1400, 900);
-		const measureWidth = () =>
-			document.querySelector('header > div')?.getBoundingClientRect().width;
+		const measureWidth = (element: Element | null | undefined) =>
+			element?.getBoundingClientRect().width;
+		const measureColumnWidth = (containerClass: string) => {
+			const probe = document.createElement('div');
+			probe.className = containerClass;
+			document.body.append(probe);
+			const width = measureWidth(probe);
+			probe.remove();
+			return width;
+		};
+		const pageColumnWidth = measureColumnWidth('page-container');
+		const readingColumnWidth = measureColumnWidth('reading-container');
+		expect(pageColumnWidth).toBeGreaterThan(readingColumnWidth ?? Infinity);
 
 		const formHeader = await render(PageHeader, {
 			linkHref: '/historie',
 			linkLabel: 'Historie',
 			linkIcon: 'history'
 		});
-		const formWidth = measureWidth();
+		const formWidth = measureWidth(document.querySelector('header > div'));
 		await formHeader.unmount();
 
 		await render(PageHeader, {
@@ -39,10 +50,10 @@ describe('PageHeader', () => {
 			linkIcon: 'history',
 			contentWidth: 'reading'
 		});
-		const readingWidth = measureWidth();
+		const readingWidth = measureWidth(document.querySelector('header > div'));
 
-		expect(readingWidth).toBe(680);
-		expect(formWidth).toBe(1180);
+		expect(readingWidth).toBe(readingColumnWidth);
+		expect(formWidth).toBe(pageColumnWidth);
 	});
 
 	it('sperrt das Modus-Badge, bis der Modus geladen ist', async () => {
