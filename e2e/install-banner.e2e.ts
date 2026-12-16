@@ -45,5 +45,8 @@ test('Die Aktionsleiste rückt nach dem Schließen des Hinweises an den unteren 
 	await banner.getByRole('button', { name: 'Hinweis schließen' }).click();
 	await expect(banner).toBeHidden();
 
-	await expect.poll(() => bottomOf(page, 'Absenden')).toBe(bottomAboveBanner + bannerHeight);
+	// Toleranz für Subpixel-Rundung der Hinweis-Höhe.
+	await expect
+		.poll(() => bottomOf(page, 'Absenden'))
+		.toBeCloseTo(bottomAboveBanner + bannerHeight, 0);
 });

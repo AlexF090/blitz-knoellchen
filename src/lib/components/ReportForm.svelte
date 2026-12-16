@@ -25,6 +25,7 @@
 	import { createPreviousReportFinder } from '#lib/history/findPreviousReports.ts';
 	import { createDraftAutosave, DRAFT_AUTOSAVE_DELAY_MS } from '#lib/history/draftAutosave.ts';
 	import { scrollBehavior, transitionDuration } from '#lib/motion/reducedMotion.ts';
+	import { INSTALL_BANNER_TRANSITION_MS } from '#lib/pwa/installBannerSpace.ts';
 	import { decideAutoAssignment } from '#lib/photo/autoAssign.ts';
 	import { discardPhotoOriginals, photoIdsToDiscardAfterSend } from '#lib/photo/photoOriginal.ts';
 	import { createPhotoEntry } from '#lib/photo/createPhotoEntry.ts';
@@ -1105,10 +1106,13 @@
 		{/if}
 		{@render totalCost()}
 
-		<!-- Fixierte Aktionsleiste am unteren Rand, bei sichtbarem Installationshinweis direkt darüber. -->
+		<!-- Fixierte Aktionsleiste am unteren Rand, bei sichtbarem Installationshinweis direkt darüber.
+		     Sie gleitet so lange wie der Hinweis; Bewegungsreduktion greift per CSS, weil der Wert schon
+		     serverseitig gerendert wird. -->
 		<div
 			bind:clientHeight={actionBarHeight}
-			class="fixed inset-x-0 bottom-(--install-banner-height) z-30 border-t-hairline border-bar-hairline bar-material pt-3 pb-bar-bottom transition-[bottom] duration-250 ease-out motion-reduce:transition-none"
+			style:transition-duration="{INSTALL_BANNER_TRANSITION_MS}ms"
+			class="fixed inset-x-0 bottom-(--install-banner-height) z-30 border-t-hairline border-bar-hairline bar-material pt-3 pb-bar-bottom transition-[bottom,padding-bottom] ease-out motion-reduce:transition-none"
 		>
 			<div class="page-container">
 				{@render actions()}

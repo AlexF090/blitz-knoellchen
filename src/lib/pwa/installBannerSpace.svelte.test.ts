@@ -12,11 +12,11 @@ const mountBanner = (height: string) => {
 };
 
 const reserve = (banner: HTMLElement) => {
-	const cleanup = reserveInstallBannerSpace(banner);
-	if (cleanup) cleanups.push(cleanup);
+	const cleanup = reserveInstallBannerSpace(banner) ?? (() => {});
+	cleanups.push(cleanup);
 	return () => {
-		cleanups.splice(cleanups.indexOf(cleanup as () => void), 1);
-		cleanup?.();
+		cleanups.splice(cleanups.indexOf(cleanup), 1);
+		cleanup();
 	};
 };
 
@@ -57,6 +57,17 @@ describe('reserveInstallBannerSpace', () => {
 		banner.dispatchEvent(new CustomEvent('outrostart'));
 
 		expect(rootStyle.getPropertyValue('--install-banner-height')).toBe('');
+	});
+
+	it('reserviert den Platz wieder, wenn das Ausblenden umgekehrt wird', () => {
+		const banner = mountBanner('64px');
+		reserve(banner);
+
+		banner.dispatchEvent(new CustomEvent('outrostart'));
+		banner.dispatchEvent(new CustomEvent('introstart'));
+
+		expect(rootStyle.getPropertyValue('--install-banner-height')).toBe('64px');
+		expect(rootStyle.getPropertyValue('--install-banner-safe-area')).toBe('0px');
 	});
 
 	it('behält beim Wechsel zweier Hinweise die Höhe des neueren', () => {
