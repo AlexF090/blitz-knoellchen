@@ -884,7 +884,8 @@ zweispaltig zusammen. Ohne Fotos wird die Foto-Kachel zur großen Ablagefläche 
 ziehen“ oder „Fotos auswählen“). Der ganze Foto-Abschnitt nimmt auf allen Breiten abgelegte Dateien
 an; `pickImageFiles` (`src/lib/photo/pickImageFiles.ts`) lässt dabei wie `accept="image/*"` nur
 Fotos durch, HEIC/HEIF auch ohne MIME-Typ. Der Dateidialog bleibt der gleichwertige Weg ohne
-Ziehen (SC 2.5.7).
+Ziehen (SC 2.5.7). Daneben abgelegte Dateien fängt das Fenster ab, damit der Browser sie nicht
+selbst öffnet und das Formular verlässt.
 
 `ReportForm` rendert je nach `MediaQuery` genau eine der beiden Anordnungen; die Blöcke sind
 Snippets und stehen so nur einmal im Code. Eine reine CSS-Umordnung hätte die DOM-Reihenfolge

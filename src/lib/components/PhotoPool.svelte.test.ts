@@ -58,21 +58,35 @@ describe('PhotoPool', () => {
 		const dataTransfer = new DataTransfer();
 		dataTransfer.items.add(makeFile());
 
-		region.dispatchEvent(
-			new DragEvent('dragover', { bubbles: true, cancelable: true, dataTransfer })
-		);
+		const drag = (type: string, target: Element) =>
+			target.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer }));
+
+		drag('dragenter', region);
 		await expect.poll(() => group?.classList.contains('ring-primary-600')).toBe(true);
 
-		// Wechsel auf ein Kindelement beendet das Ziehen nicht.
-		region.dispatchEvent(
-			new DragEvent('dragleave', { bubbles: true, relatedTarget: group, dataTransfer })
-		);
+		// Wechsel auf ein Kindelement: dragenter dort, dragleave am bisherigen Element.
+		drag('dragenter', group!);
+		drag('dragleave', region);
 		expect(group?.classList.contains('ring-primary-600')).toBe(true);
 
-		region.dispatchEvent(
-			new DragEvent('dragleave', { bubbles: true, relatedTarget: document.body, dataTransfer })
-		);
+		drag('dragleave', group!);
 		await expect.poll(() => group?.classList.contains('ring-primary-600')).toBe(false);
+	});
+
+	it('verhindert, dass daneben abgelegte Dateien die Seite verlassen', async () => {
+		await render(PhotoPool, {
+			photos: [],
+			maxPhotosPerVehicle: 3,
+			onAddFiles: vi.fn(),
+			onRemove: vi.fn()
+		});
+		const dataTransfer = new DataTransfer();
+		dataTransfer.items.add(makeFile());
+
+		const drop = new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer });
+		document.body.dispatchEvent(drop);
+
+		expect(drop.defaultPrevented).toBe(true);
 	});
 
 	it('lässt gezogenen Text unbeachtet', async () => {

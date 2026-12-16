@@ -78,26 +78,40 @@
 
 	const hasFiles = (event: DragEvent) => event.dataTransfer?.types.includes('Files') ?? false;
 
+	// dragenter und dragleave feuern auch beim Wechsel zwischen Kindelementen. Der Zähler gleicht
+	// sie aus, ohne sich auf relatedTarget zu verlassen, das Safari beim Ziehen nicht zuverlässig
+	// setzt; erst bei 0 hat der Zeiger den Abschnitt verlassen.
+	let dragDepth = 0;
+
+	const onDragEnter = (event: DragEvent) => {
+		if (!hasFiles(event)) return;
+		dragDepth += 1;
+		isDraggingFiles = !isDropBlocked;
+	};
+
 	const onDragOver = (event: DragEvent) => {
 		if (!hasFiles(event)) return;
 		// preventDefault erlaubt das Ablegen; ohne öffnet der Browser die Datei selbst.
 		event.preventDefault();
 		if (event.dataTransfer) event.dataTransfer.dropEffect = isDropBlocked ? 'none' : 'copy';
-		isDraggingFiles = !isDropBlocked;
 	};
 
-	const onDragLeave = (event: DragEvent & { currentTarget: HTMLElement }) => {
-		// dragleave feuert auch beim Wechsel auf ein Kindelement; erst außerhalb endet das Ziehen.
-		if (event.relatedTarget instanceof Node && event.currentTarget.contains(event.relatedTarget)) {
-			return;
-		}
-		isDraggingFiles = false;
+	const onDragLeave = (event: DragEvent) => {
+		if (!hasFiles(event)) return;
+		dragDepth = Math.max(0, dragDepth - 1);
+		if (dragDepth === 0) isDraggingFiles = false;
+	};
+
+	// Daneben abgelegte Dateien öffnete der Browser sonst selbst und verließe damit das Formular.
+	const preventFileNavigation = (event: DragEvent) => {
+		if (hasFiles(event)) event.preventDefault();
 	};
 
 	/** Übernimmt abgelegte Fotos wie eine Auswahl im Dateidialog; andere Dateien fallen weg. */
 	const onDrop = async (event: DragEvent) => {
 		if (!hasFiles(event)) return;
 		event.preventDefault();
+		dragDepth = 0;
 		isDraggingFiles = false;
 		if (isDropBlocked) return;
 		const files = pickImageFiles(event.dataTransfer?.files ?? []);
@@ -118,8 +132,11 @@
 
 <!-- Der ganze Abschnitt nimmt abgelegte Fotos an; der Dateidialog bleibt der gleichwertige Weg
      ohne Ziehen. -->
+<svelte:window ondragover={preventFileNavigation} ondrop={preventFileNavigation} />
+
 <section
 	aria-labelledby="photo-pool-heading"
+	ondragenter={onDragEnter}
 	ondragover={onDragOver}
 	ondragleave={onDragLeave}
 	ondrop={onDrop}
