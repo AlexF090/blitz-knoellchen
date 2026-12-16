@@ -4,12 +4,18 @@ import type { PhotoEntry, VehicleEntry } from '#lib/validation/formSchema.ts';
 export interface LocationOrigin {
 	/** Datum und Uhrzeit entsprechen dem Aufnahmezeitpunkt des Fotos. */
 	dateTimeFromPhoto: boolean;
-	/** Straße, PLZ und Ort entsprechen der aus den GPS-Daten ermittelten Adresse des Fotos. */
+	/** Straße, Hausnummer, PLZ und Ort entsprechen der aus den GPS-Daten ermittelten Adresse des Fotos. */
 	addressFromPhoto: boolean;
 }
 
 const sameText = (value: string, photoValue: string | null | undefined): boolean =>
 	Boolean(photoValue) && value.trim() === photoValue?.trim();
+
+// Die Hausnummer fehlt in manchen Geocoding-Ergebnissen; dann zählt ein leeres Feld als übernommen.
+const sameOptionalText = (
+	value: string | undefined,
+	photoValue: string | null | undefined
+): boolean => (value ?? '').trim() === (photoValue ?? '').trim();
 
 /**
  * Leitet ab, ob Zeitpunkt und Adresse eines Fahrzeugs aus seinem ersten zugeordneten Foto stammen,
@@ -27,6 +33,7 @@ export const deriveLocationOrigin = (
 		addressFromPhoto:
 			Boolean(address) &&
 			sameText(vehicle.locationStreet, address?.street) &&
+			sameOptionalText(vehicle.locationHouseNumber, address?.houseNumber) &&
 			sameText(vehicle.locationPostcode, address?.postcode) &&
 			sameText(vehicle.locationCity, address?.city)
 	};

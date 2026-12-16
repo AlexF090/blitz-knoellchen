@@ -50,19 +50,22 @@
 	let open = $state(!isLocationComplete);
 	// svelte-ignore state_referenced_locally
 	let wasCompleteFromPhoto = isCompleteFromPhoto;
-	// Startet der Block zugeklappt, gab es nichts mehr automatisch zuzuklappen.
 	// svelte-ignore state_referenced_locally
-	let hasAutoCollapsed = !open;
+	let mayAutoCollapse = open;
 
 	// Übernimmt das Foto die Angaben erst nach dem Einblenden (EXIF und Geocoding laufen
 	// asynchron), klappt der Block zu — die Kompaktzeile zeigt dann, was übernommen wurde. Nur
 	// einmal: Hat der Nutzer ihn danach geöffnet, klappt er beim Bearbeiten nicht unter der Eingabe
-	// weg, auch wenn die Angaben wieder vollständig sind.
+	// weg, auch wenn die Angaben wieder vollständig sind. Steht der Fokus gerade in einem Feld des
+	// Blocks, bleibt er offen, sonst verschwände das Feld unter der Eingabe.
 	$effect(() => {
 		const now = isCompleteFromPhoto;
-		if (now && !wasCompleteFromPhoto && !hasAutoCollapsed) {
-			open = false;
-			hasAutoCollapsed = true;
+		if (now && !wasCompleteFromPhoto && mayAutoCollapse) {
+			const hasFocusInside = document
+				.getElementById(`location-${vehicle.id}`)
+				?.contains(document.activeElement);
+			if (!hasFocusInside) open = false;
+			mayAutoCollapse = false;
 		}
 		wasCompleteFromPhoto = now;
 	});
@@ -80,6 +83,7 @@
 </script>
 
 <CollapsibleFieldset
+	id="location-{vehicle.id}"
 	legend="Tatort"
 	required
 	bind:open

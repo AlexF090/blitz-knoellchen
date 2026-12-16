@@ -52,6 +52,26 @@ describe('deriveLocationOrigin', () => {
 		expect(origin.addressFromPhoto).toBe(true);
 	});
 
+	it('verliert die Herkunft der Adresse, sobald die Hausnummer geändert wird', () => {
+		const origin = deriveLocationOrigin(vehicleFromPhoto({ locationHouseNumber: '7' }), photo());
+		expect(origin.addressFromPhoto).toBe(false);
+	});
+
+	it('wertet eine Adresse ohne Hausnummer als übernommen, solange das Feld leer bleibt', () => {
+		const withoutNumber = photo({
+			resolvedAddress: {
+				street: 'Neusser Straße',
+				houseNumber: null,
+				postcode: '50733',
+				city: 'Köln'
+			}
+		});
+		expect(
+			deriveLocationOrigin(vehicleFromPhoto({ locationHouseNumber: '' }), withoutNumber)
+				.addressFromPhoto
+		).toBe(true);
+	});
+
 	it('verliert die Herkunft der Adresse, sobald der Ort geändert wird', () => {
 		const origin = deriveLocationOrigin(vehicleFromPhoto({ locationCity: 'Bonn' }), photo());
 		expect(origin.addressFromPhoto).toBe(false);
