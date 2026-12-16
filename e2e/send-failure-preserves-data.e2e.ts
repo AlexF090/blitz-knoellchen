@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { chooseAppMode } from './helpers/appMode';
 import { test, expect, BREVO_FAILURE_EMAIL } from './fixtures';
 import { submitReport } from './helpers/submitReport';
+import { expandLocationSection } from './helpers/locationSection';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const FIXTURE = path.join(__dirname, 'fixtures/photo-with-gps.jpg');
@@ -49,6 +50,7 @@ test('Sende-Fehler: Formulardaten bleiben erhalten', async ({ page }) => {
 	await expect(page.locator('#addressCity')).toHaveValue('Köln');
 	await expect(page.locator('#email')).toHaveValue(BREVO_FAILURE_EMAIL);
 	await expect(page.locator('#phone')).toHaveValue('0221 12345678');
+	await expandLocationSection(page);
 	await expect(page.locator('[id^="locationStreet-"]')).toHaveValue('Domkloster');
 	await expect(page.locator('[id^="locationHouseNumber-"]')).toHaveValue('4');
 	await expect(page.locator('[id^="locationPostcode-"]')).toHaveValue('50667');

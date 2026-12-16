@@ -4,6 +4,7 @@ import type { Page } from '@playwright/test';
 import { expect, getBrevoMockRequestsSince, test } from './fixtures';
 import { chooseAppMode } from './helpers/appMode';
 import { submitReport } from './helpers/submitReport';
+import { expandLocationSection } from './helpers/locationSection';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const FIXTURE = path.join(__dirname, 'fixtures/photo-with-gps.jpg');
@@ -81,6 +82,7 @@ test('Ein Parkverstoß auf dem Gehweg wird als "parkte" formuliert', async ({ pa
 	const plate = `K-IP${100 + testInfo.parallelIndex}`;
 	const vehicleBlock = await fillBasics(page, plate);
 
+	await expandLocationSection(vehicleBlock);
 	await vehicleBlock.getByLabel('Parkverstoß (Zeitraum, mind. 4 Min.)').check();
 	await vehicleBlock.locator('[id^="time-"]').fill('14:00');
 	await vehicleBlock.locator('[id^="endTime-"]').fill('14:10');

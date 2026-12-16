@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { chooseAppMode } from './helpers/appMode';
 import { test, expect } from './fixtures';
 import { submitReport } from './helpers/submitReport';
+import { expandLocationSection } from './helpers/locationSection';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const FIXTURE = path.join(__dirname, 'fixtures/photo-with-gps.jpg');
@@ -27,6 +28,7 @@ test('Happy Path: Foto -> Auto-Fill -> Absenden -> Historie', async ({ page }) =
 	await page.locator('#email').fill('max@example.com');
 
 	await page.locator('#photo-pool-input').setInputFiles(FIXTURE);
+	await expandLocationSection(page);
 
 	await expect(page.locator('[id^="locationStreet-"]')).toHaveValue('Domkloster');
 	await expect(page.locator('[id^="locationHouseNumber-"]')).toHaveValue('4');

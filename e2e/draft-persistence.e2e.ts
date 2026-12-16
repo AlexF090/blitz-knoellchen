@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url';
 import type { Page } from '@playwright/test';
 import { chooseAppMode } from './helpers/appMode';
 import { test, expect } from './fixtures';
+import { expandLocationSection } from './helpers/locationSection';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const FIXTURE = path.join(__dirname, 'fixtures/photo-with-gps.jpg');
@@ -85,6 +86,7 @@ test('Fahrzeugdaten überleben einen Reload als Entwurf', async ({ page }) => {
 
 	await fillProfile(page);
 	await addVehicleFromPhoto(page);
+	await expandLocationSection(page);
 
 	await page.locator('[id^="locationStreet-"]').fill('Domkloster');
 	await page.locator('[id^="locationPostcode-"]').fill('50667');
@@ -118,6 +120,7 @@ test('Fahrzeugdaten überleben einen Reload als Entwurf', async ({ page }) => {
 	await expect(page.getByLabel('Kennzeichen')).toHaveValue('K-AB 1234');
 	await expect(page.getByLabel('Fahrzeugart')).toHaveValue('PKW');
 	await expect(page.getByLabel('Halten/Parken auf dem Gehweg')).toBeChecked();
+	await expandLocationSection(page);
 	await expect(page.locator('[id^="locationStreet-"]')).toHaveValue('Domkloster');
 });
 
@@ -165,6 +168,7 @@ test('Verstecken des Tabs speichert den Entwurf sofort, ohne die Entprellzeit ab
 		})
 		.toEqual({ photoCount: 1, locationCity: 'Köln' });
 
+	await expandLocationSection(page);
 	await expect(page.locator('[id^="locationCity-"]')).toHaveValue('Köln');
 	await page.getByLabel('Halten/Parken auf dem Gehweg').check();
 	await page.getByLabel('Fahrzeugart').selectOption('PKW');
