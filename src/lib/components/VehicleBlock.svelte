@@ -343,7 +343,10 @@
 
 	{#if !open}
 		<div transition:fade={{ duration: transitionDuration(150) }} class="mt-3 group-inset px-4 pb-4">
-			<SummaryList rows={buildVehicleSummaryRows(vehicle, incidentTypes, { includeEmpty: true })}>
+			<SummaryList
+				rows={buildVehicleSummaryRows(vehicle, incidentTypes, { includeEmpty: true })}
+				class="mt-3 flex flex-col gap-3 text-lg lg:grid lg:grid-cols-2 lg:gap-x-8"
+			>
 				{#snippet leading()}
 					<div>
 						<dt class="text-base font-medium text-ink-muted">Fotos</dt>
@@ -377,7 +380,8 @@
 				{/snippet}
 			</SummaryList>
 		</div>
-		{#if errors}
+		<!-- Nach einem Absende-Versuch bekommt jeder Vorfall ein Fehlerobjekt, auch ein leeres. -->
+		{#if errors && Object.values(errors).some(Boolean)}
 			<p role="alert" class="mt-2 px-4 text-base font-medium text-error-fg">
 				Angaben unvollständig
 			</p>

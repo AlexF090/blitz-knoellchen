@@ -802,6 +802,16 @@ describe('VehicleBlock', () => {
 		await expect.element(page.getByText('Angaben unvollständig')).toBeInTheDocument();
 	});
 
+	it('meldet einen vollständigen Vorfall mit leerem Fehlerobjekt nicht als unvollständig', async () => {
+		const vehicle = $state(makeCompleteVehicle());
+		await render(VehicleBlock, { ...baseProps(), vehicle, errors: {} });
+
+		await userEvent.click(page.getByRole('button', { name: 'Fertig' }));
+
+		await expect.element(page.getByRole('button', { name: 'Bearbeiten' })).toBeInTheDocument();
+		await expect.element(page.getByText('Angaben unvollständig')).not.toBeInTheDocument();
+	});
+
 	it('zeigt Feldfehler aus dem errors-Prop an', async () => {
 		const vehicle = $state(makeCompleteVehicle({ licensePlate: 'XYZ' }));
 		await render(VehicleBlock, {
