@@ -28,6 +28,9 @@ const fillProfile = async (page: Page) => {
 
 const addVehicleFromPhoto = async (page: Page) => {
 	await page.locator('#photo-pool-input').setInputFiles(FIXTURE);
+	// Übernimmt das Foto die Tatortangaben, klappt der Abschnitt zu; das Datumsfeld steht erst
+	// nach dem Aufklappen sicher im DOM.
+	await expandLocationSection(page);
 	await expect(page.locator('[id^="date-"]')).toHaveValue('2026-03-01');
 };
 
@@ -86,7 +89,6 @@ test('Fahrzeugdaten überleben einen Reload als Entwurf', async ({ page }) => {
 
 	await fillProfile(page);
 	await addVehicleFromPhoto(page);
-	await expandLocationSection(page);
 
 	await page.locator('[id^="locationStreet-"]').fill('Domkloster');
 	await page.locator('[id^="locationPostcode-"]').fill('50667');
@@ -168,7 +170,6 @@ test('Verstecken des Tabs speichert den Entwurf sofort, ohne die Entprellzeit ab
 		})
 		.toEqual({ photoCount: 1, locationCity: 'Köln' });
 
-	await expandLocationSection(page);
 	await expect(page.locator('[id^="locationCity-"]')).toHaveValue('Köln');
 	await page.getByLabel('Halten/Parken auf dem Gehweg').check();
 	await page.getByLabel('Fahrzeugart').selectOption('PKW');
