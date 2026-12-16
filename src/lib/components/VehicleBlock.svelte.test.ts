@@ -1307,6 +1307,20 @@ describe('VehicleBlock', () => {
 			await expect.poll(readOpen).toBe(true);
 		});
 
+		it('sperrt Fertig nach dem automatischen Aufklappen und verweist auf die fehlenden Angaben', async () => {
+			const vehicle = $state(makeCompleteVehicle({ licensePlate: '' }));
+			await render(VehicleBlock, { ...baseProps(), vehicle, open: false });
+
+			const doneButton = page.getByRole('button', { name: 'Fertig' });
+			await expect.element(doneButton).toHaveAttribute('aria-disabled', 'true');
+			await expect
+				.element(doneButton)
+				.toHaveAccessibleDescription(/Noch nicht einklappbar, bitte prüfen/);
+			await expect
+				.element(page.getByRole('button', { name: 'Vorschau' }))
+				.toHaveAccessibleDescription(/Noch nicht einklappbar, bitte prüfen/);
+		});
+
 		it('klappt eine zugeklappte Karte ohne Fotos wieder auf', async () => {
 			const vehicle = $state(makeCompleteVehicle({ photoIds: [] }));
 			await render(VehicleBlock, { ...baseProps(), vehicle, open: false });
