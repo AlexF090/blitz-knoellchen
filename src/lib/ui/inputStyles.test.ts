@@ -5,17 +5,12 @@ import {
 	inputCompact,
 	inputStatus,
 	labelBase,
-	requiredMark,
 	selectBase
 } from './inputStyles';
 
 describe('inputStyles', () => {
 	it('labelBase enthält die Basis-Label-Textfarbe', () => {
 		expect(labelBase).toContain('text-ink');
-	});
-
-	it('requiredMark nutzt die Fehlerfarbe', () => {
-		expect(requiredMark).toBe('text-error-fg');
 	});
 
 	it('inputBase definiert Rahmen, volle Breite und mindestens 48 px Höhe', () => {

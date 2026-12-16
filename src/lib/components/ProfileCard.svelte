@@ -71,7 +71,8 @@
 		{#if isEditing}
 			<!-- svelte-ignore a11y_no_static_element_interactions -->
 			<div onkeydown={onFieldKeydown} class="p-4">
-				<p class="text-base text-ink-muted">
+				<!-- Visuelle Legende: Jede Beschriftung nennt Screenreadern selbst „Pflichtfeld“. -->
+				<p aria-hidden="true" class="text-base text-ink-muted">
 					Mit <span class="text-error-fg">*</span> markierte Felder sind Pflichtfelder.
 				</p>
 
