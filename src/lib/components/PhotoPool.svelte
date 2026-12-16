@@ -6,6 +6,7 @@
 	import { blobSrc } from '#lib/photo/blobSrc.ts';
 	import type { PhotoQueueProgress } from '#lib/photo/processPhotoQueue.ts';
 	import type { PhotoEntry } from '#lib/validation/formSchema.ts';
+	import { requiredMark } from '#lib/ui/inputStyles.ts';
 	import PhotoViewer from './PhotoViewer.svelte';
 	import { X } from '@lucide/svelte';
 
@@ -81,7 +82,9 @@
 
 <section aria-labelledby="photo-pool-heading">
 	<h2 id="photo-pool-heading" tabindex="-1" class="section-header">
-		Beweisfotos <span class="text-error-fg">*</span>
+		Beweisfotos <span class={requiredMark} aria-hidden="true">*</span><span class="sr-only">
+			(Pflichtfeld)
+		</span>
 	</h2>
 	<!-- Ein Fehler rahmt die Gruppe zusätzlich zur Meldung, damit er auch beim Überfliegen auffällt. -->
 	<div class="group-inset p-4" class:ring-2={error} class:ring-error-fg={error}>
