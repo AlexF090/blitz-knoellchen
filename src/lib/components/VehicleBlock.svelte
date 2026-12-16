@@ -54,7 +54,7 @@
 	import { plateIdentityKey } from '#lib/history/plateIdentity.ts';
 	import type { PreviousReportFinder } from '#lib/history/findPreviousReports.ts';
 	import type { PreviousReport } from '#lib/history/previousReport.ts';
-	import { provideSubmitAttempt } from './submitAttempt.ts';
+	import { provideSubmitAttempt } from '#lib/validation/submitAttempt.ts';
 	import VehicleDetailsFieldset from './VehicleDetailsFieldset.svelte';
 	import VehiclePreviewDialog from './VehiclePreviewDialog.svelte';
 
@@ -178,6 +178,14 @@
 		shownError(liveVehicleErrors.endangeredPersonsNote)
 	);
 	const shownPhotoIdsError = $derived(shownError(liveVehicleErrors.photoIds));
+	// Behinderungs- und Gefährdungsangaben sind Auswahlen aus festen Listen, deren Fehler nie live
+	// erscheinen; sie zählen deshalb nicht für „Angaben unvollständig“.
+	const hasShownFieldError = $derived(
+		Object.entries(liveVehicleErrors).some(
+			([field, message]) =>
+				Boolean(shownError(message)) && field !== 'impairmentIds' && field !== 'endangeredPersonIds'
+		)
+	);
 	const shownIncidentTypeIdsError = $derived(shownError(liveVehicleErrors.incidentTypeIds));
 	const shownNotesError = $derived(shownError(liveVehicleErrors.notes));
 	const missingFieldMessages = $derived(missingFields.map((issue) => issue.message));
@@ -376,8 +384,7 @@
 				{/snippet}
 			</SummaryList>
 		</div>
-		<!-- Nach einem Absende-Versuch bekommt jeder Vorfall ein Fehlerobjekt, auch ein leeres. -->
-		{#if errors && Object.values(errors).some(Boolean)}
+		{#if hasShownFieldError}
 			<p role="alert" class="mt-2 px-4 text-base font-medium text-error-fg">
 				Angaben unvollständig
 			</p>
@@ -668,6 +675,7 @@
 			bind:licensePlate={vehicle.licensePlate}
 			licensePlateCountry={vehicle.licensePlateCountry}
 			error={errors?.licensePlate}
+			liveError={liveVehicleErrors.licensePlate}
 			getVisibleRegion={lightboxVisibleRegion}
 		/>
 	{/snippet}

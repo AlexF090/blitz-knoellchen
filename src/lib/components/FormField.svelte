@@ -4,8 +4,11 @@
 	 * Rendert standardmäßig ein `input`; Sonderfälle liefern ihr Control per Snippet.
 	 *
 	 * Mit `liveValidation` zeigt das Feld seinen Zustand: Ein gültiger, abgeschlossener Wert wird
-	 * grün, ein ungültiger (auch ein leeres Pflichtfeld) erst nach dem Verlassen rot (beim Fokussieren und Tippen bleibt er neutral) und ein
-	 * korrigierter Fehler verschwindet sofort. Ohne `liveValidation` gilt nur der Absende-Fehler.
+	 * grün. Vor einem Absende-Versuch erscheint ein ungültiger Wert (auch ein leeres Pflichtfeld)
+	 * erst nach dem Verlassen rot; beim Fokussieren und Tippen bleibt er neutral. Nach einem
+	 * Absende-Versuch, den der umgebende Bereich über `readSubmitAttempt` meldet (oder wenn `error`
+	 * gesetzt ist), zeigt das Feld seinen Fehler live: Er erscheint bei einer Lücke und verschwindet
+	 * bei der Korrektur. Ohne `liveValidation` gilt nur `error`, der Fehler des letzten Absendens.
 	 */
 	import { tick, untrack, type Snippet } from 'svelte';
 	import { inputBase, inputStatus, labelBase } from '#lib/ui/inputStyles.ts';
@@ -13,7 +16,7 @@
 	import type { FieldControlContext } from '#lib/validation/fieldStatus.ts';
 	import { resolveFieldStatus, resolveShownError } from '#lib/validation/fieldStatus.ts';
 	import { nextErrorRevealed, nextVisited } from '#lib/validation/fieldVisit.ts';
-	import { readSubmitAttempt } from './submitAttempt.ts';
+	import { readSubmitAttempt } from '#lib/validation/submitAttempt.ts';
 	import RequiredMark from './RequiredMark.svelte';
 	import FieldError from './FieldError.svelte';
 	import FieldStatusIcon from './FieldStatusIcon.svelte';

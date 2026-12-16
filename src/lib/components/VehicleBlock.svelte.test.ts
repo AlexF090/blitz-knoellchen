@@ -788,17 +788,52 @@ describe('VehicleBlock', () => {
 		await expect.element(finishButton).toBeDisabled();
 	});
 
-	it('zeigt eine Fehlermeldung „Angaben unvollständig“ im eingeklappten Zustand bei vorhandenen errors', async () => {
-		const vehicle = $state(makeCompleteVehicle());
+	it('zeigt „Angaben unvollständig“ im eingeklappten Zustand nach dem Versuch bei einer Lücke', async () => {
+		const vehicle = $state(makeCompleteVehicle({ licensePlate: '' }));
 		await render(VehicleBlock, {
 			...baseProps(),
 			vehicle,
-			errors: { licensePlate: 'ungültig' }
+			checked: true,
+			open: false,
+			errors: { licensePlate: 'Bitte Kennzeichen angeben.' }
 		});
 
-		await userEvent.click(page.getByRole('button', { name: 'Fertig' }));
-
 		await expect.element(page.getByText('Angaben unvollständig')).toBeInTheDocument();
+	});
+
+	it('nimmt „Angaben unvollständig“ nach der Korrektur zurück', async () => {
+		const vehicle = $state(makeCompleteVehicle({ licensePlate: '' }));
+		await render(VehicleBlock, {
+			...baseProps(),
+			vehicle,
+			checked: true,
+			open: false,
+			errors: { licensePlate: 'Bitte Kennzeichen angeben.' }
+		});
+		await expect.element(page.getByText('Angaben unvollständig')).toBeInTheDocument();
+
+		vehicle.licensePlate = 'K-AB1234';
+		await expect.element(page.getByText('Angaben unvollständig')).not.toBeInTheDocument();
+	});
+
+	it('zeigt „Angaben unvollständig“ bei einem nach dem Versuch hinzugekommenen Vorfall nicht', async () => {
+		const vehicle = $state(makeCompleteVehicle({ licensePlate: '' }));
+		await render(VehicleBlock, { ...baseProps(), vehicle, checked: false, open: false });
+
+		await expect.element(page.getByText('Angaben unvollständig')).not.toBeInTheDocument();
+	});
+
+	it('zählt einen unbekannten Behinderungs-Eintrag nicht zu „Angaben unvollständig“', async () => {
+		const vehicle = $state(makeCompleteVehicle({ impairmentIds: ['gibt-es-nicht'] }));
+		await render(VehicleBlock, {
+			...baseProps(),
+			vehicle,
+			checked: true,
+			open: false,
+			errors: { impairmentIds: 'Unbekannte Angabe zur Behinderung.' }
+		});
+
+		await expect.element(page.getByText('Angaben unvollständig')).not.toBeInTheDocument();
 	});
 
 	it('meldet einen vollständigen Vorfall mit leerem Fehlerobjekt nicht als unvollständig', async () => {

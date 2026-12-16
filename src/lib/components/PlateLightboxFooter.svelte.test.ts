@@ -5,6 +5,7 @@ import { parsePlateFromOcr } from '#lib/ocr/parsePlateFromOcr.ts';
 import type { PlateRecognizer } from '#lib/ocr/plateRecognizer.ts';
 import { readPlateFromPhoto } from '#lib/ocr/readPlateFromPhoto.ts';
 import type { VisibleRegion } from '#lib/ocr/visibleImageRegion.ts';
+import { SUBMIT_ATTEMPT_KEY } from '#lib/validation/submitAttempt.ts';
 import PlateLightboxFooter from './PlateLightboxFooter.svelte';
 
 // Die Bildverarbeitung testet readPlateFromPhoto.svelte.test.ts. Hier liest der Ersatz nur einmal
@@ -33,6 +34,7 @@ interface FooterOptions {
 	licensePlate?: string;
 	licensePlateCountry?: string;
 	error?: string;
+	liveError?: string;
 	getVisibleRegion?: () => VisibleRegion | null;
 }
 
@@ -47,6 +49,7 @@ const renderFooter = async (
 		fieldId: 'plate-test',
 		licensePlateCountry: options.licensePlateCountry ?? 'D',
 		error: options.error,
+		liveError: options.liveError,
 		getVisibleRegion: options.getVisibleRegion,
 		createRecognizer,
 		get licensePlate() {
@@ -372,9 +375,40 @@ describe('PlateLightboxFooter', () => {
 
 	it('zeigt den Formularfehler am Feld', async () => {
 		const { recognizer } = makeRecognizer('');
-		await renderFooter(async () => recognizer, { error: 'Bitte Kennzeichen angeben.' });
+		await renderFooter(async () => recognizer, {
+			error: 'Bitte Kennzeichen angeben.',
+			liveError: 'Bitte Kennzeichen angeben.'
+		});
 
 		await expect.element(page.getByRole('alert')).toMatchTextContent('Bitte Kennzeichen angeben.');
+	});
+
+	describe('Live-Fehler des Kennzeichens', () => {
+		const renderWithLiveError = async (attempted: boolean) =>
+			render(PlateLightboxFooter, {
+				props: {
+					photo: await makePhoto(),
+					fieldId: 'plate-live',
+					licensePlate: '',
+					licensePlateCountry: 'D',
+					liveError: 'Bitte Kennzeichen angeben.'
+				},
+				context: new Map([[SUBMIT_ATTEMPT_KEY, { attempted }]])
+			});
+
+		it('zeigt ihn nach einem Absende-Versuch ohne Blur', async () => {
+			await renderWithLiveError(true);
+
+			await expect
+				.element(page.getByRole('alert'))
+				.toMatchTextContent('Bitte Kennzeichen angeben.');
+		});
+
+		it('zeigt ihn vor dem Absende-Versuch nicht', async () => {
+			await renderWithLiveError(false);
+
+			expect(document.querySelector('[role="alert"]')).toBeNull();
+		});
 	});
 
 	it.each([

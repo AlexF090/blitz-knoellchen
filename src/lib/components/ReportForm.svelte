@@ -67,8 +67,8 @@
 		type VehicleEntry
 	} from '#lib/validation/formSchema.ts';
 	import { tick } from 'svelte';
-	import { provideErrorReveal } from './errorReveal.ts';
-	import { provideSubmitAttempt } from './submitAttempt.ts';
+	import { provideErrorReveal } from '#lib/validation/errorReveal.ts';
+	import { provideSubmitAttempt } from '#lib/validation/submitAttempt.ts';
 	import { MediaQuery } from 'svelte/reactivity';
 	import { fly } from 'svelte/transition';
 	import ConfirmDialog from './ConfirmDialog.svelte';

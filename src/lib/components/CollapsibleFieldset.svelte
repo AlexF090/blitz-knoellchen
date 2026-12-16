@@ -5,7 +5,7 @@
 	 * ausgewählt bzw. eingetragen ist.
 	 */
 	import type { Snippet } from 'svelte';
-	import { readErrorReveal } from './errorReveal.ts';
+	import { readErrorReveal } from '#lib/validation/errorReveal.ts';
 	import { transitionDuration } from '#lib/motion/reducedMotion.ts';
 	import RequiredMark from './RequiredMark.svelte';
 	import { ChevronDown } from '@lucide/svelte';

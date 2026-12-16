@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 import { fetchAddressSuggestions } from '#lib/geocode/autocompleteClient.ts';
+import { SUBMIT_ATTEMPT_KEY } from '#lib/validation/submitAttempt.ts';
 import { createEmptyVehicle } from '#lib/validation/emptyForm.ts';
 import type { VehicleEntry } from '#lib/validation/formSchema.ts';
 import { validateVehicleFields } from '#lib/validation/formSchema.ts';
@@ -138,18 +139,44 @@ describe('IncidentLocationFieldset', () => {
 		await expect.element(page.getByText('Ort ist erforderlich.')).toBeInTheDocument();
 	});
 
-	it('verknüpft einen Fehler am Zeitmodus mit dem fokussierbaren Fieldset', async () => {
+	const parkingOnlyMessage = /nur als Parkverstoß anzeigbar/;
+	const attemptContext = (attempted: boolean) => new Map([[SUBMIT_ATTEMPT_KEY, { attempted }]]);
+
+	it('verknüpft einen Fehler am Zeitmodus nach dem Versuch mit dem fokussierbaren Fieldset', async () => {
 		await render(IncidentLocationFieldset, {
-			vehicle: makeVehicle('v-8'),
-			errors: { timeMode: 'Bitte „Parkverstoß“ wählen.' }
+			props: { vehicle: makeVehicle('v-8', { incidentTypeIds: ['parkverbot'] }) },
+			context: attemptContext(true)
 		});
 
 		const fieldset = document.getElementById('timeMode-v-8');
-		await expect.element(page.getByText('Bitte „Parkverstoß“ wählen.')).toBeInTheDocument();
+		await expect.element(page.getByText(parkingOnlyMessage)).toBeInTheDocument();
 		expect(fieldset?.getAttribute('tabindex')).toBe('-1');
 		expect(fieldset?.getAttribute('aria-describedby')).toBe('timeMode-v-8-error');
 		expect(document.getElementById('timeMode-v-8-error')?.getAttribute('role')).toBe('alert');
 	});
+
+	it('zeigt den Zeitmodus-Fehler vor dem Versuch nicht', async () => {
+		await render(IncidentLocationFieldset, {
+			props: { vehicle: makeVehicle('v-8b', { incidentTypeIds: ['parkverbot'] }) },
+			context: attemptContext(false)
+		});
+
+		expect(document.getElementById('timeMode-v-8b-error')).toBeNull();
+		expect(document.getElementById('timeMode-v-8b')?.hasAttribute('aria-describedby')).toBe(false);
+	});
+
+	it('nimmt den Zeitmodus-Fehler nach dem Versuch zurück, sobald der Parkverstoß gewählt ist', async () => {
+		await render(IncidentLocationFieldset, {
+			props: { vehicle: makeVehicle('v-8c', { incidentTypeIds: ['parkverbot'] }) },
+			context: attemptContext(true)
+		});
+		await expect.element(page.getByText(parkingOnlyMessage)).toBeInTheDocument();
+
+		await parkverstossOption().click();
+
+		expect(document.getElementById('timeMode-v-8c-error')).toBeNull();
+	});
+
 	it('schreibt Eingaben in Datum, Uhrzeit und Adresse zurück ins Fahrzeug', async () => {
 		const vehicle = makeVehicle('v-9');
 		await render(IncidentLocationFieldset, { vehicle });

@@ -10,7 +10,9 @@
 	import { fieldErrorBase } from '#lib/ui/inputStyles.ts';
 	import type { PhotoEntry, VehicleEntry, VehicleErrors } from '#lib/validation/formSchema.ts';
 	import { decideLocationAutoCollapse, deriveLocationOrigin } from '#lib/report/locationOrigin.ts';
+	import { resolveShownError } from '#lib/validation/fieldStatus.ts';
 	import { validateVehicleFields } from '#lib/validation/formSchema.ts';
+	import { readSubmitAttempt } from '#lib/validation/submitAttempt.ts';
 	import { buildLocationSummary } from '#lib/report/vehicleSummary.ts';
 	import AddressAutocomplete from './AddressAutocomplete.svelte';
 	import CollapsibleFieldset from './CollapsibleFieldset.svelte';
@@ -30,6 +32,16 @@
 
 	// Die Regeln stehen nur in `validateVehicleFields`; die Felder lesen daraus ihren Live-Zustand.
 	const liveErrors = $derived(validateVehicleFields(vehicle));
+
+	// Wie bei FormField: Nach dem Absende-Versuch zeigt der Zeitmodus seinen Fehler live.
+	const submitAttempt = readSubmitAttempt();
+	const shownTimeModeError = $derived(
+		resolveShownError({
+			attempted: Boolean(submitAttempt?.attempted),
+			liveError: liveErrors.timeMode,
+			revealedOnBlur: false
+		})
+	);
 
 	const LOCATION_ERROR_FIELDS = [
 		'timeMode',
@@ -95,7 +107,7 @@
 	<fieldset
 		id="timeMode-{vehicle.id}"
 		tabindex="-1"
-		aria-describedby={errors?.timeMode ? `timeMode-${vehicle.id}-error` : undefined}
+		aria-describedby={shownTimeModeError ? `timeMode-${vehicle.id}-error` : undefined}
 		class="mt-2"
 	>
 		<legend class="text-lg font-medium text-ink">Art der Zeitangabe</legend>
@@ -122,8 +134,8 @@
 				geparkt gewesen sein.
 			</p>
 		{/if}
-		{#if errors?.timeMode}<p id="timeMode-{vehicle.id}-error" role="alert" class={fieldErrorBase}>
-				{errors.timeMode}
+		{#if shownTimeModeError}<p id="timeMode-{vehicle.id}-error" role="alert" class={fieldErrorBase}>
+				{shownTimeModeError}
 			</p>{/if}
 	</fieldset>
 
