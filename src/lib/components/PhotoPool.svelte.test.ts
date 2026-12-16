@@ -46,6 +46,20 @@ describe('PhotoPool', () => {
 		await expect.poll(() => onAddFiles.mock.calls).toEqual([[[photo]]]);
 	});
 
+	it('weist darauf hin, wenn abgelegte Dateien keine Fotos sind, bis wieder Fotos hinzukommen', async () => {
+		const onAddFiles = vi.fn();
+		await render(PhotoPool, { photos: [], maxPhotosPerVehicle: 3, onAddFiles, onRemove: vi.fn() });
+		const region = page.getByRole('region', { name: /Beweisfotos/ });
+		const notice = page.getByRole('alert').filter({ hasText: 'Nur Fotos lassen sich hinzufügen.' });
+
+		dropFiles(region.element(), [new File(['x'], 'notiz.pdf', { type: 'application/pdf' })]);
+		await expect.element(notice).toBeInTheDocument();
+		expect(onAddFiles).not.toHaveBeenCalled();
+
+		dropFiles(region.element(), [makeFile('a.jpg')]);
+		await expect.element(notice).not.toBeInTheDocument();
+	});
+
 	it('hebt den Abschnitt beim Darüberziehen hervor, bis die Dateien ihn verlassen', async () => {
 		await render(PhotoPool, {
 			photos: [],

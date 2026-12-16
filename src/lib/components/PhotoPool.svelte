@@ -121,14 +121,22 @@
 		isDraggingFiles = false;
 	};
 
-	/** Übernimmt abgelegte Fotos wie eine Auswahl im Dateidialog; andere Dateien fallen weg. */
+	/** Waren unter den zuletzt abgelegten Dateien welche, die keine Fotos sind? */
+	let hasRejectedDrop = $state(false);
+
+	/**
+	 * Übernimmt abgelegte Fotos wie eine Auswahl im Dateidialog. Andere Dateien fallen weg; ein
+	 * Hinweis nennt das, bis wieder etwas hinzukommt.
+	 */
 	const onDrop = async (event: DragEvent) => {
 		if (!hasFiles(event)) return;
 		event.preventDefault();
 		dragDepth = 0;
 		isDraggingFiles = false;
 		if (isDropBlocked) return;
-		const files = pickImageFiles(event.dataTransfer?.files ?? []);
+		const dropped = event.dataTransfer?.files ?? [];
+		const files = pickImageFiles(dropped);
+		hasRejectedDrop = files.length < dropped.length;
 		if (files.length === 0) return;
 		await onAddFiles(files);
 	};
@@ -140,6 +148,7 @@
 		// Leeren, damit dieselbe Datei direkt danach erneut ausgewählt werden kann.
 		input.value = '';
 		if (files.length === 0) return;
+		hasRejectedDrop = false;
 		await onAddFiles(files);
 	};
 </script>
@@ -327,6 +336,9 @@
 		{/if}
 		{#if processingError}<p role="alert" class="mt-2 text-base font-medium text-error-fg">
 				{processingError}
+			</p>{/if}
+		{#if hasRejectedDrop}<p role="alert" class="mt-2 text-base font-medium text-error-fg">
+				Nur Fotos lassen sich hinzufügen.
 			</p>{/if}
 		{#if error}<p role="alert" class="mt-2 text-base font-medium text-error-fg">{error}</p>{/if}
 	</div>

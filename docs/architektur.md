@@ -883,10 +883,11 @@ und die Checkbox-Gruppen zwei Spalten. Ein zugeklappter, vollständiger Vorfall 
 zweispaltig zusammen. Ohne Fotos wird die Foto-Kachel zur großen Ablagefläche („Fotos hierher
 ziehen“ oder „Fotos auswählen“). Der ganze Foto-Abschnitt nimmt auf allen Breiten abgelegte Dateien
 an; `pickImageFiles` (`src/lib/photo/pickImageFiles.ts`) lässt dabei wie `accept="image/*"` nur
-Fotos durch, HEIC/HEIF auch ohne MIME-Typ. Der Dateidialog bleibt der gleichwertige Weg ohne
-Ziehen (SC 2.5.7). Daneben abgelegte Dateien fängt `ReportForm` auf Fensterebene ab, auch solange der
-Entwurfs-Hinweis steht, damit der Browser sie nicht
-selbst öffnet und das Formular verlässt.
+Fotos durch, HEIC/HEIF auch ohne MIME-Typ. Fällt dabei etwas weg, nennt der Abschnitt das („Nur
+Fotos lassen sich hinzufügen.“), bis wieder Fotos hinzukommen. Der Dateidialog bleibt der
+gleichwertige Weg ohne Ziehen (SC 2.5.7). Daneben abgelegte Dateien fängt `ReportForm` auf
+Fensterebene ab, auch solange der Entwurfs-Hinweis steht, damit der Browser sie nicht selbst öffnet
+und das Formular verlässt.
 
 `ReportForm` rendert je nach `MediaQuery` genau eine der beiden Anordnungen; die Blöcke sind
 Snippets und stehen so nur einmal im Code. Eine reine CSS-Umordnung hätte die DOM-Reihenfolge
