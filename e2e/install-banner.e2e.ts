@@ -15,8 +15,23 @@ const showInstallBanner = async (page: Page) => {
 	});
 	const banner = page.getByRole('note').filter({ hasText: 'Installiere die App' });
 	await expect(banner).toBeVisible();
-	// Hinweis und Aktionsleiste gleiten ein; gemessen wird erst im Endzustand.
-	await page.waitForFunction(() => document.getAnimations().length === 0);
+	// Hinweis und Aktionsleiste gleiten ein; gemessen wird erst im Endzustand. Nur deren Animationen
+	// zählen, damit eine andere laufende Animation der Seite das Warten nicht aufhält.
+	const submitButton = page.getByRole('button', { name: 'Absenden' });
+	for (const element of [banner, submitButton]) {
+		await expect
+			.poll(() =>
+				element.evaluate((node) => {
+					// Die Leiste animiert als Vorfahre des Buttons, darum zählen alle Vorfahren mit.
+					let count = 0;
+					for (let current: Element | null = node; current; current = current.parentElement) {
+						count += current.getAnimations().length;
+					}
+					return count;
+				})
+			)
+			.toBe(0);
+	}
 	return banner;
 };
 
