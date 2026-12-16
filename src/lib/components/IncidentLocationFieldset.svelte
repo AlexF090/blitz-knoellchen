@@ -11,7 +11,7 @@
 	import type { PhotoEntry, VehicleEntry, VehicleErrors } from '#lib/validation/formSchema.ts';
 	import { deriveLocationOrigin } from '#lib/report/locationOrigin.ts';
 	import { validateVehicleFields } from '#lib/validation/formSchema.ts';
-	import { buildLocationSummaryRows } from '#lib/report/vehicleSummary.ts';
+	import { buildLocationSummary } from '#lib/report/vehicleSummary.ts';
 	import AddressAutocomplete from './AddressAutocomplete.svelte';
 	import CollapsibleFieldset from './CollapsibleFieldset.svelte';
 	import FormField from './FormField.svelte';
@@ -67,9 +67,7 @@
 		wasCompleteFromPhoto = now;
 	});
 
-	const summaryRows = $derived(buildLocationSummaryRows(vehicle));
-	const summaryAddress = $derived(summaryRows.find((row) => row.label === 'Tatort'));
-	const summaryDateTime = $derived(summaryRows.find((row) => row.label === 'Datum / Uhrzeit'));
+	const locationSummary = $derived(buildLocationSummary(vehicle));
 
 	/** Schaltet zwischen Zeitraum (Parkverstoß) und Einzelzeitpunkt (Halteverstoß) um. */
 	const selectTimeMode = (mode: VehicleEntry['timeMode']) => {
@@ -208,14 +206,10 @@
 	{#snippet summary()}
 		<div class="flex items-start gap-3">
 			<dl class="min-w-0 flex-1">
-				{#if summaryAddress}
-					<dt class="sr-only">{summaryAddress.label}</dt>
-					<dd class="text-lg text-ink">{summaryAddress.value}</dd>
-				{/if}
-				{#if summaryDateTime}
-					<dt class="sr-only">{summaryDateTime.label}</dt>
-					<dd class="text-base text-ink-muted">{summaryDateTime.value}</dd>
-				{/if}
+				<dt class="sr-only">{locationSummary.address.label}</dt>
+				<dd class="text-lg text-ink">{locationSummary.address.value}</dd>
+				<dt class="sr-only">{locationSummary.dateTime.label}</dt>
+				<dd class="text-base text-ink-muted">{locationSummary.dateTime.value}</dd>
 			</dl>
 			{#if isFromPhoto}
 				<span

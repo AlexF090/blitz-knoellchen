@@ -120,12 +120,19 @@ export const buildSubmitSummaryRows = (
 	{ label: 'Fotos', value: formatPhotoCount(vehicle.photoIds.length) }
 ];
 
-/** Zeilen für den zugeklappten Abschnitt „Tatort“. */
-export const buildLocationSummaryRows = (vehicle: VehicleEntry): SummaryRow[] =>
-	pickSummaryRows(buildVehicleSummaryRows(vehicle, [], { includeEmpty: true }), [
-		'Datum / Uhrzeit',
-		'Tatort'
-	]);
+/** Tatort und Tatzeit für die Kompaktzeile des zugeklappten Abschnitts „Tatort“. */
+export interface LocationSummary {
+	address: SummaryRow;
+	dateTime: SummaryRow;
+}
+
+/** Fasst Tatort und Tatzeit zusammen; fehlende Angaben stehen als „—“. */
+export const buildLocationSummary = (vehicle: VehicleEntry): LocationSummary => {
+	const rows = buildVehicleSummaryRows(vehicle, [], { includeEmpty: true });
+	const findRow = (label: string): SummaryRow =>
+		rows.find((row) => row.label === label) ?? { label, value: '—' };
+	return { address: findRow('Tatort'), dateTime: findRow('Datum / Uhrzeit') };
+};
 
 /** Zeilen für den zugeklappten Abschnitt „Fahrzeug“. */
 export const buildVehicleDetailsSummaryRows = (vehicle: VehicleEntry): SummaryRow[] =>

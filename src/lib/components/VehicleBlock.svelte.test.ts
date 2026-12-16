@@ -201,8 +201,11 @@ describe('VehicleBlock', () => {
 		await expect.element(note).toBeDisabled();
 		await expect.element(note).toHaveValue('Kita nebenan');
 		await expect.element(page.getByText('Erst eine Personengruppe auswählen')).toBeVisible();
+		const optionalLabel = page.getByText('Weitere Angaben zu gefährdeten Personen (optional)');
+		await expect.element(optionalLabel).toBeVisible();
 
 		await userEvent.click(page.getByRole('checkbox', { name: 'Kinder auf dem Schulweg' }));
+		await expect.element(optionalLabel).not.toBeInTheDocument();
 		await expect.element(note).toBeEnabled();
 		await expect.element(note).toHaveAttribute('aria-required', 'true');
 

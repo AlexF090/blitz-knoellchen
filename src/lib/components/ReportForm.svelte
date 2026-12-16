@@ -41,7 +41,11 @@
 		buttonTextDestructive
 	} from '#lib/ui/buttonStyles.ts';
 	import { createEmptyForm, createEmptyVehicle } from '#lib/validation/emptyForm.ts';
-	import { findFirstErrorTarget, type ErrorTarget } from '#lib/validation/fieldOrder.ts';
+	import {
+		findFirstErrorTarget,
+		vehicleBlockElementId,
+		type ErrorTarget
+	} from '#lib/validation/fieldOrder.ts';
 	import {
 		formatMissingCount,
 		listFormIssues,
@@ -146,11 +150,13 @@
 		!formReady || draftStatus === 'pending' || submitting || photoProcessing
 	);
 
+	/** Live-Prüfung des Formulars; Grundlage für Statuszeile, Fehlerübersicht und Vorfall-Übersicht. */
+	const liveErrors = $derived(formReady ? validateReportForm(form) : undefined);
 	/** Alle fehlenden Angaben, live; Grundlage für Statuszeile und Fehlerübersicht. */
 	const formIssues = $derived(
-		formReady
+		liveErrors
 			? listFormIssues(
-					validateReportForm(form),
+					liveErrors,
 					form.vehicles.map((vehicle) => vehicle.id)
 				)
 			: []
@@ -160,7 +166,7 @@
 
 	/** Stand je Vorfall für die Übersicht der Desktop-Seitenleiste. */
 	const vehicleOverview = $derived(
-		formReady ? listVehicleOverview(validateReportForm(form), form.vehicles) : []
+		liveErrors ? listVehicleOverview(liveErrors, form.vehicles) : []
 	);
 
 	// Entspricht dem Tailwind-Breakpoint `lg`: Ab dort stehen Angaben, Fotos, Übersicht und Aktionen
@@ -552,7 +558,7 @@
 		form.vehicles = [...form.vehicles, entry];
 		await tick();
 		document
-			.getElementById(`vehicle-block-${entry.id}`)
+			.getElementById(vehicleBlockElementId(entry.id))
 			?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 	};
 
@@ -682,7 +688,7 @@
 	/** Springt aus der Übersicht zur ersten fehlenden Angabe eines Vorfalls oder zum Vorfall selbst. */
 	const jumpToVehicle = (entry: VehicleOverviewEntry) => {
 		if (entry.firstIssue) return focusErrorTarget(entry.firstIssue);
-		const block = document.getElementById(`vehicle-block-${entry.vehicleId}`);
+		const block = document.getElementById(vehicleBlockElementId(entry.vehicleId));
 		block?.focus({ preventScroll: true });
 		block?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 	};
@@ -848,7 +854,7 @@
 {#snippet vehicleList()}
 	<div class="flex flex-col gap-10">
 		{#each form.vehicles as vehicle, index (vehicle.id)}
-			<div id="vehicle-block-{vehicle.id}" tabindex="-1" class="outline-none">
+			<div id={vehicleBlockElementId(vehicle.id)} tabindex="-1" class="outline-none">
 				<VehicleBlock
 					bind:vehicle={form.vehicles[index]}
 					{index}

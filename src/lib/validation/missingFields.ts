@@ -1,4 +1,9 @@
-import { PROFILE_FIELD_ORDER, listVehicleFieldIssues, type ErrorTarget } from './fieldOrder.ts';
+import {
+	PROFILE_FIELD_ORDER,
+	listVehicleFieldIssues,
+	vehicleBlockElementId,
+	type ErrorTarget
+} from './fieldOrder.ts';
 import type { FormErrors, VehicleEntry } from './formSchema.ts';
 
 /** Eine fehlende oder fehlerhafte Angabe des Formulars mit ihrem Sprungziel. */
@@ -34,7 +39,7 @@ export const listFormIssues = (formErrors: FormErrors, vehicleIds: string[]): Fo
 				target: {
 					type: 'vehicleField',
 					fieldElementId: issue.elementId,
-					blockElementId: `vehicle-block-${vehicleId}`
+					blockElementId: vehicleBlockElementId(vehicleId)
 				}
 			});
 		}
@@ -70,7 +75,7 @@ export const listVehicleOverview = (
 			firstIssue: first && {
 				type: 'vehicleField',
 				fieldElementId: first.elementId,
-				blockElementId: `vehicle-block-${vehicle.id}`
+				blockElementId: vehicleBlockElementId(vehicle.id)
 			}
 		};
 	});

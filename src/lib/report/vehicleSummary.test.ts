@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-	buildLocationSummaryRows,
+	buildLocationSummary,
 	buildSubmitSummaryRows,
 	buildVehicleDetailsSummaryRows,
 	buildVehicleSummaryRows
@@ -227,10 +227,9 @@ describe('buildSubmitSummaryRows', () => {
 
 describe('Abschnitts-Zusammenfassungen', () => {
 	it('fasst den Tatort mit Zeit und Adresse zusammen', () => {
-		expect(buildLocationSummaryRows(makeVehicle()).map((row) => row.label)).toEqual([
-			'Datum / Uhrzeit',
-			'Tatort'
-		]);
+		const summary = buildLocationSummary(makeVehicle());
+		expect(summary.address.label).toBe('Tatort');
+		expect(summary.dateTime.label).toBe('Datum / Uhrzeit');
 	});
 
 	it('fasst das Fahrzeug mit Kennzeichen und Beschreibung zusammen', () => {
@@ -241,7 +240,7 @@ describe('Abschnitts-Zusammenfassungen', () => {
 	});
 
 	it('zeigt leere Abschnitte mit Platzhalter', () => {
-		const rows = buildLocationSummaryRows(
+		const summary = buildLocationSummary(
 			makeVehicle({
 				date: '',
 				time: '',
@@ -250,7 +249,7 @@ describe('Abschnitts-Zusammenfassungen', () => {
 				locationCity: ''
 			})
 		);
-		expect(rows.map((row) => row.value)).toEqual(['—', '—']);
+		expect([summary.address.value, summary.dateTime.value]).toEqual(['—', '—']);
 	});
 });
 

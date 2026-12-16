@@ -32,6 +32,9 @@ const VEHICLE_FIELD_ORDER: (keyof VehicleErrors)[] = [
 	'notes'
 ];
 
+/** Id des Elements, das einen Vorfall umschließt; Sprungziel, wenn ein Feld fehlt. */
+export const vehicleBlockElementId = (vehicleId: string): string => `vehicle-block-${vehicleId}`;
+
 /** Wohin bei einem Validierungsfehler gescrollt und fokussiert werden soll. */
 export type ErrorTarget =
 	| { type: 'photos' }
@@ -61,7 +64,7 @@ export const findFirstErrorTarget = (
 		return {
 			type: 'vehicleField',
 			fieldElementId: `${field}-${vehicleId}`,
-			blockElementId: `vehicle-block-${vehicleId}`
+			blockElementId: vehicleBlockElementId(vehicleId)
 		};
 	}
 

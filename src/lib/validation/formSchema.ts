@@ -74,7 +74,6 @@ export interface VehicleEntry {
 	mentionPreviousReports?: boolean;
 }
 
-/** Fehlermeldungen je Feld eines Fahrzeugs; fehlende Schlüssel bedeuten „gültig". */
 /**
  * Die Beschreibung gefährdeter Personen, die tatsächlich zählt: nur solange mindestens eine
  * Personengruppe gewählt ist. Beim Abwählen bleibt der Text im Entwurf stehen, damit er beim
@@ -85,6 +84,7 @@ export const effectiveEndangeredPersonsNote = (
 ): string | undefined =>
 	vehicle.endangeredPersonIds.length > 0 ? vehicle.endangeredPersonsNote : undefined;
 
+/** Fehlermeldungen je Feld eines Fahrzeugs; fehlende Schlüssel bedeuten „gültig". */
 export type VehicleErrors = Partial<
 	Record<
 		| 'licensePlateCountry'

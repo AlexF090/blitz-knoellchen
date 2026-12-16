@@ -13,7 +13,7 @@
 	import { INCIDENT_TYPE_ICONS } from '#lib/config/incidentTypeIcons.ts';
 	import { triggerHaptic } from '#lib/haptics/vibrate.ts';
 	import { prefersReducedMotion, transitionDuration } from '#lib/motion/reducedMotion.ts';
-	import { listVehicleFieldIssues } from '#lib/validation/fieldOrder.ts';
+	import { listVehicleFieldIssues, vehicleBlockElementId } from '#lib/validation/fieldOrder.ts';
 	import { estimateVehicleFine } from '#lib/fines/estimateVehicleFine.ts';
 	import { buildFineHints } from '#lib/fines/fineHints.ts';
 	import type { PixelRectangle } from '#lib/image/rasterImages.ts';
@@ -170,7 +170,8 @@
 	 */
 	const jumpToField = (elementId: string) => {
 		const target =
-			document.getElementById(elementId) ?? document.getElementById(`vehicle-block-${vehicle.id}`);
+			document.getElementById(elementId) ??
+			document.getElementById(vehicleBlockElementId(vehicle.id));
 		target?.scrollIntoView({
 			behavior: prefersReducedMotion() ? 'auto' : 'smooth',
 			block: 'center'
@@ -503,7 +504,9 @@
 					     (effectiveEndangeredPersonsNote). -->
 					<FreeTextDisclosure
 						id="endangeredPersonsNote-{vehicle.id}"
-						label="Weitere Angaben zu gefährdeten Personen"
+						label={hasEndangeredPersons
+							? 'Weitere Angaben zu gefährdeten Personen'
+							: 'Weitere Angaben zu gefährdeten Personen (optional)'}
 						maxlength={MAX_FREE_TEXT_LENGTH}
 						bind:value={vehicle.endangeredPersonsNote}
 						error={hasEndangeredPersons ? errors?.endangeredPersonsNote : undefined}
