@@ -249,6 +249,13 @@ gilt der DPA nur für Pro und Enterprise.
   Binding kennt nur Fenster von 10 oder 60 Sekunden und zählt pro Standort ungefähr. Ein Zähler
   im Speicher gälte nur pro Isolate. Er dient deshalb nur als Ersatz für E2E-Tests
   (`SEND_LIMIT_PER_MINUTE`) und für Umgebungen ohne Binding.
+- **Wrangler-Konfiguration erzeugt der Adapter.** `wrangler.jsonc` enthält weder `main` noch
+  `assets`; der Adapter setzt beides und bricht ab, wenn `main` auf `.svelte-kit/cloudflare`
+  zeigt. Der Build schreibt Client-Dateien nach `.svelte-kit/cloudflare/client`, den Worker samt
+  vollständiger Konfiguration nach `.svelte-kit/cloudflare/worker/wrangler.json` und einen
+  Verweis darauf nach `.wrangler/deploy/config.json`. `wrangler dev` und `wrangler deploy` folgen
+  diesem Verweis, lesen `.env`/`.dev.vars` aber weiterhin aus dem Projektroot. Änderungen an
+  `wrangler.jsonc` wirken deshalb erst nach einem neuen Build.
 - **`npm run preview` ist `wrangler dev`.** `vite preview` führt den Server in Node aus und kann
   `cloudflare:workers` nicht laden. Die E2E-Tests laufen deshalb gegen den gebauten Worker in
   workerd.
