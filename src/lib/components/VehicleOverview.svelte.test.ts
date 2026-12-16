@@ -24,7 +24,7 @@ describe('VehicleOverview', () => {
 	it('zeigt je Vorfall Kennzeichen und Stand', async () => {
 		await render(VehicleOverview, {
 			entries: [incomplete, complete],
-			showMissing: true,
+			checkedVehicleIds: new Set(['a', 'b']),
 			onSelect: vi.fn()
 		});
 
@@ -38,17 +38,17 @@ describe('VehicleOverview', () => {
 	it('nennt eine einzelne fehlende Angabe im Singular', async () => {
 		await render(VehicleOverview, {
 			entries: [{ ...incomplete, missingCount: 1 }],
-			showMissing: true,
+			checkedVehicleIds: new Set(['a', 'b']),
 			onSelect: vi.fn()
 		});
 
 		await expect.element(page.getByRole('button')).toMatchTextContent('1 fehlt');
 	});
 
-	it('verschweigt fehlende Angaben ohne showMissing, meldet aber vollständige Vorfälle', async () => {
+	it('verschweigt fehlende Angaben ungeprüfter Vorfälle, meldet aber vollständige', async () => {
 		await render(VehicleOverview, {
 			entries: [incomplete, complete],
-			showMissing: false,
+			checkedVehicleIds: new Set<string>(),
 			onSelect: vi.fn()
 		});
 
@@ -58,7 +58,11 @@ describe('VehicleOverview', () => {
 	});
 
 	it('erklärt ohne Vorfälle, woher sie kommen', async () => {
-		await render(VehicleOverview, { entries: [], showMissing: false, onSelect: vi.fn() });
+		await render(VehicleOverview, {
+			entries: [],
+			checkedVehicleIds: new Set<string>(),
+			onSelect: vi.fn()
+		});
 
 		await expect
 			.element(page.getByText('Noch keine – sie entstehen aus den Fotos.'))
@@ -70,7 +74,7 @@ describe('VehicleOverview', () => {
 		const onSelect = vi.fn();
 		await render(VehicleOverview, {
 			entries: [incomplete, complete],
-			showMissing: true,
+			checkedVehicleIds: new Set(['a', 'b']),
 			onSelect
 		});
 

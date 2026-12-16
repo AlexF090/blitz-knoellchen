@@ -1157,6 +1157,68 @@ describe('ReportForm', () => {
 			.not.toBeInTheDocument();
 	});
 
+	it('warnt nach abgebrochener Rückfrage sofort vor neuen Lücken', async () => {
+		setDefaultMocks();
+		mockedGetProfile.mockResolvedValue(validProfile);
+		mockDraft({ vehicles: [makeVehicle({ id: 'veh-1' })], photos: [makePhoto('photo-1')] });
+
+		await renderForm();
+		await resumeDraft();
+		await userEvent.click(page.getByRole('button', { name: 'Absenden' }));
+		await userEvent.click(page.getByRole('button', { name: 'Zurück', exact: true }));
+		await userEvent.clear(page.getByLabelText('Kennzeichen'));
+
+		await expect.element(page.getByRole('button', { name: /1 Angabe fehlt/ })).toBeInTheDocument();
+	});
+
+	it('warnt bei einem nach dem Absende-Versuch hinzugekommenen Vorfall erst beim nächsten Versuch', async () => {
+		await page.viewport(1280, 900);
+		setDefaultMocks();
+		mockedGetProfile.mockResolvedValue(validProfile);
+		mockDraft({
+			vehicles: [makeVehicle({ id: 'veh-1', licensePlate: '' })],
+			photos: [makePhoto('photo-1')]
+		});
+
+		await renderForm();
+		await resumeDraft();
+		await submitForm();
+		await expect.element(page.getByRole('button', { name: /1 Angabe fehlt/ })).toBeInTheDocument();
+
+		await userEvent.click(page.getByRole('button', { name: '+ Weiteres Fahrzeug hinzufügen' }));
+		const overview = page.getByRole('region', { name: 'Vorfälle' });
+		await expect.element(overview.getByRole('button', { name: /Vorfall 2/ })).toBeInTheDocument();
+		await expect.element(page.getByRole('button', { name: /1 Angabe fehlt/ })).toBeInTheDocument();
+		await expect
+			.element(overview.getByRole('button', { name: /Vorfall 2/ }))
+			.not.toMatchTextContent(/fehl/);
+
+		await submitForm();
+		await expect
+			.element(overview.getByRole('button', { name: /Vorfall 2/ }))
+			.toMatchTextContent(/fehl/);
+	});
+
+	it('startet nach vollständigem Versand ohne Warnungen', async () => {
+		setDefaultMocks();
+		mockedGetProfile.mockResolvedValue(validProfile);
+		mockDraft({ vehicles: [makeVehicle({ id: 'veh-1' })], photos: [makePhoto('photo-1')] });
+
+		await renderForm();
+		await resumeDraft();
+		await submitForm();
+		await expect
+			.element(page.getByRole('dialog', { name: 'Anzeige erfolgreich versendet' }))
+			.toBeInTheDocument();
+
+		await expect
+			.element(page.getByRole('button', { name: /Angabe fehlt|Angaben fehlen/ }))
+			.not.toBeInTheDocument();
+		await expect
+			.element(page.getByRole('button', { name: 'Absenden' }))
+			.not.toHaveAttribute('aria-disabled', 'true');
+	});
+
 	it('zeigt nach dem Absende-Versuch die Zahl fehlender Angaben und springt zur ersten', async () => {
 		setDefaultMocks();
 		mockedGetProfile.mockResolvedValue(validProfile);

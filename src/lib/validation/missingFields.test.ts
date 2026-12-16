@@ -6,7 +6,8 @@ import {
 	formatMissingCount,
 	formatMissingCountShort,
 	listFormIssues,
-	listVehicleOverview
+	listVehicleOverview,
+	selectCheckedIssues
 } from './missingFields.ts';
 
 describe('listFormIssues', () => {
@@ -83,6 +84,32 @@ describe('listFormIssues', () => {
 		} satisfies ReportFormData;
 		const errors = validateReportForm(form);
 		expect(listFormIssues(errors, ['v'])[0].target).toEqual(findFirstErrorTarget(errors, ['v']));
+	});
+});
+
+describe('selectCheckedIssues', () => {
+	const issues = listFormIssues(
+		{
+			photos: 'Foto fehlt',
+			firstName: 'Vorname fehlt',
+			vehicles: [{ color: 'Farbe fehlt' }, { color: 'Farbe fehlt' }]
+		},
+		['old', 'new']
+	);
+
+	it('behält Profil, Fotos und geprüfte Vorfälle, lässt später entstandene weg', () => {
+		expect(selectCheckedIssues(issues, new Set(['old'])).map((issue) => issue.message)).toEqual([
+			'Foto fehlt',
+			'Vorname fehlt',
+			'Vorfall 1: Farbe fehlt'
+		]);
+	});
+
+	it('lässt ohne geprüfte Vorfälle nur Profil und Fotos übrig', () => {
+		expect(selectCheckedIssues(issues, new Set()).map((issue) => issue.message)).toEqual([
+			'Foto fehlt',
+			'Vorname fehlt'
+		]);
 	});
 });
 

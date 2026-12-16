@@ -47,6 +47,21 @@ export const listFormIssues = (formErrors: FormErrors, vehicleIds: string[]): Fo
 	return issues;
 };
 
+/**
+ * Die Angaben, die das Formular nach einem Absende-Versuch anmahnt: alle außer denen von Vorfällen,
+ * die erst nach dem Versuch entstanden sind. Ein frisch hinzugekommener Vorfall startet so ohne
+ * Warnungen.
+ */
+export const selectCheckedIssues = (
+	issues: FormIssue[],
+	checkedVehicleIds: ReadonlySet<string>
+): FormIssue[] => {
+	const checkedBlockIds = new Set([...checkedVehicleIds].map(vehicleBlockElementId));
+	return issues.filter(
+		({ target }) => target.type !== 'vehicleField' || checkedBlockIds.has(target.blockElementId)
+	);
+};
+
 /** Kurztext für die Aktionsleiste, z. B. „3 Angaben fehlen“. */
 export const formatMissingCount = (count: number): string =>
 	count === 1 ? '1 Angabe fehlt' : `${count} Angaben fehlen`;

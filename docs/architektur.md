@@ -895,7 +895,9 @@ im Formularzustand und bleiben erhalten, nur der lokale UI-Zustand wie aufgeklap
 setzt sich zurück.
 
 Die Zusammenfassung scrollt nur in sich, wenn sie höher als der sichtbare Bereich wird (viele
-Vorfälle, niedriges Fenster); im Normalfall passt sie ganz hinein. Auf Mobile ist die
+Vorfälle, niedriges Fenster); im Normalfall passt sie ganz hinein. Die Aktionen kleben dabei an
+ihrem unteren Rand, damit „Absenden“ sichtbar bleibt; `scroll-padding-bottom` in deren Höhe hält
+fokussierte Zeilen darüber frei (SC 2.4.11). Auf Mobile ist die
 Aktionsleiste fixiert und meldet ihre Höhe über `--bar-height` an die Seite, auf Desktop ist
 `--bar-height` 0.
 

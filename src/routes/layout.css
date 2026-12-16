@@ -230,7 +230,7 @@
 }
 
 /* Inhaltsspalte der Formularseite und ihrer Kopfleiste: mobil schmal wie ein Telefon, ab sm eine
-   lesbare Spalte, ab lg breit genug für Seitenleiste plus Vorfälle. */
+   lesbare Spalte, ab lg breit genug für Arbeitsspalte plus Zusammenfassung. */
 @utility page-container {
 	width: 100%;
 	max-width: 28rem;

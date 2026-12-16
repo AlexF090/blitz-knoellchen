@@ -51,6 +51,7 @@
 		formatMissingCount,
 		listFormIssues,
 		listVehicleOverview,
+		selectCheckedIssues,
 		type VehicleOverviewEntry
 	} from '#lib/validation/missingFields.ts';
 	import { ChevronRight, TriangleAlert } from '@lucide/svelte';
@@ -165,11 +166,16 @@
 	);
 	/** Nach einem Absende-Versuch mit Fehlern erscheint die Fehlerübersicht. */
 	let submitAttempted = $state(false);
+	/** Vorfälle, die beim letzten Absende-Versuch schon bestanden. */
+	let checkedVehicleIds = $state<ReadonlySet<string>>(new Set());
 	/**
-	 * Fehlende Angaben, wie sie Statuszeile und Absende-Knopf zeigen: Vor dem ersten Absende-Versuch
-	 * keine, damit ein frisches Formular nicht schon mit Warnungen startet; danach live.
+	 * Fehlende Angaben, wie sie Statuszeile, Fehlerübersicht und Absende-Knopf zeigen: Vor dem ersten
+	 * Absende-Versuch keine, damit ein frisches Formular nicht schon mit Warnungen startet; danach
+	 * live, außer für Vorfälle, die erst nach dem Versuch entstanden sind.
 	 */
-	const shownIssues = $derived(submitAttempted ? formIssues : []);
+	const shownIssues = $derived(
+		submitAttempted ? selectCheckedIssues(formIssues, checkedVehicleIds) : []
+	);
 
 	let errorRevealCount = $state(0);
 	provideErrorReveal({
@@ -190,8 +196,12 @@
 
 	// Die fixierte Aktionsleiste meldet ihre Höhe an die Seite: body-Padding hält Inhalt und Footer
 	// darüber frei, scroll-padding-bottom hält fokussierte Felder sichtbar (beides layout.css). In
-	// der Zusammenfassung liegen die Aktionen im Fluss und brauchen keinen Platz am Seitenende.
+	// der Zusammenfassung brauchen die Aktionen keinen Platz am Seitenende.
 	let actionBarHeight = $state(0);
+	// In der Zusammenfassung kleben die Aktionen an deren unterem Rand, damit „Absenden“ auch bei
+	// vielen Vorfällen sichtbar bleibt; scroll-padding in gleicher Höhe hält fokussierte Zeilen der
+	// Zusammenfassung darüber sichtbar.
+	let summaryActionsHeight = $state(0);
 	$effect(() => {
 		const height = isDesktop.current ? 0 : actionBarHeight;
 		document.documentElement.style.setProperty('--bar-height', `${height}px`);
@@ -635,6 +645,7 @@
 		photoProgress = null;
 		submitting = false;
 		submitAttempted = false;
+		checkedVehicleIds = new Set();
 		isEditingProfile = true;
 		try {
 			// Ein ausstehender Autosave würde den gelöschten Entwurf sonst wieder anlegen.
@@ -707,8 +718,10 @@
 
 	/** Springt aus der Übersicht zur ersten fehlenden Angabe eines Vorfalls oder zum Vorfall selbst. */
 	const jumpToVehicle = (entry: VehicleOverviewEntry) => {
-		// Vor dem ersten Absende-Versuch führt die Übersicht nur zum Vorfall, nicht zu seinen Lücken.
-		if (submitAttempted && entry.firstIssue) return focusErrorTarget(entry.firstIssue);
+		// Vor dem Absende-Versuch führt die Übersicht nur zum Vorfall, nicht zu seinen Lücken.
+		if (checkedVehicleIds.has(entry.vehicleId) && entry.firstIssue) {
+			return focusErrorTarget(entry.firstIssue);
+		}
 		const block = document.getElementById(vehicleBlockElementId(entry.vehicleId));
 		block?.focus({ preventScroll: true });
 		block?.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -723,12 +736,14 @@
 		event.preventDefault();
 		if (isSubmitBlocked) return;
 		errors = validateReportForm(form);
+		// Bleibt auch bei gültigem Formular gesetzt: Wer die Rückfrage abbricht und weiter
+		// bearbeitet, sieht neue Lücken sofort.
+		submitAttempted = true;
+		checkedVehicleIds = new Set(form.vehicles.map((vehicle) => vehicle.id));
 		if (!isFormValid(errors)) {
-			submitAttempted = true;
 			await focusFirstError(errors);
 			return;
 		}
-		submitAttempted = false;
 		submitConfirmDialog?.showModal();
 	};
 
@@ -785,6 +800,9 @@
 					photos: [],
 					vehicles: []
 				};
+				// Das geleerte Formular ist eine neue Meldung und startet ohne Warnungen.
+				submitAttempted = false;
+				checkedVehicleIds = new Set();
 			}
 			pruneCollapsedVehicles();
 			vehicleGeocodeWarnings = pruneWarnings(vehicleGeocodeWarnings, form.vehicles);
@@ -1024,20 +1042,20 @@
 		     als der sichtbare Bereich wird; das Padding hält Fokusringe sichtbar. -->
 		<aside
 			aria-label="Zusammenfassung"
-			class="sticky top-18 -mx-0.5 flex max-h-[calc(100dvh-5.5rem)] flex-col gap-6 overflow-y-auto px-0.5 pt-0.5 pb-4 *:shrink-0"
+			style:scroll-padding-bottom="{summaryActionsHeight}px"
+			class="sticky top-18 -mx-0.5 flex max-h-[calc(100dvh-5.5rem)] flex-col gap-6 overflow-y-auto px-0.5 pt-0.5 *:shrink-0"
 		>
 			{#if formReady && !isEditingProfile}
 				{@render profileSection()}
 			{/if}
 			{#if formReady && !pendingDraft}
-				<VehicleOverview
-					entries={vehicleOverview}
-					showMissing={submitAttempted}
-					onSelect={jumpToVehicle}
-				/>
+				<VehicleOverview entries={vehicleOverview} {checkedVehicleIds} onSelect={jumpToVehicle} />
 			{/if}
 			{@render totalCost()}
-			<div>
+			<div
+				bind:clientHeight={summaryActionsHeight}
+				class="sticky bottom-0 mt-auto bg-grouped-background pt-3 pb-4"
+			>
 				{@render actions()}
 				{#if appMode.current === 'demo'}
 					<p class="mt-3 px-1 text-sm text-ink-muted">
