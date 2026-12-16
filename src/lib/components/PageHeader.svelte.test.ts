@@ -18,6 +18,26 @@ describe('PageHeader', () => {
 		await expect.element(homeLink).toHaveAttribute('href', '/');
 	});
 
+	it('richtet die Kopfleiste an der Formular- oder an der Lesespalte aus', async () => {
+		const formHeader = await render(PageHeader, {
+			linkHref: '/historie',
+			linkLabel: 'Historie',
+			linkIcon: 'history'
+		});
+		const headerContent = () => document.querySelector('header > div');
+		expect(headerContent()?.classList.contains('page-container')).toBe(true);
+		await formHeader.unmount();
+
+		await render(PageHeader, {
+			linkHref: '/',
+			linkLabel: 'Startseite',
+			linkIcon: 'history',
+			contentWidth: 'reading'
+		});
+		expect(headerContent()?.classList.contains('reading-container')).toBe(true);
+		expect(headerContent()?.classList.contains('page-container')).toBe(false);
+	});
+
 	it('sperrt das Modus-Badge, bis der Modus geladen ist', async () => {
 		await render(PageHeader, { linkHref: '/historie', linkLabel: 'Historie', linkIcon: 'history' });
 

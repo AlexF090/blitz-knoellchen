@@ -1,4 +1,5 @@
 import { Bike } from '@lucide/svelte';
+import { createRawSnippet } from 'svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
@@ -141,6 +142,35 @@ describe('CheckboxGroupFieldset', () => {
 		await userEvent.click(toggle);
 		await expect.element(toggle).toHaveAttribute('aria-expanded', 'true');
 		await expect.element(page.getByLabelText('Option A')).toBeInTheDocument();
+	});
+
+	it('startet trotz initiallyCollapsed offen, wenn schon etwas ausgewählt ist', async () => {
+		await render(CheckboxGroupFieldset, {
+			...baseProps(),
+			selectedIds: ['a'],
+			initiallyCollapsed: true
+		});
+
+		await expect
+			.element(page.getByRole('button', { name: 'Auswahl' }))
+			.toHaveAttribute('aria-expanded', 'true');
+		await expect.element(page.getByLabelText('Option A')).toBeChecked();
+	});
+
+	it('rendert den footer in der Gruppe und öffnet sie bei dessen Fehler', async () => {
+		await render(CheckboxGroupFieldset, {
+			...baseProps(),
+			initiallyCollapsed: true,
+			hasFooterError: true,
+			footer: createRawSnippet(() => ({ render: () => '<p>Fußzeile</p>' }))
+		});
+
+		await expect
+			.element(page.getByRole('button', { name: 'Auswahl' }))
+			.toHaveAttribute('aria-expanded', 'true');
+		await expect
+			.element(page.getByRole('group', { name: 'Auswahl' }).getByText('Fußzeile'))
+			.toBeInTheDocument();
 	});
 
 	it('nennt zugeklappt ohne Auswahl „Keine Auswahl“', async () => {
