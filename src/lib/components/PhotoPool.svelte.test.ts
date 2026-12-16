@@ -73,20 +73,26 @@ describe('PhotoPool', () => {
 		await expect.poll(() => group?.classList.contains('ring-primary-600')).toBe(false);
 	});
 
-	it('verhindert, dass daneben abgelegte Dateien die Seite verlassen', async () => {
+	it('löst eine hängengebliebene Hervorhebung, sobald der Zeiger woanders zieht', async () => {
 		await render(PhotoPool, {
 			photos: [],
 			maxPhotosPerVehicle: 3,
 			onAddFiles: vi.fn(),
 			onRemove: vi.fn()
 		});
+		const region = page.getByRole('region', { name: /Beweisfotos/ }).element();
+		const group = region.querySelector('.group-inset');
 		const dataTransfer = new DataTransfer();
 		dataTransfer.items.add(makeFile());
 
-		const drop = new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer });
-		document.body.dispatchEvent(drop);
+		region.dispatchEvent(new DragEvent('dragenter', { bubbles: true, dataTransfer }));
+		region.dispatchEvent(new DragEvent('dragenter', { bubbles: true, dataTransfer }));
+		await expect.poll(() => group?.classList.contains('ring-primary-600')).toBe(true);
 
-		expect(drop.defaultPrevented).toBe(true);
+		document.body.dispatchEvent(
+			new DragEvent('dragover', { bubbles: true, cancelable: true, dataTransfer })
+		);
+		await expect.poll(() => group?.classList.contains('ring-primary-600')).toBe(false);
 	});
 
 	it('lässt gezogenen Text unbeachtet', async () => {

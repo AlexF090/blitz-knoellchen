@@ -71,6 +71,13 @@
 		announcedTotal = 0;
 	});
 
+	/** Die drei Schritte unter der leeren Ablagefläche. */
+	const EMPTY_STEPS = [
+		'Ort und Zeit kommen aus dem Foto',
+		'Kennzeichen per Klick lesen',
+		'je Fahrzeug eine Anzeige'
+	];
+
 	/** Zieht gerade jemand Dateien über den Pool? Steuert nur die Hervorhebung. */
 	let isDraggingFiles = $state(false);
 	const isDropBlocked = $derived(progress !== null);
@@ -94,6 +101,8 @@
 		// preventDefault erlaubt das Ablegen; ohne öffnet der Browser die Datei selbst.
 		event.preventDefault();
 		if (event.dataTransfer) event.dataTransfer.dropEffect = isDropBlocked ? 'none' : 'copy';
+		// Läuft fortlaufend, folgt also auch einer Verarbeitung, die während des Ziehens endet.
+		isDraggingFiles = !isDropBlocked;
 	};
 
 	const onDragLeave = (event: DragEvent) => {
@@ -102,9 +111,14 @@
 		if (dragDepth === 0) isDraggingFiles = false;
 	};
 
-	// Daneben abgelegte Dateien öffnete der Browser sonst selbst und verließe damit das Formular.
-	const preventFileNavigation = (event: DragEvent) => {
-		if (hasFiles(event)) event.preventDefault();
+	let sectionElement = $state<HTMLElement>();
+
+	// Bleibt der Zähler hängen, etwa weil das Element unter dem Zeiger beim Ziehen ersetzt wurde
+	// und kein dragleave mehr kam, löst er sich, sobald der Zeiger woanders über der Seite ist.
+	const onWindowDragOver = (event: DragEvent) => {
+		if (event.target instanceof Node && sectionElement?.contains(event.target)) return;
+		dragDepth = 0;
+		isDraggingFiles = false;
 	};
 
 	/** Übernimmt abgelegte Fotos wie eine Auswahl im Dateidialog; andere Dateien fallen weg. */
@@ -132,9 +146,10 @@
 
 <!-- Der ganze Abschnitt nimmt abgelegte Fotos an; der Dateidialog bleibt der gleichwertige Weg
      ohne Ziehen. -->
-<svelte:window ondragover={preventFileNavigation} ondrop={preventFileNavigation} />
+<svelte:window ondragover={onWindowDragOver} />
 
 <section
+	bind:this={sectionElement}
 	aria-labelledby="photo-pool-heading"
 	ondragenter={onDragEnter}
 	ondragover={onDragOver}
@@ -292,7 +307,7 @@
 		</div>
 		{#if isEmpty}
 			<ol class="mt-4 hidden justify-center gap-8 text-base text-ink-muted xl:flex">
-				{#each ['Ort und Zeit kommen aus dem Foto', 'Kennzeichen per Klick lesen', 'je Fahrzeug eine Anzeige'] as step, index (step)}
+				{#each EMPTY_STEPS as step, index (step)}
 					<li class="flex items-center gap-2">
 						<span
 							class="flex size-6 items-center justify-center rounded-pill bg-surface-sunken text-sm font-semibold text-ink"

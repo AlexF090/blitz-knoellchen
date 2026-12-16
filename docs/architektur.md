@@ -884,7 +884,8 @@ zweispaltig zusammen. Ohne Fotos wird die Foto-Kachel zur großen Ablagefläche 
 ziehen“ oder „Fotos auswählen“). Der ganze Foto-Abschnitt nimmt auf allen Breiten abgelegte Dateien
 an; `pickImageFiles` (`src/lib/photo/pickImageFiles.ts`) lässt dabei wie `accept="image/*"` nur
 Fotos durch, HEIC/HEIF auch ohne MIME-Typ. Der Dateidialog bleibt der gleichwertige Weg ohne
-Ziehen (SC 2.5.7). Daneben abgelegte Dateien fängt das Fenster ab, damit der Browser sie nicht
+Ziehen (SC 2.5.7). Daneben abgelegte Dateien fängt `ReportForm` auf Fensterebene ab, auch solange der
+Entwurfs-Hinweis steht, damit der Browser sie nicht
 selbst öffnet und das Formular verlässt.
 
 `ReportForm` rendert je nach `MediaQuery` genau eine der beiden Anordnungen; die Blöcke sind

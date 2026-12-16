@@ -1138,6 +1138,21 @@ describe('ReportForm', () => {
 		await expect.poll(() => document.activeElement?.id).toBe('firstName');
 	});
 
+	it('verhindert, dass daneben abgelegte Dateien das Formular verlassen, auch beim Entwurfs-Hinweis', async () => {
+		setDefaultMocks();
+		mockedGetProfile.mockResolvedValue(validProfile);
+		mockDraft({ vehicles: [makeVehicle({ id: 'veh-1' })], photos: [makePhoto('photo-1')] });
+
+		await renderForm();
+		await expect.element(page.getByRole('button', { name: 'Fortsetzen' })).toBeInTheDocument();
+		const dataTransfer = new DataTransfer();
+		dataTransfer.items.add(new File(['x'], 'a.jpg', { type: 'image/jpeg' }));
+		const drop = new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer });
+		document.body.dispatchEvent(drop);
+
+		expect(drop.defaultPrevented).toBe(true);
+	});
+
 	it('warnt vor dem ersten Absende-Versuch nicht vor fehlenden Angaben', async () => {
 		setDefaultMocks();
 		mockedGetProfile.mockResolvedValue(validProfile);
@@ -1904,9 +1919,7 @@ describe('ReportForm', () => {
 			await expect
 				.element(page.getByRole('region', { name: 'Entwurf fortsetzen?' }))
 				.not.toBeInTheDocument();
-			await expect
-				.element(page.getByRole('button', { name: '+ Weiteres Fahrzeug hinzufügen' }))
-				.toBeInTheDocument();
+			await expect.element(page.getByRole('region', { name: /Beweisfotos/ })).toBeInTheDocument();
 			await expect.element(page.getByLabelText('Kennzeichen')).not.toBeInTheDocument();
 			expect(mockedClearDraft).toHaveBeenCalled();
 			expect(mockedSaveDraft).not.toHaveBeenCalled();
@@ -1924,9 +1937,7 @@ describe('ReportForm', () => {
 				await userEvent.click(page.getByRole('button', { name: 'Verwerfen' }));
 				await userEvent.click(page.getByRole('button', { name: 'Verwerfen' }).last());
 
-				await expect
-					.element(page.getByRole('button', { name: '+ Weiteres Fahrzeug hinzufügen' }))
-					.toBeInTheDocument();
+				await expect.element(page.getByRole('region', { name: /Beweisfotos/ })).toBeInTheDocument();
 				expect(logError).toHaveBeenCalledWith(
 					'Fehler beim Löschen des Entwurfs:',
 					expect.any(Error)
