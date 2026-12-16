@@ -826,6 +826,28 @@ die Eingabefelder sind dann nicht im DOM. Ein Validierungsfehler klappt den Absc
 die Fokussierung des ersten Fehlers (`fieldOrder.ts`) ein Ziel hat. Die Freitextfelder klappen nur
 auf Mobile (`FreeTextDisclosure`); ab `sm` sind sie immer offen.
 
+### Design-System „Inset Grouped“
+
+Die Oberfläche folgt dem Inset-Grouped-Stil der iOS-Einstellungen: Gruppen aus weißen Zeilen
+auf grauem Seitenhintergrund, kleine graue Abschnittstitel darüber, iOS-Blau als einziger Akzent.
+Referenz mit allen Zuständen ist der klickbare Prototyp `docs/design/prototyp.html`; sein
+Kommentarblock enthält die Tokens mit gemessenen Kontrasten.
+
+- **Tokens** stehen im `@theme`-Block von `src/routes/layout.css`, die dunkle Variante im
+  Dark-Block darunter. Kontrastziele: Text mindestens 7:1 (WCAG-AAA, SC 1.4.6), Grenzen von
+  Bedienelementen mindestens 3:1 (SC 1.4.11). Jeder Token trägt seine gemessenen Werte als
+  Kommentar; ein neuer Token braucht dieselbe Messung. `on-primary` ist im dunklen Modus dunkel,
+  weil der Akzent dort hell ist; Bedienelemente auf Fotos nutzen deshalb `on-photo` (immer weiß).
+- **Utilities** in `layout.css`: `group-inset` (Gruppe mit Radius und Fläche), `group-row`
+  (Zeile mit Mindesthöhe und Haarlinie zur vorigen Zeile, nur zwischen direkten Geschwistern),
+  `section-header` (Abschnittstitel, eingerückt auf die Textkante der Zeilen), `page-container`
+  (Inhaltsspalte aller Seiten und der Kopfleiste) und `bar-material` (Glasleiste, deckend ohne
+  `backdrop-filter`, bei reduzierter Transparenz oder erhöhtem Kontrast).
+- **Bedienelemente:** Buttons sind Kapseln aus `src/lib/ui/buttonStyles.ts`, Eingabefelder
+  kommen aus `src/lib/ui/inputStyles.ts`. Destruktive Nebenaktionen wie „Zurücksetzen“ sind
+  Text-Buttons (`buttonTextDestructive`).
+- **Marke:** iOS-Blau überall, auch in App-Icon, PWA-Icons, `theme-color` und Link-Vorschau.
+
 ### Desktop-Layout: Seitenleiste ab `lg`
 
 Ab dem Breakpoint `lg` (64rem) steht das Formular in zwei Spalten. Links liegt eine sticky
@@ -880,11 +902,14 @@ und ließ jeden Commit `package.json` berühren. Der Hook führt jetzt nur noch 
 | `src/routes/api/geocode/autocomplete/+server.ts`     | Adress-Autocomplete-Proxy (Geoapify, non-blocking Throttling)                                                                                                   |
 | `src/lib/components/`                                | Svelte-Komponenten (`ReportForm.svelte`, `VehicleBlock.svelte`, `AddressAutocomplete.svelte`, `Footer.svelte`, `IosInstallBanner.svelte`) — dünn, primär Markup |
 | `src/lib/components/ProfileCard.svelte`              | Melderprofil („Deine Angaben“) mit Lese- und Bearbeitungsmodus                                                                                                  |
+| `src/lib/components/VehicleOverview.svelte`          | Vorfall-Übersicht der Desktop-Seitenleiste mit Stand je Vorfall, s. ADR "Desktop-Layout"                                                                        |
+| `src/lib/components/ErrorSummary.svelte`             | Fehlerübersicht nach einem Absende-Versuch, jede Meldung springt zu ihrem Feld                                                                                  |
 | `src/lib/components/IncidentLocationFieldset.svelte` | Tatort-Block einer Fahrzeug-Karte: Art der Zeitangabe, Zeitpunkt/Zeitraum, Adresse                                                                              |
 | `src/lib/components/VehicleDetailsFieldset.svelte`   | Fahrzeugangaben einer Fahrzeug-Karte: Kennzeichen, Fahrzeugart, Marke, Farbe                                                                                    |
 | `src/lib/components/VehiclePreviewDialog.svelte`     | Vorschau der E-Mail zu einem Fahrzeug vor dem Absenden                                                                                                          |
 | `src/lib/components/SubmitConfirmDialog.svelte`      | Rückfrage vor dem Absenden: Zusammenfassung je Fahrzeug, Empfänger und Betriebsmodus                                                                            |
 | `src/lib/report/submitVehicleReports.ts`             | Reine Funktion: Versand-Schleife über alle Fahrzeuge plus Historie, Seiteneffekte injiziert                                                                     |
+| `src/lib/report/locationOrigin.ts`                   | Reine Funktion: ob Tatort und Tatzeit eines Vorfalls aus dem Foto stammen (Kompaktzeile „aus Foto“)                                                             |
 | `src/lib/server/fixedWindowRateLimiter.ts`           | Rate-Limit pro Schlüssel (IP) im Speicher, drosselt `/api/send`                                                                                                 |
 | `src/lib/server/applySecurityHeaders.ts`             | Sicherheits-Header für jede Response, aufgerufen aus `src/hooks.server.ts`                                                                                      |
 | `src/lib/image/hasJpegSignature.ts`                  | Prüft die JPEG-Signatur der Anhänge in `/api/send`                                                                                                              |
@@ -981,6 +1006,7 @@ und ließ jeden Commit `package.json` berühren. Der Hook führt jetzt nur noch 
 | `src/lib/pwa/isIosSafari.ts`                         | Reine, testbare UA-Erkennung für den iOS-Install-Hinweis                                                                                                        |
 | `src/lib/validation/formSchema.ts`                   | Handgeschriebene Formular-Validierung                                                                                                                           |
 | `src/lib/validation/dateTimePatterns.ts`             | Gemeinsame Muster für ISO-Datum und Uhrzeit (Formular, Sicherung, frühere Meldungen)                                                                            |
+| `src/lib/validation/missingFields.ts`                | Reine Funktionen: fehlende Angaben des Formulars mit Sprungziel, Zähltext, Stand je Vorfall                                                                     |
 | `src/lib/validation/fieldStatus.ts`                  | Reine Funktionen: sichtbarer Feldzustand (neutral, gültig, Fehler) und angezeigte Fehlermeldung                                                                 |
 | `src/lib/validation/fieldVisit.ts`                   | Reine Funktionen: wann ein Feld als abgeschlossen gilt und ein Fehler aufgedeckt wird                                                                           |
 | `src/routes/datenschutz/+page.svelte`                | Datenschutzerklärung, aus `Footer.svelte` verlinkt                                                                                                              |
@@ -992,6 +1018,7 @@ und ließ jeden Commit `package.json` berühren. Der Hook führt jetzt nur noch 
 | `src/lib/pwa/listGeneratedPwaAssets.ts`              | Reine Funktion: Dateinamen der erzeugten PWA-Icons zu einem Preset (Build-Guard in `vite.config.ts`)                                                            |
 | `e2e/`                                               | Playwright-Tests + `fixtures/photo-with-gps.jpg` bzw. `.heic` (EXIF-Testbilder)                                                                                 |
 | `scripts/generate-e2e-fixture.mjs`                   | Einmaliges Setup-Skript für das EXIF-Testbild — nicht Teil der App                                                                                              |
+| `docs/design/prototyp.html`                          | Klickbarer Prototyp des Design-Systems, Referenz für Tokens und Zustände                                                                                        |
 | `scripts/generate-screenshots.mjs`                   | Erzeugt die README-Screenshots aus dem Production-Build (`npm run screenshots`)                                                                                 |
 | `scripts/generate-og-image.mjs`                      | Erzeugt das Link-Vorschaubild `static/og-image.png` (`npm run og-image`), s. ADR "Link-Vorschau" oben                                                           |
 
@@ -1046,7 +1073,11 @@ npm run og-image    # Link-Vorschaubild static/og-image.png neu erzeugen
   Tailwind-Größen (`text-lg` 17 px = iOS Body, `text-base` 15 px = Subheadline, `text-sm` 13 px,
   Überschriften proportional kleiner); ab `sm` gelten die Tailwind-Standardwerte. Komponenten
   nutzen weiter nur die `text-*`-Klassen. Eingaben bleiben mit `text-lg` bei mindestens 16 px
-  (Safari-Autozoom). Bedienelemente sind mobil 44 px hoch (`py-2.25`, ab `sm` `py-3`).
+  (Safari-Autozoom). Eingabefelder sind mindestens 48 px hoch (`min-h-12`), Kapsel-Buttons 50 px
+  (`min-h-12.5`), Listenzeilen 48 px (`group-row`).
+- **Gruppen statt Karten.** Inhalte liegen in `group-inset`-Gruppen mit `section-header` darüber;
+  Zeilen einer Gruppe sind direkte Geschwister mit `group-row`, damit die Haarlinie entsteht.
+  Keine eigenen Schatten, Ränder oder Radien für Karten.
 
 ## Weitere Stadt hinzufügen (hypothetisch, aktuell nicht umgesetzt)
 

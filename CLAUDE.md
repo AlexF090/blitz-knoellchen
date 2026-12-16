@@ -38,6 +38,11 @@ npm run og-image                       # Link-Vorschaubild static/og-image.png n
   synthetischen Testfotos (`scripts/generate-plate-fixture.mjs`): Sie sind Eingaben für die
   Bildverarbeitung, keine Styles.
 - Tailwind: `size-5` statt `h-5 w-5`, wenn Höhe und Breite gleich sind.
+- Design-System „Inset Grouped“ (Tokens und Utilities in `src/routes/layout.css`, Referenz
+  `docs/design/prototyp.html`): Inhalte in `group-inset`-Gruppen mit `section-header` darüber,
+  Zeilen als direkte Geschwister mit `group-row`. Buttons aus `src/lib/ui/buttonStyles.ts`,
+  Eingabefelder aus `src/lib/ui/inputStyles.ts`. Neue Farb-Tokens brauchen gemessene Kontraste
+  (Text ≥ 7:1, Bedienelement-Grenzen ≥ 3:1) im Kommentar.
 - Jede zusätzliche Dependency muss begründet werden — vor dem Hinzufügen prüfen, ob
   Web-Standard-APIs ausreichen.
 - Kommentare auf Deutsch: JSDoc beschreibt das _Was_, Inline-Kommentare das _Warum_ des aktuellen
