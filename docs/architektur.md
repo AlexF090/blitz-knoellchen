@@ -840,8 +840,9 @@ Kommentarblock enthält die Tokens mit gemessenen Kontrasten.
   weil der Akzent dort hell ist; Bedienelemente auf Fotos nutzen deshalb `on-photo` (immer weiß).
 - **Utilities** in `layout.css`: `group-inset` (Gruppe mit Radius und Fläche), `group-row`
   (Zeile mit Mindesthöhe und Haarlinie zur vorigen Zeile, nur zwischen direkten Geschwistern),
-  `section-header` (Abschnittstitel, eingerückt auf die Textkante der Zeilen), `page-container`
-  (Inhaltsspalte aller Seiten und der Kopfleiste) und `bar-material` (Glasleiste, deckend ohne
+  `section-header` (Abschnittstitel, eingerückt auf die Textkante der Zeilen), `reading-container`
+  (Lesespalte der Textseiten und ihrer Kopfleiste), `page-container`
+  (Inhaltsspalte der Formularseite und ihrer Kopfleiste) und `bar-material` (Glasleiste, deckend ohne
   `backdrop-filter`, bei reduzierter Transparenz oder erhöhtem Kontrast).
 - **Bedienelemente:** Buttons sind Kapseln aus `src/lib/ui/buttonStyles.ts`, Eingabefelder
   kommen aus `src/lib/ui/inputStyles.ts`. Destruktive Nebenaktionen wie „Zurücksetzen“ sind

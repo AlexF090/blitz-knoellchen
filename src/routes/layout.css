@@ -222,7 +222,7 @@
 	color: var(--color-ink-muted);
 }
 
-/* Inhaltsspalte aller Seiten und der Kopfleiste: mobil schmal wie ein Telefon, ab sm eine
+/* Inhaltsspalte der Formularseite und ihrer Kopfleiste: mobil schmal wie ein Telefon, ab sm eine
    lesbare Spalte, ab lg breit genug für Seitenleiste plus Vorfälle. */
 @utility page-container {
 	width: 100%;
@@ -238,6 +238,15 @@
 		max-width: 73.75rem;
 		padding-inline: 1.5rem;
 	}
+}
+
+/* Lesespalte der Textseiten (Historie, FAQ, Datenschutz) und ihrer Kopfleiste: auf allen Breiten
+   höchstens so breit wie die einspaltige Formularansicht ab sm. */
+@utility reading-container {
+	width: 100%;
+	max-width: 42.5rem;
+	margin-inline: auto;
+	padding-inline: 1rem;
 }
 
 /* Fixierte Leiste aus Material mit Unschärfe. Ohne backdrop-filter, bei reduzierter Transparenz

@@ -10,15 +10,21 @@
 		/** Beschriftung des Icon-Links für Screenreader und Tooltip. */
 		linkLabel: string;
 		linkIcon: 'history' | 'back';
+		/** Breite der Inhaltsspalte der Seite, damit Wortmarke und Inhalt bündig stehen. */
+		contentWidth?: 'form' | 'reading';
 	}
 
-	let { linkHref, linkLabel, linkIcon }: Props = $props();
+	let { linkHref, linkLabel, linkIcon, contentWidth = 'form' }: Props = $props();
 </script>
 
 <!-- Kopfleiste aus Glas-Material (bar-material). Die Innenbreite entspricht der Inhaltsspalte der
-     Seiten (page-container), damit Wortmarke und Inhalt bündig stehen. -->
+     Seite (page-container bzw. reading-container), damit Wortmarke und Inhalt bündig stehen. -->
 <header class="sticky top-0 z-40 border-b-[0.5px] border-bar-hairline bar-material">
-	<div class="page-container flex min-h-14 items-center justify-between gap-2">
+	<div
+		class="{contentWidth === 'reading'
+			? 'reading-container'
+			: 'page-container'} flex min-h-14 items-center justify-between gap-2"
+	>
 		<div class="flex items-center gap-3">
 			<a
 				href={resolve('/')}

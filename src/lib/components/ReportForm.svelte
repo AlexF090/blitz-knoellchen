@@ -854,7 +854,11 @@
 {#snippet vehicleList()}
 	<div class="flex flex-col gap-10">
 		{#each form.vehicles as vehicle, index (vehicle.id)}
-			<div id={vehicleBlockElementId(vehicle.id)} tabindex="-1" class="outline-none">
+			<div
+				id={vehicleBlockElementId(vehicle.id)}
+				tabindex="-1"
+				class="rounded-group outline-none focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary-600"
+			>
 				<VehicleBlock
 					bind:vehicle={form.vehicles[index]}
 					{index}

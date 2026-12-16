@@ -120,11 +120,11 @@
 	<title>Historie – Blitz-Knöllchen</title>
 </svelte:head>
 
-<PageHeader linkHref={resolve('/')} linkLabel="Zurück" linkIcon="back" />
+<PageHeader linkHref={resolve('/')} linkLabel="Zurück" linkIcon="back" contentWidth="reading" />
 <main
 	id="main"
 	tabindex="-1"
-	class="mx-auto flex min-h-screen w-full max-w-[42.5rem] flex-col gap-4 px-4 pt-4 pb-8 outline-none"
+	class="reading-container flex min-h-screen flex-col gap-4 pt-4 pb-8 outline-none"
 >
 	<div class="flex items-center justify-between gap-2">
 		<h1 class="pt-2 text-large-title font-bold text-ink">Historie</h1>
