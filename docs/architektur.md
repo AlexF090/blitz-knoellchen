@@ -954,6 +954,14 @@ fokussierte Zeilen darüber frei (SC 2.4.11). Auf Mobile ist die
 Aktionsleiste fixiert und meldet ihre Höhe über `--bar-height` an die Seite, auf Desktop ist
 `--bar-height` 0.
 
+Der Installationshinweis (`InstallBanner.svelte`, `IosInstallBanner.svelte`) liegt fixiert ganz
+unten und meldet seine Höhe über `--install-banner-height` (`src/lib/pwa/installBannerSpace.ts`).
+Die mobile Aktionsleiste steht dann direkt darüber, die Desktop-Zusammenfassung wird um diese
+Höhe kürzer, und Seiten-Padding sowie `scroll-padding-bottom` rechnen sie mit ein. Solange der
+Hinweis steht, hält er den Home-Indikator frei; die Aktionsleiste verzichtet dann auf ihren
+Safe-Area-Abstand. Wird der Hinweis geschlossen, fällt die Variable weg, und die Leiste rückt an
+den unteren Rand.
+
 Hover-Zustände brauchen keine eigene Abfrage: Tailwind 4 setzt `hover:` nur unter
 `@media (hover: hover)` um, Touch-Geräte behalten so keinen hängenden Hover-Zustand. Die
 Feldbreiten begrenzen die Raster der Arbeitsspalte: Schmale Angaben wie PLZ oder Hausnummer

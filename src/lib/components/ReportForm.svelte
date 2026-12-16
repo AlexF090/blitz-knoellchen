@@ -1068,7 +1068,7 @@
 		<aside
 			aria-label="Zusammenfassung"
 			style:scroll-padding-bottom="{summaryActionsHeight}px"
-			class="sticky top-header -mx-0.5 flex max-h-[calc(100dvh-var(--spacing-header)-1rem)] flex-col gap-6 overflow-y-auto px-0.5 pt-0.5 *:shrink-0"
+			class="sticky top-header -mx-0.5 flex max-h-[calc(100dvh-var(--spacing-header)-1rem-var(--install-banner-height))] flex-col gap-6 overflow-y-auto px-0.5 pt-0.5 *:shrink-0"
 		>
 			{#if formReady && !isEditingProfile}
 				{@render profileSection()}
@@ -1105,10 +1105,10 @@
 		{/if}
 		{@render totalCost()}
 
-		<!-- Fixierte Aktionsleiste am unteren Rand. -->
+		<!-- Fixierte Aktionsleiste am unteren Rand, bei sichtbarem Installationshinweis direkt darüber. -->
 		<div
 			bind:clientHeight={actionBarHeight}
-			class="fixed inset-x-0 bottom-0 z-30 border-t-hairline border-bar-hairline bar-material pt-3 pb-bar-bottom"
+			class="fixed inset-x-0 bottom-(--install-banner-height) z-30 border-t-hairline border-bar-hairline bar-material pt-3 pb-bar-bottom"
 		>
 			<div class="page-container">
 				{@render actions()}
