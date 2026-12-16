@@ -24,6 +24,7 @@
 	let entries = $state<HistoryEntry[]>([]);
 	let loaded = $state(false);
 	let loadFailed = $state(false);
+	let retrying = $state(false);
 	let viewerTarget = $state<{ entryId: string; index: number } | null>(null);
 	let viewerOrigin = $state<HTMLElement | null>(null);
 	let entryToDelete = $state<HistoryEntry | null>(null);
@@ -52,6 +53,8 @@
 			);
 		}
 		loaded = true;
+		// Auch ein Import nach einem gescheiterten ersten Laden behebt den Fehlerzustand.
+		loadFailed = false;
 	};
 
 	/**
@@ -59,7 +62,6 @@
 	 * die Seite das, statt beim Laden stehen zu bleiben; „Sicherung & Abgleich“ bleibt erreichbar.
 	 */
 	const loadInitialEntries = async () => {
-		loadFailed = false;
 		try {
 			await loadEntries();
 		} catch (error) {
@@ -75,12 +77,16 @@
 	let mainElement = $state<HTMLElement>();
 
 	/**
-	 * Lädt nach einem Fehler erneut. Währenddessen steht „Historie wird geladen…“ statt einer leeren
-	 * Liste; danach landet der Fokus auf der Seite, weil der Button mit dem Fehler verschwindet.
+	 * Lädt nach einem Fehler erneut. Fehlermeldung, Button und „Sicherung & Abgleich“ bleiben dabei
+	 * stehen, der Button ist gesperrt. Klappt es, verschwindet der Button mit dem Fokus, der Fokus
+	 * landet dann auf der Seite.
 	 */
 	const retryLoad = async () => {
-		loaded = false;
+		if (retrying) return;
+		retrying = true;
 		await loadInitialEntries();
+		retrying = false;
+		if (loadFailed) return;
 		await tick();
 		mainElement?.focus();
 	};
@@ -173,9 +179,22 @@
 	{#if !loaded}
 		<p role="status" class="text-ink-muted">Historie wird geladen…</p>
 	{:else if loadFailed}
-		<div role="alert" class="flex flex-col items-start gap-2">
-			<p class="font-medium text-error-fg">Die Historie konnte nicht geladen werden.</p>
-			<button type="button" onclick={retryLoad} class={buttonSecondary}> Erneut versuchen </button>
+		<div class="flex flex-col items-start gap-2">
+			<p role="alert" class="font-medium text-error-fg">
+				Die Historie konnte nicht geladen werden.
+			</p>
+			<button
+				type="button"
+				onclick={retryLoad}
+				aria-disabled={retrying}
+				aria-describedby={retrying ? 'history-retry-status' : undefined}
+				class="{buttonSecondary} aria-disabled:cursor-not-allowed aria-disabled:border-border aria-disabled:font-normal aria-disabled:text-ink-muted"
+			>
+				Erneut versuchen
+			</button>
+			{#if retrying}
+				<p id="history-retry-status" role="status" class="text-ink-muted">Historie wird geladen…</p>
+			{/if}
 		</div>
 	{:else if entries.length === 0}
 		<p role="status" class="text-ink-muted">Noch keine Anzeigen versendet.</p>
