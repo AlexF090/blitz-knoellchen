@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 import { appMode } from '#lib/appMode.svelte.ts';
+import '../../routes/layout.css';
 import PageHeader from './PageHeader.svelte';
 
 afterEach(() => {
@@ -19,13 +20,17 @@ describe('PageHeader', () => {
 	});
 
 	it('richtet die Kopfleiste an der Formular- oder an der Lesespalte aus', async () => {
+		// Ab lg ist die Formularspalte breiter als die Lesespalte; bei 1400 px unterscheiden sich beide.
+		await page.viewport(1400, 900);
+		const measureWidth = () =>
+			document.querySelector('header > div')?.getBoundingClientRect().width;
+
 		const formHeader = await render(PageHeader, {
 			linkHref: '/historie',
 			linkLabel: 'Historie',
 			linkIcon: 'history'
 		});
-		const headerContent = () => document.querySelector('header > div');
-		expect(headerContent()?.classList.contains('page-container')).toBe(true);
+		const formWidth = measureWidth();
 		await formHeader.unmount();
 
 		await render(PageHeader, {
@@ -34,8 +39,10 @@ describe('PageHeader', () => {
 			linkIcon: 'history',
 			contentWidth: 'reading'
 		});
-		expect(headerContent()?.classList.contains('reading-container')).toBe(true);
-		expect(headerContent()?.classList.contains('page-container')).toBe(false);
+		const readingWidth = measureWidth();
+
+		expect(readingWidth).toBe(680);
+		expect(formWidth).toBe(1180);
 	});
 
 	it('sperrt das Modus-Badge, bis der Modus geladen ist', async () => {
