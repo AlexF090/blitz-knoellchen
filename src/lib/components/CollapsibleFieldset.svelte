@@ -7,7 +7,7 @@
 	import type { Snippet } from 'svelte';
 	import { readErrorReveal } from './errorReveal.ts';
 	import { transitionDuration } from '#lib/motion/reducedMotion.ts';
-	import { requiredMark } from '#lib/ui/inputStyles.ts';
+	import RequiredMark from './RequiredMark.svelte';
 	import { ChevronDown } from '@lucide/svelte';
 
 	interface Props {
@@ -108,11 +108,7 @@
 			class="flex min-h-12 w-full items-center justify-between gap-3 px-4 py-3 text-left text-lg font-semibold text-ink hover:bg-pressed active:bg-pressed"
 		>
 			<span>
-				{legend}{#if required}&nbsp;<span class={requiredMark} aria-hidden="true">*</span><span
-						class="sr-only"
-					>
-						(Pflichtfeld)
-					</span>{/if}
+				{legend}{#if required}&nbsp;<RequiredMark />{/if}
 			</span>
 			<ChevronDown
 				class="size-5 shrink-0 text-ink-muted transition-transform motion-reduce:transition-none {open

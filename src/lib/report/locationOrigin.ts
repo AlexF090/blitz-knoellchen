@@ -38,3 +38,37 @@ export const deriveLocationOrigin = (
 			sameText(vehicle.locationCity, address?.city)
 	};
 };
+
+/** Zustand, aus dem sich ergibt, ob der Tatort-Block von selbst zuklappt. */
+export interface AutoCollapseInput {
+	/** Die Angaben sind jetzt vollständig und stammen aus dem Foto. */
+	isCompleteFromPhotoNow: boolean;
+	/** Die Angaben waren beim vorigen Stand schon vollständig aus dem Foto. */
+	wasCompleteFromPhoto: boolean;
+	/** Der Block hat noch nicht von selbst zugeklappt und war beim Aufbau offen. */
+	mayAutoCollapse: boolean;
+	/** Der Fokus steht in einem Feld des Blocks. */
+	hasFocusInside: boolean;
+}
+
+/** Ergebnis der Zuklapp-Entscheidung. */
+export interface AutoCollapseDecision {
+	/** Der Block soll jetzt zuklappen. */
+	collapse: boolean;
+	/** Die einmalige Gelegenheit zum Zuklappen ist verbraucht. */
+	consumeOpportunity: boolean;
+}
+
+/**
+ * Entscheidet, ob der Tatort-Block zuklappt, weil das Foto die Angaben erst nach dem Einblenden
+ * vollständig übernommen hat. Der Wechsel auf „vollständig“ verbraucht die einmalige Gelegenheit
+ * auch dann, wenn der Fokus das Zuklappen verhindert: Sonst klappte der Block später unter der
+ * Eingabe weg.
+ */
+export const decideLocationAutoCollapse = (input: AutoCollapseInput): AutoCollapseDecision => {
+	const becameComplete = input.isCompleteFromPhotoNow && !input.wasCompleteFromPhoto;
+	if (!becameComplete || !input.mayAutoCollapse) {
+		return { collapse: false, consumeOpportunity: false };
+	}
+	return { collapse: !input.hasFocusInside, consumeOpportunity: true };
+};

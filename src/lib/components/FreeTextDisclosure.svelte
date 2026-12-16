@@ -6,7 +6,8 @@
 	 * bzw. der Grund der Sperre muss sichtbar sein.
 	 */
 	import FieldError from './FieldError.svelte';
-	import { labelBase, requiredMark } from '#lib/ui/inputStyles.ts';
+	import RequiredMark from './RequiredMark.svelte';
+	import { labelBase } from '#lib/ui/inputStyles.ts';
 	import { ariaFieldProps } from '#lib/validation/ariaField.ts';
 	import { ChevronDown } from '@lucide/svelte';
 	import { MediaQuery } from 'svelte/reactivity';
@@ -96,11 +97,7 @@
 			: 'mt-4 group-inset p-4'}
 	>
 		<label id="{id}-label" for={id} class={labelBase}>
-			{label}{#if required}&nbsp;<span class={requiredMark} aria-hidden="true">*</span><span
-					class="sr-only"
-				>
-					(Pflichtfeld)
-				</span>{/if}
+			{label}{#if required}&nbsp;<RequiredMark />{/if}
 		</label>
 		{#if hint}<p id="{id}-hint" class="mt-1 text-base text-ink-muted">{hint}</p>{/if}
 		<div class="mt-1.5">{@render field()}</div>

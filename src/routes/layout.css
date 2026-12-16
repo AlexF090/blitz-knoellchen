@@ -15,6 +15,10 @@
 	   Island, Querformat). */
 	--spacing-viewer-top: calc(0.75rem + env(safe-area-inset-top, 0px));
 	--spacing-viewer-right: calc(0.75rem + env(safe-area-inset-right, 0px));
+	/* Höhe der fixierten Kopfleiste (`min-h-14` in PageHeader.svelte plus 0,5 px Rand, auf 3,5 rem
+	   gerundet) plus 1 rem Luft; Grundlage für die mitlaufende Zusammenfassung und
+	   `scroll-padding-top`. */
+	--spacing-header: 4.5rem;
 
 	/* Marke / Akzent: iOS-Blau. primary-500 (Rahmen) und primary-600 (Text, Links, Fokusring) sind
 	   derselbe Ton: auf surface 9.22:1, auf grouped-background 8.33:1, auf surface-sunken 7.73:1. */
@@ -281,7 +285,7 @@ html {
 	color-scheme: light dark;
 	/* Sprungziele und fokussierte Felder landen nicht unter dem fixierten Kopf oder der
 	   Aktionsleiste (SC 2.4.11). --bar-height setzt die Aktionsleiste selbst. */
-	scroll-padding-top: 4.75rem;
+	scroll-padding-top: calc(var(--spacing-header) + 0.25rem);
 	scroll-padding-bottom: calc(var(--bar-height, 0px) + 1rem);
 }
 

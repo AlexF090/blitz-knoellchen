@@ -28,7 +28,7 @@
 	} from '#lib/photo/pixelateSteps.ts';
 	import { restorePhotoOriginal, toPixelatedPhoto } from '#lib/photo/photoOriginal.ts';
 	import { buildVehicleSummaryRows } from '#lib/report/vehicleSummary.ts';
-	import { requiredMark } from '#lib/ui/inputStyles.ts';
+	import RequiredMark from './RequiredMark.svelte';
 	import { buttonDestructive, buttonSecondary, rowAction } from '#lib/ui/buttonStyles.ts';
 	import { onEnterKey } from '#lib/ui/onEnterKey.ts';
 	import type {
@@ -389,11 +389,7 @@
 				<p class="section-header">
 					Fotos mit diesem Fahrzeug
 					<span class="whitespace-nowrap">
-						(max. {maxPhotos}) <span class={requiredMark} aria-hidden="true">*</span><span
-							class="sr-only"
-						>
-							(Pflichtfeld)
-						</span>
+						(max. {maxPhotos}) <RequiredMark />
 					</span>
 				</p>
 				<div class="group-inset p-4">

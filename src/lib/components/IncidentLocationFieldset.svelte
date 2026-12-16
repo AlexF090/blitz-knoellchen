@@ -9,7 +9,7 @@
 	import { triggerHaptic } from '#lib/haptics/vibrate.ts';
 	import { fieldErrorBase } from '#lib/ui/inputStyles.ts';
 	import type { PhotoEntry, VehicleEntry, VehicleErrors } from '#lib/validation/formSchema.ts';
-	import { deriveLocationOrigin } from '#lib/report/locationOrigin.ts';
+	import { decideLocationAutoCollapse, deriveLocationOrigin } from '#lib/report/locationOrigin.ts';
 	import { validateVehicleFields } from '#lib/validation/formSchema.ts';
 	import { buildLocationSummary } from '#lib/report/vehicleSummary.ts';
 	import AddressAutocomplete from './AddressAutocomplete.svelte';
@@ -60,13 +60,15 @@
 	// Blocks, bleibt er offen, sonst verschwände das Feld unter der Eingabe.
 	$effect(() => {
 		const now = isCompleteFromPhoto;
-		if (now && !wasCompleteFromPhoto && mayAutoCollapse) {
-			const hasFocusInside = document
-				.getElementById(`location-${vehicle.id}`)
-				?.contains(document.activeElement);
-			if (!hasFocusInside) open = false;
-			mayAutoCollapse = false;
-		}
+		const decision = decideLocationAutoCollapse({
+			isCompleteFromPhotoNow: now,
+			wasCompleteFromPhoto,
+			mayAutoCollapse,
+			hasFocusInside:
+				document.getElementById(`location-${vehicle.id}`)?.contains(document.activeElement) ?? false
+		});
+		if (decision.collapse) open = false;
+		if (decision.consumeOpportunity) mayAutoCollapse = false;
 		wasCompleteFromPhoto = now;
 	});
 

@@ -8,7 +8,7 @@
 	import type { PhotoQueueProgress } from '#lib/photo/processPhotoQueue.ts';
 	import type { PhotoEntry } from '#lib/validation/formSchema.ts';
 	import { buttonSecondary } from '#lib/ui/buttonStyles.ts';
-	import { requiredMark } from '#lib/ui/inputStyles.ts';
+	import RequiredMark from './RequiredMark.svelte';
 	import FieldError from './FieldError.svelte';
 	import PhotoViewer from './PhotoViewer.svelte';
 	import { ImagePlus, X } from '@lucide/svelte';
@@ -170,9 +170,7 @@
 	ondrop={onDrop}
 >
 	<h2 id="photo-pool-heading" tabindex="-1" class="section-header">
-		Beweisfotos <span class={requiredMark} aria-hidden="true">*</span><span class="sr-only">
-			(Pflichtfeld)
-		</span>
+		Beweisfotos <RequiredMark />
 	</h2>
 	<!-- Ein Fehler rahmt die Gruppe zusätzlich zur Meldung, damit er auch beim Überfliegen auffällt. -->
 	<div

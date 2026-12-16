@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createEmptyVehicle } from '#lib/validation/emptyForm.ts';
 import type { PhotoEntry, VehicleEntry } from '#lib/validation/formSchema.ts';
-import { deriveLocationOrigin } from './locationOrigin.ts';
+import { decideLocationAutoCollapse, deriveLocationOrigin } from './locationOrigin.ts';
 
 const photo = (overrides: Partial<PhotoEntry> = {}): PhotoEntry => ({
 	id: 'photo-1',
@@ -102,5 +102,43 @@ describe('deriveLocationOrigin', () => {
 			photo()
 		);
 		expect(origin.addressFromPhoto).toBe(true);
+	});
+});
+
+describe('decideLocationAutoCollapse', () => {
+	const input = {
+		isCompleteFromPhotoNow: true,
+		wasCompleteFromPhoto: false,
+		mayAutoCollapse: true,
+		hasFocusInside: false
+	};
+
+	it('klappt zu, wenn das Foto die Angaben nachträglich vollständig übernimmt', () => {
+		expect(decideLocationAutoCollapse(input)).toEqual({
+			collapse: true,
+			consumeOpportunity: true
+		});
+	});
+
+	it('lässt den Block offen, solange der Fokus darin steht, und verbraucht die Gelegenheit', () => {
+		expect(decideLocationAutoCollapse({ ...input, hasFocusInside: true })).toEqual({
+			collapse: false,
+			consumeOpportunity: true
+		});
+	});
+
+	it('tut nichts, wenn die Angaben nicht neu vollständig wurden', () => {
+		const unchanged = { collapse: false, consumeOpportunity: false };
+		expect(decideLocationAutoCollapse({ ...input, wasCompleteFromPhoto: true })).toEqual(unchanged);
+		expect(decideLocationAutoCollapse({ ...input, isCompleteFromPhotoNow: false })).toEqual(
+			unchanged
+		);
+	});
+
+	it('tut nichts, wenn die Gelegenheit schon verbraucht ist', () => {
+		expect(decideLocationAutoCollapse({ ...input, mayAutoCollapse: false })).toEqual({
+			collapse: false,
+			consumeOpportunity: false
+		});
 	});
 });
