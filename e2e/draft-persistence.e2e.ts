@@ -145,10 +145,10 @@ test('Verwerfen mit Bestätigung leert das Formular und der Hinweis kommt nicht 
 
 	await expect(page.getByRole('region', { name: 'Entwurf fortsetzen?' })).toHaveCount(0);
 	await expect(page.getByLabel('Kennzeichen')).toHaveCount(0);
-	await expect(page.getByRole('button', { name: '+ Weiteres Fahrzeug hinzufügen' })).toBeVisible();
+	await expect(page.getByRole('region', { name: /Beweisfotos/ })).toBeVisible();
 
 	await page.reload();
-	await expect(page.getByRole('button', { name: '+ Weiteres Fahrzeug hinzufügen' })).toBeVisible();
+	await expect(page.getByRole('region', { name: /Beweisfotos/ })).toBeVisible();
 	await expect(page.getByRole('region', { name: 'Entwurf fortsetzen?' })).toHaveCount(0);
 });
 

@@ -492,52 +492,58 @@
 				optionHints={fineHints.incidentTypes}
 			/>
 
-			<CheckboxGroupFieldset
-				legend="Ausmaß der Behinderung"
-				hint="Optional (Mehrfachauswahl möglich)"
-				initiallyCollapsed
-				options={IMPAIRMENT_OPTIONS}
-				icons={IMPAIRMENT_ICONS}
-				bind:selectedIds={vehicle.impairmentIds}
-				idPrefix="impairmentIds-{vehicle.id}"
-				error={errors?.impairmentIds}
-				optionHints={fineHints.impairments}
-			/>
-
-			<CheckboxGroupFieldset
-				legend="Gefährdete Personen"
-				hint="Optional (Mehrfachauswahl möglich)"
-				notice={ENDANGERMENT_NOTICE}
-				initiallyCollapsed
-				options={ENDANGERED_PERSON_OPTIONS}
-				icons={ENDANGERED_PERSON_ICONS}
-				bind:selectedIds={vehicle.endangeredPersonIds}
-				idPrefix="endangeredPersonIds-{vehicle.id}"
-				error={errors?.endangeredPersonIds}
-				optionHints={fineHints.endangeredPersons}
-				hasFooterError={Boolean(shownEndangeredPersonsNoteError)}
+			<!-- Ab lg stehen die beiden optionalen Gruppen zugeklappt nebeneinander; sobald eine aufgeht,
+			     bekommt sie wieder die volle Breite. -->
+			<div
+				class="lg:grid lg:grid-cols-2 lg:items-start lg:gap-x-4 lg:has-[[aria-expanded=true]]:grid-cols-1"
 			>
-				{#snippet footer()}
-					<!-- Pflicht, sobald eine Personengruppe gewählt ist; ohne Auswahl gesperrt. Der Text
+				<CheckboxGroupFieldset
+					legend="Ausmaß der Behinderung"
+					hint="Optional (Mehrfachauswahl möglich)"
+					initiallyCollapsed
+					options={IMPAIRMENT_OPTIONS}
+					icons={IMPAIRMENT_ICONS}
+					bind:selectedIds={vehicle.impairmentIds}
+					idPrefix="impairmentIds-{vehicle.id}"
+					error={errors?.impairmentIds}
+					optionHints={fineHints.impairments}
+				/>
+
+				<CheckboxGroupFieldset
+					legend="Gefährdete Personen"
+					hint="Optional (Mehrfachauswahl möglich)"
+					notice={ENDANGERMENT_NOTICE}
+					initiallyCollapsed
+					options={ENDANGERED_PERSON_OPTIONS}
+					icons={ENDANGERED_PERSON_ICONS}
+					bind:selectedIds={vehicle.endangeredPersonIds}
+					idPrefix="endangeredPersonIds-{vehicle.id}"
+					error={errors?.endangeredPersonIds}
+					optionHints={fineHints.endangeredPersons}
+					hasFooterError={Boolean(shownEndangeredPersonsNoteError)}
+				>
+					{#snippet footer()}
+						<!-- Pflicht, sobald eine Personengruppe gewählt ist; ohne Auswahl gesperrt. Der Text
 					     bleibt beim Abwählen stehen, geht aber nicht in die Anzeige
 					     (effectiveEndangeredPersonsNote). -->
-					<FreeTextDisclosure
-						id="endangeredPersonsNote-{vehicle.id}"
-						label={hasEndangeredPersons
-							? 'Weitere Angaben zu gefährdeten Personen'
-							: 'Weitere Angaben zu gefährdeten Personen (optional)'}
-						maxlength={MAX_FREE_TEXT_LENGTH}
-						bind:value={vehicle.endangeredPersonsNote}
-						error={shownEndangeredPersonsNoteError}
-						required={hasEndangeredPersons}
-						disabled={!hasEndangeredPersons}
-						hint={hasEndangeredPersons
-							? 'Beschreibe kurz, wer gefährdet wurde und wie.'
-							: 'Erst eine Personengruppe auswählen'}
-						embedded
-					/>
-				{/snippet}
-			</CheckboxGroupFieldset>
+						<FreeTextDisclosure
+							id="endangeredPersonsNote-{vehicle.id}"
+							label={hasEndangeredPersons
+								? 'Weitere Angaben zu gefährdeten Personen'
+								: 'Weitere Angaben zu gefährdeten Personen (optional)'}
+							maxlength={MAX_FREE_TEXT_LENGTH}
+							bind:value={vehicle.endangeredPersonsNote}
+							error={shownEndangeredPersonsNoteError}
+							required={hasEndangeredPersons}
+							disabled={!hasEndangeredPersons}
+							hint={hasEndangeredPersons
+								? 'Beschreibe kurz, wer gefährdet wurde und wie.'
+								: 'Erst eine Personengruppe auswählen'}
+							embedded
+						/>
+					{/snippet}
+				</CheckboxGroupFieldset>
+			</div>
 
 			<FreeTextDisclosure
 				id="notes-{vehicle.id}"
