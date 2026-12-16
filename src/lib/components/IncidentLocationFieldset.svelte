@@ -50,12 +50,20 @@
 	let open = $state(!isLocationComplete);
 	// svelte-ignore state_referenced_locally
 	let wasCompleteFromPhoto = isCompleteFromPhoto;
+	// Startet der Block zugeklappt, gab es nichts mehr automatisch zuzuklappen.
+	// svelte-ignore state_referenced_locally
+	let hasAutoCollapsed = !open;
 
 	// Übernimmt das Foto die Angaben erst nach dem Einblenden (EXIF und Geocoding laufen
-	// asynchron), klappt der Block zu — die Kompaktzeile zeigt dann, was übernommen wurde.
+	// asynchron), klappt der Block zu — die Kompaktzeile zeigt dann, was übernommen wurde. Nur
+	// einmal: Hat der Nutzer ihn danach geöffnet, klappt er beim Bearbeiten nicht unter der Eingabe
+	// weg, auch wenn die Angaben wieder vollständig sind.
 	$effect(() => {
 		const now = isCompleteFromPhoto;
-		if (now && !wasCompleteFromPhoto) open = false;
+		if (now && !wasCompleteFromPhoto && !hasAutoCollapsed) {
+			open = false;
+			hasAutoCollapsed = true;
+		}
 		wasCompleteFromPhoto = now;
 	});
 

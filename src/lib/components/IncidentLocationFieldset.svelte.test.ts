@@ -228,6 +228,39 @@ describe('IncidentLocationFieldset', () => {
 		vehicle.time = '18:20';
 		await expect.element(page.getByText('aus Foto')).not.toBeInTheDocument();
 	});
+
+	it('klappt zu, wenn das Foto die Angaben vervollständigt, danach aber nicht mehr von selbst', async () => {
+		const vehicle = $state(makeVehicle('v-13', { date: '2026-03-01', time: '18:15' }));
+		const photo = {
+			id: 'photo-1',
+			blob: new Blob(),
+			fileName: 'foto.jpg',
+			gps: { lat: 50.94, lon: 6.96 },
+			date: '2026-03-01',
+			time: '18:15',
+			resolvedAddress: { street: 'Domkloster', houseNumber: '4', postcode: '50667', city: 'Köln' }
+		};
+		await render(IncidentLocationFieldset, { vehicle, photo });
+		const toggle = page.getByRole('button', { name: /^Tatort/ });
+		await expect.element(toggle).toHaveAttribute('aria-expanded', 'true');
+
+		// Geocoding liefert die Adresse nach: Der Block klappt zur Kompaktzeile zu.
+		Object.assign(vehicle, {
+			locationStreet: 'Domkloster',
+			locationHouseNumber: '4',
+			locationPostcode: '50667',
+			locationCity: 'Köln'
+		});
+		await expect.element(toggle).toHaveAttribute('aria-expanded', 'false');
+
+		// Wieder geöffnet und bearbeitet, bleibt er offen, auch wenn die Angaben erneut
+		// vollständig aus dem Foto stammen.
+		await userEvent.click(toggle);
+		await userEvent.fill(page.getByLabelText('PLZ'), '12');
+		await userEvent.fill(page.getByLabelText('PLZ'), '50667');
+		await expect.element(page.getByLabelText('PLZ')).toHaveValue('50667');
+		await expect.element(toggle).toHaveAttribute('aria-expanded', 'true');
+	});
 });
 
 describe('IncidentLocationFieldset Gültig-Zustand', () => {
