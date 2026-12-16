@@ -189,13 +189,14 @@ const run = async () => {
 	await page.getByRole('button', { name: 'Speichern' }).click();
 
 	await page.locator('#photo-pool-input').setInputFiles(FIXTURE);
-	await page.locator('[id^="locationStreet-"]').waitFor();
+	// Tatort und Zeit vollständig aus dem Foto: Der Abschnitt klappt zur Kompaktzeile „aus Foto“ zu.
+	await page.getByText('aus Foto').waitFor();
 	await page.getByLabel('Parken auf dem Gehweg').check();
 	await page.getByLabel('Kennzeichen').fill(DEMO_DATA.licensePlate);
 	await page.getByLabel('Fahrzeugart').selectOption('PKW');
 	await page.getByRole('button', { name: 'BMW', exact: true }).click();
 	await page.getByLabel('Farbe').fill(DEMO_DATA.color);
-	await page.locator('[id^="locationCity-"]').blur();
+	await page.getByLabel('Farbe').blur();
 	// Kernaussage des Bildes: das Foto liegt im Pool, und Tatort/Datum darunter sind bereits
 	// aus dessen EXIF-Daten befüllt.
 	await shot('02-vorgang-ausgefuellt', page.getByRole('heading', { name: 'Beweisfotos' }));

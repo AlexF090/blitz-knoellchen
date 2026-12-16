@@ -1977,4 +1977,54 @@ describe('ReportForm – Verpixeln', () => {
 			[saved.photos[0].id]
 		]);
 	});
+
+	describe('auf Desktop', () => {
+		afterEach(async () => {
+			await page.viewport(414, 896);
+		});
+
+		const renderTwoVehicles = async () => {
+			await page.viewport(1280, 900);
+			setDefaultMocks();
+			mockedGetProfile.mockResolvedValue(validProfile);
+			mockDraft({
+				vehicles: [makeVehicle(), makeVehicle({ id: 'veh-2', licensePlate: '' })],
+				photos: [makePhoto('photo-1')]
+			});
+			await renderForm();
+			await resumeDraft();
+		};
+
+		it('zeigt die Vorfälle mit ihrem Stand in der Seitenleiste', async () => {
+			await renderTwoVehicles();
+
+			const overview = page.getByRole('region', { name: 'Vorfälle' });
+			await expect
+				.element(overview.getByRole('button', { name: /Vorfall 1/ }))
+				.toMatchTextContent(/K-AA1111.*vollständig/);
+			await expect
+				.element(overview.getByRole('button', { name: /Vorfall 2/ }))
+				.toMatchTextContent(/ohne Kennzeichen.*fehlt/);
+		});
+
+		it('springt aus der Übersicht zur ersten fehlenden Angabe oder zum Vorfall', async () => {
+			await renderTwoVehicles();
+			const overview = page.getByRole('region', { name: 'Vorfälle' });
+
+			await userEvent.click(overview.getByRole('button', { name: /Vorfall 2/ }));
+			await expect.element(page.getByLabelText('Kennzeichen').nth(1)).toHaveFocus();
+
+			await userEvent.click(overview.getByRole('button', { name: /Vorfall 1/ }));
+			expect(document.activeElement?.id).toBe('vehicle-block-veh-1');
+		});
+
+		it('legt die Aktionsleiste in die Seitenleiste statt über den Seitenrand', async () => {
+			await renderTwoVehicles();
+
+			const submit = page.getByRole('button', { name: 'Absenden' });
+			await expect.element(submit).toBeVisible();
+			expect(submit.element().closest('.fixed')).toBeNull();
+			expect(document.documentElement.style.getPropertyValue('--bar-height')).toBe('0px');
+		});
+	});
 });

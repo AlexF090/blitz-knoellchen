@@ -826,6 +826,36 @@ die Eingabefelder sind dann nicht im DOM. Ein Validierungsfehler klappt den Absc
 die Fokussierung des ersten Fehlers (`fieldOrder.ts`) ein Ziel hat. Die Freitextfelder klappen nur
 auf Mobile (`FreeTextDisclosure`); ab `sm` sind sie immer offen.
 
+### Desktop-Layout: Seitenleiste ab `lg`
+
+Ab dem Breakpoint `lg` (64rem) steht das Formular in zwei Spalten. Links liegt eine sticky
+Seitenleiste mit 22.5rem Breite: Deine Angaben, Beweisfotos, die Übersicht der Vorfälle
+(`VehicleOverview.svelte`), „+ Weiteres Fahrzeug hinzufügen“, die Gesamtkosten und die
+Aktionen. Rechts stehen Fehlerübersicht, Meldungen und die Vorfälle. Die Übersicht zeigt je
+Vorfall Kennzeichen und Stand aus `listVehicleOverview` (`src/lib/validation/missingFields.ts`);
+ein Klick springt zur ersten fehlenden Angabe oder, wenn der Vorfall vollständig ist, zum Vorfall
+selbst.
+
+`ReportForm` rendert je nach `MediaQuery` genau eine der beiden Anordnungen; die Blöcke sind
+Snippets und stehen so nur einmal im Code. Eine reine CSS-Umordnung hätte die DOM-Reihenfolge
+(und damit die Tab-Reihenfolge) von der sichtbaren Reihenfolge entkoppelt, weil Aktionen und
+„+ Weiteres Fahrzeug“ auf Mobile unter den Vorfällen, auf Desktop daneben stehen. Der Preis: Beim
+Wechsel über den Breakpoint (z. B. Tablet drehen) werden die Vorfälle neu gemountet; die
+Eingaben liegen im Formularzustand und bleiben erhalten, nur der lokale UI-Zustand wie
+aufgeklappte Abschnitte setzt sich zurück.
+
+Die Seitenleiste scrollt bei wenig Höhe in sich. Ihre Höhe ist auf `100dvh - 10rem` begrenzt,
+also auf den Platz unter Kopfleiste und Seitentitel, damit die Aktionen auch ganz oben auf der
+Seite im Bild sind. Die Aktionen kleben sticky am unteren Rand der Seitenleiste; ein
+`scroll-padding-bottom` in ihrer Höhe hält angesprungene Elemente darüber sichtbar. Auf Mobile
+ist die Aktionsleiste fixiert und meldet ihre Höhe über `--bar-height` an die Seite, auf Desktop
+ist `--bar-height` 0.
+
+Hover-Zustände brauchen keine eigene Abfrage: Tailwind 4 setzt `hover:` nur unter
+`@media (hover: hover)` um, Touch-Geräte behalten so keinen hängenden Hover-Zustand. Die
+Feldbreiten begrenzt die Inhaltsspalte selbst (höchstens etwa 45rem, wie die einspaltige Ansicht
+ab `sm`).
+
 ### Versionsnummer: einzige Quelle der Wahrheit ist `package.json`
 
 Die in der App angezeigte Versionsnummer (site-weiter Footer, `src/lib/components/

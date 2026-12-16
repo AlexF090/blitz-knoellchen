@@ -42,7 +42,12 @@
 	} from '#lib/ui/buttonStyles.ts';
 	import { createEmptyForm, createEmptyVehicle } from '#lib/validation/emptyForm.ts';
 	import { findFirstErrorTarget, type ErrorTarget } from '#lib/validation/fieldOrder.ts';
-	import { formatMissingCount, listFormIssues } from '#lib/validation/missingFields.ts';
+	import {
+		formatMissingCount,
+		listFormIssues,
+		listVehicleOverview,
+		type VehicleOverviewEntry
+	} from '#lib/validation/missingFields.ts';
 	import { ChevronRight, TriangleAlert } from '@lucide/svelte';
 	import {
 		isFormValid,
@@ -55,6 +60,7 @@
 		type VehicleEntry
 	} from '#lib/validation/formSchema.ts';
 	import { tick } from 'svelte';
+	import { MediaQuery } from 'svelte/reactivity';
 	import { fly } from 'svelte/transition';
 	import ConfirmDialog from './ConfirmDialog.svelte';
 	import ErrorSummary from './ErrorSummary.svelte';
@@ -64,6 +70,7 @@
 	import PhotoPool from './PhotoPool.svelte';
 	import ProfileCard from './ProfileCard.svelte';
 	import VehicleBlock from './VehicleBlock.svelte';
+	import VehicleOverview from './VehicleOverview.svelte';
 
 	interface Props {
 		demoRecipientEmail: string;
@@ -151,11 +158,26 @@
 	/** Nach einem Absende-Versuch mit Fehlern erscheint die Fehlerübersicht. */
 	let submitAttempted = $state(false);
 
+	/** Stand je Vorfall für die Übersicht der Desktop-Seitenleiste. */
+	const vehicleOverview = $derived(
+		formReady ? listVehicleOverview(validateReportForm(form), form.vehicles) : []
+	);
+
+	// Entspricht dem Tailwind-Breakpoint `lg`: Ab dort stehen Angaben, Fotos, Übersicht und Aktionen
+	// in einer Seitenleiste neben den Vorfällen. Es wird immer nur eine Anordnung gerendert, damit
+	// jedes Element einmal im DOM steht und die Tab-Reihenfolge der sichtbaren Reihenfolge folgt.
+	const isDesktop = new MediaQuery('min-width: 64rem');
+
 	// Die fixierte Aktionsleiste meldet ihre Höhe an die Seite: body-Padding hält Inhalt und Footer
-	// darüber frei, scroll-padding-bottom hält fokussierte Felder sichtbar (beides layout.css).
+	// darüber frei, scroll-padding-bottom hält fokussierte Felder sichtbar (beides layout.css). In
+	// der Seitenleiste liegt sie im Fluss und braucht keinen Platz am Seitenende.
 	let actionBarHeight = $state(0);
+	// In der Seitenleiste liegt die Leiste sticky über deren unterem Rand; scroll-padding in gleicher
+	// Höhe hält fokussierte oder angesprungene Elemente der Seitenleiste darüber sichtbar.
+	let sidebarActionsHeight = $state(0);
 	$effect(() => {
-		document.documentElement.style.setProperty('--bar-height', `${actionBarHeight}px`);
+		const height = isDesktop.current ? 0 : actionBarHeight;
+		document.documentElement.style.setProperty('--bar-height', `${height}px`);
 		return () => document.documentElement.style.removeProperty('--bar-height');
 	});
 
@@ -657,6 +679,14 @@
 		}
 	};
 
+	/** Springt aus der Übersicht zur ersten fehlenden Angabe eines Vorfalls oder zum Vorfall selbst. */
+	const jumpToVehicle = (entry: VehicleOverviewEntry) => {
+		if (entry.firstIssue) return focusErrorTarget(entry.firstIssue);
+		const block = document.getElementById(`vehicle-block-${entry.vehicleId}`);
+		block?.focus({ preventScroll: true });
+		block?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+	};
+
 	/**
 	 * Validiert das Formular und öffnet die Rückfrage vor dem Versand. Erfolgreiche Fahrzeuge
 	 * fallen nach dem Versand aus dem Formular, fehlgeschlagene bleiben für einen erneuten
@@ -741,12 +771,7 @@
 	};
 </script>
 
-<!-- novalidate: Die Prüfung übernimmt validateReportForm mit eigenen Meldungen und Sprungzielen;
-     die Browser-Blasen würden sonst vor der eigenen Fehlerführung erscheinen. -->
-<form onsubmit={onSubmit} novalidate class="flex flex-col gap-7">
-	{#if submitAttempted && formIssues.length > 0}
-		<ErrorSummary issues={formIssues} onJump={focusErrorTarget} />
-	{/if}
+{#snippet alerts()}
 	{#if sendError}
 		<p
 			role="alert"
@@ -769,7 +794,9 @@
 			erneut zu versuchen.
 		</p>
 	{/if}
+{/snippet}
 
+{#snippet profileSection()}
 	{#if !formReady}
 		<div class="mt-7 group-inset p-4">
 			<p role="status" class="sr-only">Formular wird geladen…</p>
@@ -791,154 +818,224 @@
 			onPersist={saveProfileFields}
 		/>
 	{/if}
+{/snippet}
 
-	{#if pendingDraft}
-		{@const draft = pendingDraft}
-		<DraftResumeBanner
-			savedAt={draft.savedAt}
-			vehicleCount={draft.vehicles.length}
-			photoCount={draft.photos.length}
-			onResume={() => resumeDraft(draft)}
-			onDiscard={openDiscardDialog}
+{#snippet draftBanner(draft: LoadedDraft)}
+	<DraftResumeBanner
+		savedAt={draft.savedAt}
+		vehicleCount={draft.vehicles.length}
+		photoCount={draft.photos.length}
+		onResume={() => resumeDraft(draft)}
+		onDiscard={openDiscardDialog}
+	/>
+{/snippet}
+
+{#snippet photosSection()}
+	<div bind:this={photosCardElement}>
+		<PhotoPool
+			photos={form.photos}
+			{usageCounts}
+			error={errors.photos}
+			processingError={photoProcessingError}
+			progress={photoProgress}
+			maxPhotosPerVehicle={MAX_PHOTOS_PER_VEHICLE}
+			{onAddFiles}
+			onRemove={onRemovePhoto}
 		/>
-	{:else if formReady}
-		<div bind:this={photosCardElement}>
-			<PhotoPool
-				photos={form.photos}
-				{usageCounts}
-				error={errors.photos}
-				processingError={photoProcessingError}
-				progress={photoProgress}
-				maxPhotosPerVehicle={MAX_PHOTOS_PER_VEHICLE}
-				{onAddFiles}
-				onRemove={onRemovePhoto}
-			/>
-		</div>
+	</div>
+{/snippet}
 
-		<div class="flex flex-col gap-7">
-			<div class="flex flex-col gap-10">
-				{#each form.vehicles as vehicle, index (vehicle.id)}
-					<div id="vehicle-block-{vehicle.id}">
-						<VehicleBlock
-							bind:vehicle={form.vehicles[index]}
-							{index}
-							total={form.vehicles.length}
-							errors={errors.vehicles?.[index]}
-							pool={form.photos}
-							incidentTypes={city.incidentTypes}
-							maxPhotos={MAX_PHOTOS_PER_VEHICLE}
-							geocodeWarning={vehicleGeocodeWarnings[vehicle.id]}
-							profile={{
-								firstName: form.firstName,
-								lastName: form.lastName,
-								addressStreet: form.addressStreet,
-								addressPostcode: form.addressPostcode,
-								addressCity: form.addressCity,
-								email: form.email,
-								phone: form.phone
-							}}
-							{city}
-							{recipientEmail}
-							{historyEntries}
-							{previousReportFinder}
-							bind:open={
-								() => !collapsedVehicles[vehicle.id],
-								(isOpen) => (collapsedVehicles[vehicle.id] = !isOpen)
-							}
-							onRemove={() => removeVehicle(vehicle.id)}
-							onReset={() => resetVehicle(vehicle.id)}
-							onPhotoToggled={(photoId, selected) => {
-								if (selected) startPhotoExifApplication(vehicle, photoId);
-							}}
-							onPhotoReplaced={replacePhoto}
-						/>
-					</div>
-				{/each}
+{#snippet vehicleList()}
+	<div class="flex flex-col gap-10">
+		{#each form.vehicles as vehicle, index (vehicle.id)}
+			<div id="vehicle-block-{vehicle.id}" tabindex="-1" class="outline-none">
+				<VehicleBlock
+					bind:vehicle={form.vehicles[index]}
+					{index}
+					total={form.vehicles.length}
+					errors={errors.vehicles?.[index]}
+					pool={form.photos}
+					incidentTypes={city.incidentTypes}
+					maxPhotos={MAX_PHOTOS_PER_VEHICLE}
+					geocodeWarning={vehicleGeocodeWarnings[vehicle.id]}
+					profile={{
+						firstName: form.firstName,
+						lastName: form.lastName,
+						addressStreet: form.addressStreet,
+						addressPostcode: form.addressPostcode,
+						addressCity: form.addressCity,
+						email: form.email,
+						phone: form.phone
+					}}
+					{city}
+					{recipientEmail}
+					{historyEntries}
+					{previousReportFinder}
+					bind:open={
+						() => !collapsedVehicles[vehicle.id],
+						(isOpen) => (collapsedVehicles[vehicle.id] = !isOpen)
+					}
+					onRemove={() => removeVehicle(vehicle.id)}
+					onReset={() => resetVehicle(vehicle.id)}
+					onPhotoToggled={(photoId, selected) => {
+						if (selected) startPhotoExifApplication(vehicle, photoId);
+					}}
+					onPhotoReplaced={replacePhoto}
+				/>
 			</div>
+		{/each}
+	</div>
+{/snippet}
 
-			<div class="group-inset">
-				<button
-					type="button"
-					onclick={addVehicle}
-					class="group-row w-full text-left text-lg font-semibold text-primary-600 hover:bg-pressed active:bg-pressed"
-				>
-					+ Weiteres Fahrzeug hinzufügen
-				</button>
-			</div>
-		</div>
+{#snippet addVehicleButton()}
+	<div class="group-inset">
+		<button
+			type="button"
+			onclick={addVehicle}
+			class="group-row w-full text-left text-lg font-semibold text-primary-600 hover:bg-pressed active:bg-pressed"
+		>
+			+ Weiteres Fahrzeug hinzufügen
+		</button>
+	</div>
+{/snippet}
+
+{#snippet totalCost()}
+	{#if form.vehicles.length > 1 && vehicleFineEstimates.some(Boolean)}
+		<section aria-labelledby="total-fine-heading" class="mb-4">
+			<h2 id="total-fine-heading" class="section-header">Geschätzte Kosten aller Vorfälle</h2>
+			<FineBreakdown
+				class="group-inset px-4 py-3"
+				estimate={sumFineEstimatesWithFees(vehicleFineEstimates)}
+				fineLabel="Bußgelder"
+			>
+				{#snippet disclaimer()}
+					<a href="{resolve('/faq')}#bussgeld" class="text-base text-ink-muted underline">
+						(ohne Gewähr)
+					</a>
+				{/snippet}
+			</FineBreakdown>
+		</section>
 	{/if}
+{/snippet}
 
-	<div>
-		{#if form.vehicles.length > 1 && vehicleFineEstimates.some(Boolean)}
-			<section aria-labelledby="total-fine-heading" class="mb-4">
-				<h2 id="total-fine-heading" class="section-header">Geschätzte Kosten aller Vorfälle</h2>
-				<FineBreakdown
-					class="group-inset px-4 py-3"
-					estimate={sumFineEstimatesWithFees(vehicleFineEstimates)}
-					fineLabel="Bußgelder"
-				>
-					{#snippet disclaimer()}
-						<a href="{resolve('/faq')}#bussgeld" class="text-base text-ink-muted underline">
-							(ohne Gewähr)
-						</a>
-					{/snippet}
-				</FineBreakdown>
-			</section>
-		{/if}
+<!-- Statuszeile (Sperrgrund oder fehlende Angaben) über den Aktionen. -->
+{#snippet actions()}
+	{#if actionsDisabledReason}
+		<p id="form-actions-disabled-reason" class="mb-2 px-1 text-base text-warning-fg">
+			{actionsDisabledReason}
+		</p>
+	{:else if formIssues.length > 0}
+		<button
+			type="button"
+			id="form-missing-fields"
+			onclick={() => focusErrorTarget(formIssues[0].target)}
+			class="mb-1 flex min-h-11 w-full items-center gap-2 px-1 text-left text-base font-medium text-warning-fg"
+		>
+			<TriangleAlert class="size-4.5 shrink-0" aria-hidden="true" />
+			<span class="flex-1">{formatMissingCount(formIssues.length)}</span>
+			<span class="font-semibold">Anzeigen</span>
+			<ChevronRight class="size-4 shrink-0" aria-hidden="true" />
+			<span class="sr-only">. Zuerst: {formIssues[0].message}</span>
+		</button>
+	{/if}
+	<div class="flex items-center gap-3">
+		<button
+			type="button"
+			onclick={openResetDialog}
+			disabled={!formReady || draftStatus === 'pending' || photoProcessing}
+			aria-describedby={actionsDisabledReason ? 'form-actions-disabled-reason' : undefined}
+			class="flex {buttonTextDestructive} disabled:cursor-not-allowed disabled:opacity-50"
+		>
+			Zurücksetzen
+		</button>
+		<!-- aria-disabled statt disabled: Der Button bleibt fokussierbar und erklärt per
+		     aria-describedby, was fehlt; ein Klick löst die Fehlerführung aus. -->
+		<button
+			type="submit"
+			aria-disabled={isSubmitBlocked || formIssues.length > 0}
+			aria-describedby={actionsDisabledReason
+				? 'form-actions-disabled-reason'
+				: formIssues.length > 0
+					? 'form-missing-fields'
+					: undefined}
+			class="flex flex-1 {buttonPrimary}"
+		>
+			{submitting ? 'Wird gesendet…' : 'Absenden'}
+		</button>
 	</div>
+{/snippet}
 
-	<!-- Fixierte Aktionsleiste: Statuszeile (Sperrgrund oder fehlende Angaben) über den Aktionen. -->
-	<div
-		bind:clientHeight={actionBarHeight}
-		class="fixed inset-x-0 bottom-0 z-30 border-t-[0.5px] border-bar-hairline bar-material pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))]"
+<!-- novalidate: Die Prüfung übernimmt validateReportForm mit eigenen Meldungen und Sprungzielen;
+     die Browser-Blasen würden sonst vor der eigenen Fehlerführung erscheinen. -->
+{#if isDesktop.current}
+	<form
+		onsubmit={onSubmit}
+		novalidate
+		class="grid grid-cols-[22.5rem_minmax(0,1fr)] items-start gap-12"
 	>
-		<div class="page-container">
-			{#if actionsDisabledReason}
-				<p id="form-actions-disabled-reason" class="mb-2 px-1 text-base text-warning-fg">
-					{actionsDisabledReason}
-				</p>
-			{:else if formIssues.length > 0}
-				<button
-					type="button"
-					id="form-missing-fields"
-					onclick={() => focusErrorTarget(formIssues[0].target)}
-					class="mb-1 flex min-h-11 w-full items-center gap-2 px-1 text-left text-base font-medium text-warning-fg"
-				>
-					<TriangleAlert class="size-4.5 shrink-0" aria-hidden="true" />
-					<span class="flex-1">{formatMissingCount(formIssues.length)}</span>
-					<span class="font-semibold">Anzeigen</span>
-					<ChevronRight class="size-4 shrink-0" aria-hidden="true" />
-					<span class="sr-only">. Zuerst: {formIssues[0].message}</span>
-				</button>
+		<!-- Seitenleiste: scrollt bei wenig Höhe in sich; das Padding hält Fokusringe sichtbar. Die
+		     Höhe richtet sich nach der Lage unter Kopfleiste und Seitentitel, damit die Aktionen auch
+		     ganz oben auf der Seite vollständig im Bild sind. -->
+		<div
+			style:scroll-padding-bottom="{sidebarActionsHeight}px"
+			class="sticky top-18 -mx-0.5 flex max-h-[calc(100dvh-10rem)] flex-col gap-7 overflow-y-auto px-0.5 pt-0.5 *:shrink-0"
+		>
+			{@render profileSection()}
+			{#if formReady && !pendingDraft}
+				{@render photosSection()}
+				<VehicleOverview entries={vehicleOverview} onSelect={jumpToVehicle} />
+				{@render addVehicleButton()}
 			{/if}
-			<div class="flex items-center gap-3">
-				<button
-					type="button"
-					onclick={openResetDialog}
-					disabled={!formReady || draftStatus === 'pending' || photoProcessing}
-					aria-describedby={actionsDisabledReason ? 'form-actions-disabled-reason' : undefined}
-					class="flex {buttonTextDestructive} disabled:cursor-not-allowed disabled:opacity-50"
-				>
-					Zurücksetzen
-				</button>
-				<!-- aria-disabled statt disabled: Der Button bleibt fokussierbar und erklärt per
-				     aria-describedby, was fehlt; ein Klick löst die Fehlerführung aus. -->
-				<button
-					type="submit"
-					aria-disabled={isSubmitBlocked || formIssues.length > 0}
-					aria-describedby={actionsDisabledReason
-						? 'form-actions-disabled-reason'
-						: formIssues.length > 0
-							? 'form-missing-fields'
-							: undefined}
-					class="flex flex-1 {buttonPrimary}"
-				>
-					{submitting ? 'Wird gesendet…' : 'Absenden'}
-				</button>
+			{@render totalCost()}
+			<div
+				bind:clientHeight={sidebarActionsHeight}
+				class="sticky bottom-0 mt-auto bg-grouped-background pt-3 pb-4"
+			>
+				{@render actions()}
 			</div>
 		</div>
-	</div>
-</form>
+
+		<div class="flex min-w-0 flex-col gap-7">
+			{#if submitAttempted && formIssues.length > 0}
+				<ErrorSummary issues={formIssues} onJump={focusErrorTarget} />
+			{/if}
+			{@render alerts()}
+			{#if pendingDraft}
+				{@render draftBanner(pendingDraft)}
+			{:else if formReady}
+				{@render vehicleList()}
+			{/if}
+		</div>
+	</form>
+{:else}
+	<form onsubmit={onSubmit} novalidate class="flex flex-col gap-7">
+		{#if submitAttempted && formIssues.length > 0}
+			<ErrorSummary issues={formIssues} onJump={focusErrorTarget} />
+		{/if}
+		{@render alerts()}
+		{@render profileSection()}
+		{#if pendingDraft}
+			{@render draftBanner(pendingDraft)}
+		{:else if formReady}
+			{@render photosSection()}
+			<div class="flex flex-col gap-7">
+				{@render vehicleList()}
+				{@render addVehicleButton()}
+			</div>
+		{/if}
+		{@render totalCost()}
+
+		<!-- Fixierte Aktionsleiste am unteren Rand. -->
+		<div
+			bind:clientHeight={actionBarHeight}
+			class="fixed inset-x-0 bottom-0 z-30 border-t-[0.5px] border-bar-hairline bar-material pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))]"
+		>
+			<div class="page-container">
+				{@render actions()}
+			</div>
+		</div>
+	</form>
+{/if}
 
 <SubmitConfirmDialog
 	bind:dialog={submitConfirmDialog}
