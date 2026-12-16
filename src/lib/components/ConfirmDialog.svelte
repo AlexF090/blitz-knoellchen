@@ -48,9 +48,9 @@
 	{onclose}
 	aria-labelledby={titleId}
 	class="fixed inset-x-0 top-auto bottom-0 mx-auto mb-0 flex max-h-[88dvh] w-full max-w-md flex-col
-		rounded-t-[1.25rem] rounded-b-none bg-surface px-4 pt-5 pb-sheet-bottom text-ink shadow-overlay
+		rounded-t-sheet rounded-b-none bg-surface px-4 pt-5 pb-sheet-bottom text-ink shadow-overlay
 		backdrop:bg-backdrop sm:inset-0 sm:m-auto sm:max-h-[85dvh] sm:w-[90vw] {desktopMaxWidthClass}
-		sm:rounded-[1.25rem] sm:p-6"
+		sm:rounded-sheet sm:p-6"
 >
 	<!-- overscroll-contain: am Ende der Dialog-Liste scrollt sonst die Seite dahinter weiter. -->
 	<div class="overflow-y-auto overscroll-contain">

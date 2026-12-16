@@ -25,7 +25,8 @@
 	--color-ink: oklch(15% 0 0);
 	/* Sekundärtext: auf surface 9.21:1, grouped-background 8.32:1, surface-sunken 7.72:1, pressed 7.27:1. */
 	--color-ink-muted: oklch(40% 0.01 260);
-	/* Nur für dekorative Chevrons neben einem Text, der die Aktion bereits benennt. */
+	/* Nur für dekorative Chevrons neben einem Text, der die Aktion bereits benennt; als Dekoration
+	   ohne Kontrastvorgabe (auf surface 3.64:1, dunkel 2.92:1). */
 	--color-ink-faint: oklch(62% 0.005 260);
 	/* Fläche einer Gruppe (Karte, Zeile, Eingabefeld). */
 	--color-surface: oklch(100% 0 0);
@@ -46,6 +47,7 @@
 	   Kontraste auf dem Niveau von grouped-background. */
 	--color-bar-material: oklch(96.5% 0.004 260 / 0.94);
 	--color-bar-solid: oklch(96.5% 0.004 260);
+	/* Rein dekorative Trennlinie der Leisten, ohne Kontrastvorgabe. */
 	--color-bar-hairline: oklch(15% 0 0 / 0.14);
 
 	/* Status */
@@ -71,7 +73,8 @@
 	--color-destructive-button: var(--color-error-fg);
 	--color-on-primary: oklch(100% 0 0);
 	/* Text und Konturen auf Fotos und Foto-Scrims: Fotos sind in beiden Farbmodi gleich, daher
-	   ohne Dark-Mode-Override. */
+	   ohne Dark-Mode-Override. Auf viewer-stage 20.30:1, auf photo-scrim über einem rein weißen Foto
+	   im ungünstigsten Fall 4.73:1. */
 	--color-on-photo: oklch(100% 0 0);
 	/* Abdunkelnder Grund für Bedienelemente auf Fotos. */
 	--color-photo-scrim: oklch(20% 0 0 / 0.6);
@@ -81,7 +84,7 @@
 	/* Deckender Grund direkt hinter dem Foto in der Kennzeichen-Lightbox: in beiden Farbmodi
 	   dunkel, damit Fotoränder und Verpixelung nicht gegen eine helle Fläche flimmern. */
 	--color-viewer-stage: oklch(12% 0 0);
-	/* Abdunkelung hinter Dialogen. */
+	/* Abdunkelung hinter Dialogen; trägt keinen Text. */
 	--color-backdrop: oklch(15% 0 0 / 0.4);
 
 	/* Radien: Gruppen 12 px, Bedienelemente 10 px, Kapseln voll gerundet. Gruppen liegen flach
@@ -89,6 +92,8 @@
 	--radius-group: 0.75rem;
 	--radius-control: 0.625rem;
 	--radius-pill: 100rem;
+	/* Obere Ecken eines Bottom-Sheets, ab sm alle Ecken des zentrierten Dialogs. */
+	--radius-sheet: 1.25rem;
 	--shadow-overlay: 0 8px 24px oklch(0% 0 0 / 0.12), 0 2px 8px oklch(0% 0 0 / 0.08);
 
 	/* Systemschrift: SF Pro auf Apple-Geräten, sonst die Systemschrift der Plattform. */

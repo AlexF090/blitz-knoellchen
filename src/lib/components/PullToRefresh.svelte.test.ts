@@ -162,6 +162,17 @@ describe('PullToRefresh', () => {
 		expect(mockedReload).not.toHaveBeenCalled();
 	});
 
+	it('setzt im Ruhezustand keinen filter, damit fixierte Kinder am Viewport bleiben', async () => {
+		const { container } = await render(PullToRefresh, { children: childrenSnippet });
+		const target = container.querySelector<HTMLElement>('[role="presentation"]');
+		const contentWrapper = container.querySelector('p')?.parentElement;
+		expect(contentWrapper?.style.filter).toBe('');
+
+		touchStart(target!, 200);
+		touchMove(target!, 300);
+		await expect.poll(() => contentWrapper?.style.filter).toMatch(/^blur\(/);
+	});
+
 	it('rendert die übergebenen children', async () => {
 		const { container } = await render(PullToRefresh, { children: childrenSnippet });
 		expect(container.textContent).toContain('Inhalt');
