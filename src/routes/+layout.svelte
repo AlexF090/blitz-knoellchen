@@ -48,6 +48,13 @@
 	{@html structuredDataElement}
 </svelte:head>
 
+<!-- Erstes fokussierbares Element: springt über Kopfleiste und Modus-Schalter zum Inhalt. -->
+<a
+	href="#main"
+	class="sr-only z-50 rounded-group bg-surface px-4 py-3 font-semibold text-primary-600 ring-2 ring-primary-600 focus:not-sr-only focus:fixed focus:top-2 focus:left-4"
+>
+	Zum Inhalt springen
+</a>
 <PullToRefresh>
 	{@render children()}
 </PullToRefresh>

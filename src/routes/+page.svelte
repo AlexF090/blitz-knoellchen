@@ -21,9 +21,14 @@
 
 <PageHeader linkHref={resolve('/historie')} linkLabel="Historie" linkIcon="history" />
 <main
-	class="mx-auto flex min-h-screen max-w-md flex-col gap-4 p-4 py-4 sm:p-6 md:max-w-3xl md:py-8 lg:max-w-5xl"
+	id="main"
+	tabindex="-1"
+	class="page-container flex min-h-screen flex-col gap-4 pb-8 outline-none"
 >
-	<h1 class="sr-only">Blitz-Knöllchen – Falschparker melden</h1>
+	<!-- Large Title wie in iOS; der Markenname bleibt für Screenreader Teil der Überschrift. -->
+	<h1 class="pt-4 text-large-title font-bold lg:pt-7 lg:pb-2">
+		<span class="sr-only">Blitz-Knöllchen – </span>Falschparker melden
+	</h1>
 	<ReportForm
 		demoRecipientEmail={data.demoRecipientEmail}
 		liveRecipientEmail={data.liveRecipientEmail}

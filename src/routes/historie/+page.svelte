@@ -122,7 +122,9 @@
 
 <PageHeader linkHref={resolve('/')} linkLabel="Zurück" linkIcon="back" />
 <main
-	class="mx-auto flex min-h-screen max-w-md flex-col gap-4 p-4 py-4 sm:p-6 md:max-w-3xl md:py-8 lg:max-w-5xl"
+	id="main"
+	tabindex="-1"
+	class="mx-auto flex min-h-screen w-full max-w-[42.5rem] flex-col gap-4 px-4 pt-4 pb-8 outline-none"
 >
 	<div class="flex items-center justify-between gap-2">
 		<h1 class="text-xl font-semibold tracking-tight text-ink md:text-2xl">Historie</h1>
