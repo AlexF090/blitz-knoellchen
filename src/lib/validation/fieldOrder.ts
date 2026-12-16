@@ -1,4 +1,4 @@
-import type { FormErrors } from './formSchema';
+import type { FormErrors, VehicleErrors } from './formSchema';
 
 // Beide Listen folgen der visuellen Reihenfolge des Formulars von oben nach unten und
 // entscheiden dadurch, welcher von mehreren gleichzeitigen Fehlern zuerst fokussiert wird.
@@ -11,7 +11,7 @@ const PROFILE_FIELD_ORDER: (keyof FormErrors)[] = [
 	'email'
 ];
 
-const VEHICLE_FIELD_ORDER: (keyof NonNullable<FormErrors['vehicles']>[number])[] = [
+const VEHICLE_FIELD_ORDER: (keyof VehicleErrors)[] = [
 	'photoIds',
 	'timeMode',
 	'date',
@@ -22,6 +22,7 @@ const VEHICLE_FIELD_ORDER: (keyof NonNullable<FormErrors['vehicles']>[number])[]
 	'locationCity',
 	'licensePlateCountry',
 	'licensePlate',
+	'vehicleType',
 	'make',
 	'color',
 	'incidentTypeIds',
@@ -66,3 +67,23 @@ export const findFirstErrorTarget = (
 
 	return null;
 };
+
+/** Ein fehlendes oder fehlerhaftes Feld eines Fahrzeugs samt Id seines Eingabefelds. */
+export interface VehicleFieldIssue {
+	message: string;
+	elementId: string;
+}
+
+/**
+ * Listet die Fehler eines Fahrzeugs in Formularreihenfolge mit dem Sprungziel ihres Felds. Die Id
+ * folgt dem Muster `<feld>-<fahrzeug-id>`; für `photoIds` existiert kein solches Element, dann
+ * entscheidet der Aufrufer über den Ersatz (z. B. den Fahrzeugblock).
+ */
+export const listVehicleFieldIssues = (
+	vehicleErrors: VehicleErrors,
+	vehicleId: string
+): VehicleFieldIssue[] =>
+	VEHICLE_FIELD_ORDER.flatMap((field) => {
+		const message = vehicleErrors[field];
+		return message ? [{ message, elementId: `${field}-${vehicleId}` }] : [];
+	});

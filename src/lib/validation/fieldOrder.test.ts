@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { findFirstErrorTarget } from './fieldOrder';
+import { createEmptyVehicle } from './emptyForm';
+import { findFirstErrorTarget, listVehicleFieldIssues } from './fieldOrder';
+import { validateVehicle } from './formSchema';
 
 describe('findFirstErrorTarget', () => {
 	it('returns null when there are no errors', () => {
@@ -63,5 +65,43 @@ describe('findFirstErrorTarget', () => {
 			'v1'
 		]);
 		expect(earlier).toMatchObject({ fieldElementId: 'endangeredPersonIds-v1' });
+	});
+});
+
+describe('listVehicleFieldIssues', () => {
+	it('liefert die Fehler in Formularreihenfolge mit der Feld-Id', () => {
+		expect(
+			listVehicleFieldIssues({ color: 'Farbe fehlt', date: 'Datum fehlt' }, 'vehicle-a')
+		).toEqual([
+			{ message: 'Datum fehlt', elementId: 'date-vehicle-a' },
+			{ message: 'Farbe fehlt', elementId: 'color-vehicle-a' }
+		]);
+	});
+
+	it('führt die Fahrzeugart zwischen Kennzeichen und Marke', () => {
+		const issues = listVehicleFieldIssues(
+			{ make: 'Marke', vehicleType: 'Art', licensePlate: 'Kennzeichen' },
+			'v'
+		);
+		expect(issues.map((issue) => issue.elementId)).toEqual([
+			'licensePlate-v',
+			'vehicleType-v',
+			'make-v'
+		]);
+	});
+
+	it('verliert keine Meldung eines leeren Fahrzeugs', () => {
+		const errors = validateVehicle(createEmptyVehicle('v'), []);
+		expect(listVehicleFieldIssues(errors, 'v')).toHaveLength(Object.keys(errors).length);
+	});
+});
+
+describe('findFirstErrorTarget mit Fahrzeugart', () => {
+	it('springt zur Fahrzeugart, wenn nur sie fehlt', () => {
+		expect(findFirstErrorTarget({ vehicles: [{ vehicleType: 'Pflicht' }] }, ['v'])).toEqual({
+			type: 'vehicleField',
+			fieldElementId: 'vehicleType-v',
+			blockElementId: 'vehicle-block-v'
+		});
 	});
 });
