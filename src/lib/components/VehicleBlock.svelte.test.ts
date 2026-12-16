@@ -1312,6 +1312,7 @@ describe('VehicleBlock', () => {
 			await render(VehicleBlock, { ...baseProps(), vehicle, open: false });
 
 			const doneButton = page.getByRole('button', { name: 'Fertig' });
+			await expect.element(doneButton).toHaveAttribute('aria-expanded', 'true');
 			await expect.element(doneButton).toHaveAttribute('aria-disabled', 'true');
 			await expect
 				.element(doneButton)
