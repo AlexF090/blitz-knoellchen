@@ -33,12 +33,14 @@
 			>
 				<LogoLockup />
 			</a>
+			<!-- Sichtbar 36 px hoch, damit die Kapsel in der Kopfleiste nicht wuchtig wirkt; before:
+			     erweitert die Trefferfläche unsichtbar auf 44 px (SC 2.5.5). -->
 			<button
 				type="button"
 				onclick={() => appMode.requestChange()}
 				disabled={!appMode.isRestored}
 				aria-label="Modus wechseln (aktuell {appMode.current === 'live' ? 'Live' : 'Demo'})"
-				class="min-h-9 rounded-pill border-[1.5px] px-3 text-base font-semibold {appMode.current ===
+				class="relative min-h-9 rounded-pill border-[1.5px] px-3 text-base font-semibold before:absolute before:inset-x-0 before:-inset-y-1 {appMode.current ===
 				'live'
 					? 'border-error-fg bg-error-bg text-error-fg'
 					: 'border-border text-ink-muted'}"
