@@ -1214,6 +1214,30 @@ describe('ReportForm', () => {
 			.toMatchTextContent(/fehl/);
 	});
 
+	it('markiert beim Sprung in einen zugeklappten Abschnitt keinen später hinzugekommenen Vorfall', async () => {
+		setDefaultMocks();
+		mockedGetProfile.mockResolvedValue(validProfile);
+		mockDraft({
+			vehicles: [makeVehicle({ id: 'veh-1', licensePlate: '' })],
+			photos: [makePhoto('photo-1')]
+		});
+
+		await renderForm();
+		await resumeDraft();
+		await submitForm();
+		await userEvent.click(page.getByRole('button', { name: '+ Weiteres Fahrzeug hinzufügen' }));
+		const blocks = () => [...document.querySelectorAll('[id^="vehicle-block-"]')];
+		await expect.poll(() => blocks().length).toBe(2);
+
+		await userEvent.click(
+			page.getByRole('button', { name: /^Fahrzeug\b/, expanded: true }).first()
+		);
+		await userEvent.click(page.getByRole('button', { name: /1 Angabe fehlt/ }));
+		await expect.poll(() => document.activeElement?.id).toBe('licensePlate-veh-1');
+
+		expect(blocks()[1].querySelectorAll('[aria-invalid="true"]')).toHaveLength(0);
+	});
+
 	it('startet nach vollständigem Versand ohne Warnungen', async () => {
 		setDefaultMocks();
 		mockedGetProfile.mockResolvedValue(validProfile);

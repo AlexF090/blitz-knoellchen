@@ -524,8 +524,8 @@
 				>
 					{#snippet footer()}
 						<!-- Pflicht, sobald eine Personengruppe gewählt ist; ohne Auswahl gesperrt. Der Text
-					     bleibt beim Abwählen stehen, geht aber nicht in die Anzeige
-					     (effectiveEndangeredPersonsNote). -->
+						     bleibt beim Abwählen stehen, geht aber nicht in die Anzeige
+						     (effectiveEndangeredPersonsNote). -->
 						<FreeTextDisclosure
 							id="endangeredPersonsNote-{vehicle.id}"
 							label={hasEndangeredPersons

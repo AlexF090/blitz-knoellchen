@@ -62,6 +62,21 @@ export const selectCheckedIssues = (
 	);
 };
 
+/**
+ * Beschränkt die Fehler der Fahrzeuge auf geprüfte Vorfälle, damit ein nach dem Absende-Versuch
+ * hinzugekommener Vorfall auch in seinen Feldern ohne Fehlermeldungen bleibt.
+ */
+export const keepCheckedVehicleErrors = (
+	formErrors: FormErrors,
+	vehicleIds: string[],
+	checkedVehicleIds: ReadonlySet<string>
+): FormErrors => ({
+	...formErrors,
+	vehicles: formErrors.vehicles?.map((vehicleErrors, index) =>
+		checkedVehicleIds.has(vehicleIds[index] ?? '') ? vehicleErrors : {}
+	)
+});
+
 /** Kurztext für die Aktionsleiste, z. B. „3 Angaben fehlen“. */
 export const formatMissingCount = (count: number): string =>
 	count === 1 ? '1 Angabe fehlt' : `${count} Angaben fehlen`;

@@ -5,6 +5,7 @@ import { validateReportForm, type ReportFormData } from './formSchema.ts';
 import {
 	formatMissingCount,
 	formatMissingCountShort,
+	keepCheckedVehicleErrors,
 	listFormIssues,
 	listVehicleOverview,
 	selectCheckedIssues
@@ -110,6 +111,18 @@ describe('selectCheckedIssues', () => {
 			'Foto fehlt',
 			'Vorname fehlt'
 		]);
+	});
+});
+
+describe('keepCheckedVehicleErrors', () => {
+	it('leert die Fehler ungeprüfter Vorfälle und lässt den Rest unverändert', () => {
+		expect(
+			keepCheckedVehicleErrors(
+				{ email: 'E-Mail fehlt', vehicles: [{ color: 'Farbe fehlt' }, { color: 'Farbe fehlt' }] },
+				['old', 'new'],
+				new Set(['old'])
+			)
+		).toEqual({ email: 'E-Mail fehlt', vehicles: [{ color: 'Farbe fehlt' }, {}] });
 	});
 });
 

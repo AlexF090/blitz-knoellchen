@@ -49,6 +49,7 @@
 	} from '#lib/validation/fieldOrder.ts';
 	import {
 		formatMissingCount,
+		keepCheckedVehicleErrors,
 		listFormIssues,
 		listVehicleOverview,
 		selectCheckedIssues,
@@ -164,17 +165,18 @@
 				)
 			: []
 	);
-	/** Nach einem Absende-Versuch mit Fehlern erscheint die Fehlerübersicht. */
-	let submitAttempted = $state(false);
-	/** Vorfälle, die beim letzten Absende-Versuch schon bestanden. */
-	let checkedVehicleIds = $state<ReadonlySet<string>>(new Set());
+	/**
+	 * Vorfälle, die beim letzten Absende-Versuch schon bestanden; `null`, solange es keinen Versuch
+	 * gab. Erst danach erscheinen Fehlerübersicht und Statuszeile.
+	 */
+	let checkedVehicleIds = $state<ReadonlySet<string> | null>(null);
 	/**
 	 * Fehlende Angaben, wie sie Statuszeile, Fehlerübersicht und Absende-Knopf zeigen: Vor dem ersten
 	 * Absende-Versuch keine, damit ein frisches Formular nicht schon mit Warnungen startet; danach
 	 * live, außer für Vorfälle, die erst nach dem Versuch entstanden sind.
 	 */
 	const shownIssues = $derived(
-		submitAttempted ? selectCheckedIssues(formIssues, checkedVehicleIds) : []
+		checkedVehicleIds ? selectCheckedIssues(formIssues, checkedVehicleIds) : []
 	);
 
 	let errorRevealCount = $state(0);
@@ -186,7 +188,7 @@
 
 	/** Stand je Vorfall für die Übersicht in der Desktop-Zusammenfassung. */
 	const vehicleOverview = $derived(
-		liveErrors ? listVehicleOverview(liveErrors, form.vehicles, checkedVehicleIds) : []
+		liveErrors ? listVehicleOverview(liveErrors, form.vehicles, checkedVehicleIds ?? new Set()) : []
 	);
 
 	// Entspricht dem Tailwind-Breakpoint `lg`: Ab dort steht neben der Arbeitsspalte eine
@@ -644,8 +646,7 @@
 		photoProcessingError = null;
 		photoProgress = null;
 		submitting = false;
-		submitAttempted = false;
-		checkedVehicleIds = new Set();
+		checkedVehicleIds = null;
 		isEditingProfile = true;
 		try {
 			// Ein ausstehender Autosave würde den gelöschten Entwurf sonst wieder anlegen.
@@ -700,7 +701,11 @@
 			// Ein zugeklappter Abschnitt hängt seine Felder aus; die eingeblendeten Fehler und die
 			// Aufklapp-Aufforderung öffnen ihn.
 			if (!field) {
-				errors = validateReportForm(form);
+				errors = keepCheckedVehicleErrors(
+					validateReportForm(form),
+					form.vehicles.map((vehicle) => vehicle.id),
+					checkedVehicleIds ?? new Set()
+				);
 				errorRevealCount += 1;
 				await tick();
 				field = document.getElementById(target.fieldElementId);
@@ -741,7 +746,6 @@
 		errors = validateReportForm(form);
 		// Bleibt auch bei gültigem Formular gesetzt: Wer die Rückfrage abbricht und weiter
 		// bearbeitet, sieht neue Lücken sofort.
-		submitAttempted = true;
 		checkedVehicleIds = new Set(form.vehicles.map((vehicle) => vehicle.id));
 		if (!isFormValid(errors)) {
 			await focusFirstError(errors);
@@ -804,8 +808,7 @@
 					vehicles: []
 				};
 				// Das geleerte Formular ist eine neue Meldung und startet ohne Warnungen.
-				submitAttempted = false;
-				checkedVehicleIds = new Set();
+				checkedVehicleIds = null;
 			}
 			pruneCollapsedVehicles();
 			vehicleGeocodeWarnings = pruneWarnings(vehicleGeocodeWarnings, form.vehicles);
