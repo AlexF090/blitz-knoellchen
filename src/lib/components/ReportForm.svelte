@@ -113,6 +113,11 @@
 	 * damit eine noch laufende Adresssuche nichts mehr in das Formular schreibt.
 	 */
 	let formSessionAbort = new AbortController();
+	/**
+	 * Zählt neu begonnene Meldungen (Zurücksetzen, vollständiger Versand). Der Foto-Bereich wird
+	 * damit neu aufgebaut und vergisst Hinweise der vorigen Meldung.
+	 */
+	let formSessionCount = $state(0);
 	/** Fahrzeug-ids mit laufender Adresssuche; verhindert parallele Suchen für dieselbe Karte. */
 	// Bewusst nicht reaktiv: Nur die Suche selbst liest den Wert, keine Anzeige hängt daran.
 	// eslint-disable-next-line svelte/prefer-svelte-reactivity
@@ -636,6 +641,7 @@
 		photoQueueAbort?.abort();
 		formSessionAbort.abort();
 		formSessionAbort = new AbortController();
+		formSessionCount += 1;
 		vehiclesResolvingAddress.clear();
 		form = createEmptyForm();
 		errors = {};
@@ -802,6 +808,7 @@
 			form.vehicles = form.vehicles.filter((vehicle) => !succeededIds.has(vehicle.id));
 
 			if (form.vehicles.length === 0) {
+				formSessionCount += 1;
 				form = {
 					...form,
 					photos: [],
@@ -883,16 +890,18 @@
 
 {#snippet photosSection()}
 	<div bind:this={photosCardElement}>
-		<PhotoPool
-			photos={form.photos}
-			{usageCounts}
-			error={errors.photos}
-			processingError={photoProcessingError}
-			progress={photoProgress}
-			maxPhotosPerVehicle={MAX_PHOTOS_PER_VEHICLE}
-			{onAddFiles}
-			onRemove={onRemovePhoto}
-		/>
+		{#key formSessionCount}
+			<PhotoPool
+				photos={form.photos}
+				{usageCounts}
+				error={errors.photos}
+				processingError={photoProcessingError}
+				progress={photoProgress}
+				maxPhotosPerVehicle={MAX_PHOTOS_PER_VEHICLE}
+				{onAddFiles}
+				onRemove={onRemovePhoto}
+			/>
+		{/key}
 	</div>
 {/snippet}
 

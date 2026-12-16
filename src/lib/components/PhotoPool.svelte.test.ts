@@ -60,8 +60,8 @@ describe('PhotoPool', () => {
 		await expect.element(notice).not.toBeInTheDocument();
 	});
 
-	it('fügt den Hinweis bei erneuter Ablage neu ein und verwirft ihn, wenn der Pool geleert wird', async () => {
-		const { rerender } = await render(PhotoPool, {
+	it('fügt den Hinweis bei erneuter Ablage neu ein, damit er erneut angesagt wird', async () => {
+		await render(PhotoPool, {
 			photos: [makePhoto()],
 			maxPhotosPerVehicle: 3,
 			onAddFiles: vi.fn(),
@@ -76,9 +76,6 @@ describe('PhotoPool', () => {
 		const first = notice.element();
 		dropFiles(region.element(), [pdf()]);
 		await expect.poll(() => notice.element() !== first).toBe(true);
-
-		await rerender({ photos: [] });
-		await expect.element(notice).not.toBeInTheDocument();
 	});
 
 	it('hebt den Abschnitt beim Darüberziehen hervor, bis die Dateien ihn verlassen', async () => {

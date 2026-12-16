@@ -758,6 +758,29 @@ describe('ReportForm', () => {
 		expect(mockedClearDraft).toHaveBeenCalled();
 	});
 
+	it('vergisst beim Zurücksetzen den Hinweis zu abgelegten Nicht-Fotos', async () => {
+		setDefaultMocks();
+		mockedGetProfile.mockResolvedValue(validProfile);
+		mockDraft({ vehicles: [makeVehicle({ id: 'veh-1' })], photos: [makePhoto('photo-1')] });
+
+		await renderForm();
+		await resumeDraft();
+		const dataTransfer = new DataTransfer();
+		dataTransfer.items.add(new File(['x'], 'notiz.pdf', { type: 'application/pdf' }));
+		page
+			.getByRole('region', { name: /Beweisfotos/ })
+			.element()
+			.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer }));
+		const notice = page.getByText('Nur Fotos lassen sich hinzufügen.');
+		await expect.element(notice).toBeInTheDocument();
+
+		await userEvent.click(page.getByRole('button', { name: 'Zurücksetzen', exact: true }).first());
+		await userEvent.click(page.getByRole('button', { name: 'Zurücksetzen', exact: true }).last());
+
+		await expect.element(page.getByLabelText('Kennzeichen')).not.toBeInTheDocument();
+		await expect.element(notice).not.toBeInTheDocument();
+	});
+
 	it('BUG-Regressionstest: nach Entfernen eines Fahrzeugs zeigt das verbleibende Fahrzeug weiterhin seinen eigenen Fehler', async () => {
 		setDefaultMocks();
 		mockedGetProfile.mockResolvedValue(validProfile);

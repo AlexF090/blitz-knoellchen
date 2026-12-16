@@ -126,11 +126,6 @@
 	/** Zählt solche Ablagen; ein neuer Wert fügt den Hinweis neu ein, damit er erneut vorgelesen wird. */
 	let rejectedDropCount = $state(0);
 
-	// Ein geleerter Pool (Zurücksetzen, Versand) beginnt ohne den Hinweis der letzten Ablage.
-	$effect(() => {
-		if (photos.length === 0 && !isDropBlocked) hasRejectedDrop = false;
-	});
-
 	/**
 	 * Übernimmt abgelegte Fotos wie eine Auswahl im Dateidialog. Andere Dateien fallen weg; ein
 	 * Hinweis nennt das, bis wieder etwas hinzukommt.
