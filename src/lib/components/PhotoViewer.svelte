@@ -10,6 +10,7 @@
 	import { computeFlipTransform, isRectVisible } from '#lib/motion/flipTransform.ts';
 	import { prefersReducedMotion } from '#lib/motion/reducedMotion.ts';
 	import { blobSrc } from '#lib/photo/blobSrc.ts';
+	import { onPhotoControl } from '#lib/ui/onPhotoStyles.ts';
 
 	export interface ViewerPhoto {
 		blob: Blob;
@@ -218,7 +219,7 @@
 					type="button"
 					onclick={onClose}
 					aria-label="Bild schließen"
-					class="absolute top-viewer-top right-viewer-right flex size-11 items-center justify-center rounded-full bg-photo-scrim text-on-photo ring-1 ring-on-photo/40 backdrop-blur-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-on-photo"
+					class="absolute top-viewer-top right-viewer-right flex size-11 items-center justify-center rounded-full {onPhotoControl}"
 				>
 					<X class="size-6" strokeWidth={2.5} aria-hidden="true" />
 				</button>

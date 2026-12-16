@@ -47,6 +47,7 @@
 		X
 	} from '@lucide/svelte';
 	import type { Snippet } from 'svelte';
+	import { onPhotoControl, onPhotoSurface } from '#lib/ui/onPhotoStyles.ts';
 
 	export interface LightboxPhoto {
 		blob: Blob;
@@ -100,9 +101,6 @@
 		hasOriginal = false
 	}: Props = $props();
 
-	/** Gemeinsames Aussehen der Bedienelemente, die direkt auf dem Foto liegen. */
-	const scrimControl =
-		'bg-photo-scrim text-on-photo ring-1 ring-on-photo/40 backdrop-blur-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-on-photo';
 	/** Buttons in der schwebenden Leiste; die Leiste selbst trägt den abgedunkelten Grund. */
 	const toolbarButton =
 		'hover:bg-on-photo/15 focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-on-photo disabled:opacity-40 disabled:hover:bg-transparent aria-disabled:opacity-40 aria-disabled:hover:bg-transparent';
@@ -596,7 +594,7 @@
 							aria-label={step === -1 ? 'Vorheriges Foto' : 'Nächstes Foto'}
 							onpointerdown={(event) => event.stopPropagation()}
 							ondblclick={(event) => event.stopPropagation()}
-							class="absolute top-1/2 flex size-11 -translate-y-1/2 items-center justify-center rounded-full {scrimControl} disabled:opacity-40 aria-disabled:opacity-40 {step ===
+							class="absolute top-1/2 flex size-11 -translate-y-1/2 items-center justify-center rounded-full {onPhotoControl} disabled:opacity-40 aria-disabled:opacity-40 {step ===
 							-1
 								? 'left-2'
 								: 'right-2'}"
@@ -615,7 +613,7 @@
 					aria-label="Vorschau schließen"
 					onpointerdown={(event) => event.stopPropagation()}
 					ondblclick={(event) => event.stopPropagation()}
-					class="absolute top-viewer-top right-viewer-right flex size-11 items-center justify-center rounded-full {scrimControl}"
+					class="absolute top-viewer-top right-viewer-right flex size-11 items-center justify-center rounded-full {onPhotoControl}"
 				>
 					<X class="size-6" strokeWidth={2.5} aria-hidden="true" />
 				</button>
@@ -639,7 +637,7 @@
 					<div
 						role="group"
 						aria-label="Ansicht und Verpixeln"
-						class="pointer-events-auto flex gap-1 rounded-full bg-photo-scrim p-1 ring-1 ring-on-photo/40 backdrop-blur-sm"
+						class="pointer-events-auto flex gap-1 rounded-full p-1 {onPhotoSurface}"
 						onpointerdown={(event) => event.stopPropagation()}
 						ondblclick={(event) => event.stopPropagation()}
 					>

@@ -8,6 +8,7 @@
 	import type { PhotoQueueProgress } from '#lib/photo/processPhotoQueue.ts';
 	import type { PhotoEntry } from '#lib/validation/formSchema.ts';
 	import { buttonSecondary } from '#lib/ui/buttonStyles.ts';
+	import { onPhotoBadge } from '#lib/ui/onPhotoStyles.ts';
 	import RequiredMark from './RequiredMark.svelte';
 	import FieldError from './FieldError.svelte';
 	import PhotoViewer from './PhotoViewer.svelte';
@@ -247,7 +248,7 @@
 					>
 						<span
 							aria-hidden="true"
-							class="flex size-7 items-center justify-center rounded-full bg-photo-scrim text-on-photo ring-1 ring-on-photo/40 backdrop-blur-sm"
+							class="flex size-7 items-center justify-center rounded-full {onPhotoBadge}"
 						>
 							<X class="size-4" strokeWidth={2.5} />
 						</span>
