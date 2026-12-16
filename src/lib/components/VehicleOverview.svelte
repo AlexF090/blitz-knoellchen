@@ -1,8 +1,9 @@
 <script lang="ts">
 	/**
-	 * Übersicht aller Vorfälle für die Desktop-Seitenleiste: je Vorfall Kennzeichen und Stand
-	 * (vollständig oder Zahl der fehlenden Angaben). Ein Klick springt zum Vorfall bzw. zu seiner
-	 * ersten fehlenden Angabe.
+	 * Übersicht aller Vorfälle für die Desktop-Zusammenfassung: je Vorfall Kennzeichen und Stand
+	 * (vollständig oder Zahl der fehlenden Angaben). Die Zahl erscheint erst mit `showMissing`, also
+	 * nach dem ersten Absende-Versuch. Ein Klick springt zum Vorfall bzw. zu seiner ersten fehlenden
+	 * Angabe.
 	 */
 	import { Check, ChevronRight } from '@lucide/svelte';
 	import {
@@ -12,10 +13,11 @@
 
 	interface Props {
 		entries: VehicleOverviewEntry[];
+		showMissing: boolean;
 		onSelect: (entry: VehicleOverviewEntry) => void;
 	}
 
-	let { entries, onSelect }: Props = $props();
+	let { entries, showMissing, onSelect }: Props = $props();
 </script>
 
 <section aria-labelledby="vehicle-overview-heading">
@@ -40,13 +42,15 @@
 						<Check class="size-4 shrink-0" aria-hidden="true" />
 						vollständig
 					</span>
-				{:else}
+				{:else if showMissing}
 					<span class="text-base font-semibold text-warning-fg">
 						{formatMissingCountShort(entry.missingCount)}
 					</span>
 				{/if}
 				<ChevronRight class="size-5 shrink-0 text-ink-faint" aria-hidden="true" />
 			</button>
+		{:else}
+			<p class="group-row text-lg text-ink-muted">Noch keine – sie entstehen aus den Fotos.</p>
 		{/each}
 	</div>
 </section>

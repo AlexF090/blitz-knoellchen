@@ -90,8 +90,10 @@
 	{#if notice}<p id="{idPrefix}-notice" class="mt-1 px-4 text-base font-medium text-error-fg">
 			{notice}
 		</p>{/if}
-	<!-- Zeilen wie in iOS-Listen: Icon links, Text und Bußgeld in der Mitte, Markierung rechts. -->
-	<div class="mt-2">
+	<!-- Zeilen wie in iOS-Listen: Icon links, Text und Bußgeld in der Mitte, Markierung rechts. Ab
+	     xl zwei Spalten, zeilenweise gefüllt; die erste Zeile der rechten Spalte braucht dann keine
+	     Haarlinie. -->
+	<div class="mt-2 xl:grid xl:grid-cols-2 xl:[&>:nth-child(2)]:before:hidden">
 		{#each options as option (option.id)}
 			{@const icon = icons[option.id]}
 			<label

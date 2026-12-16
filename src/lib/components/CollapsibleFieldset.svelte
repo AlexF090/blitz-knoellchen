@@ -5,6 +5,7 @@
 	 * ausgewählt bzw. eingetragen ist.
 	 */
 	import type { Snippet } from 'svelte';
+	import { readErrorReveal } from './errorReveal.ts';
 	import { transitionDuration } from '#lib/motion/reducedMotion.ts';
 	import { requiredMark } from '#lib/ui/inputStyles.ts';
 	import { ChevronDown } from '@lucide/svelte';
@@ -42,8 +43,12 @@
 	}: Props = $props();
 
 	const contentId = $props.id();
+	const errorReveal = readErrorReveal();
 
+	// Ein Sprung zu einem Fehler öffnet den Abschnitt auch dann, wenn er nach dem Absende-Versuch
+	// von Hand wieder zugeklappt wurde und sich hasError dabei nicht geändert hat.
 	$effect(() => {
+		void errorReveal?.requestCount;
 		if (hasError) open = true;
 	});
 

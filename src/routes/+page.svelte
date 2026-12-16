@@ -26,9 +26,16 @@
 	class="page-container flex min-h-screen flex-col gap-4 pb-8 outline-none"
 >
 	<!-- Large Title wie in iOS; der Markenname bleibt für Screenreader Teil der Überschrift. -->
-	<h1 class="pt-4 text-large-title font-bold lg:pt-7 lg:pb-2">
-		<span class="sr-only">Blitz-Knöllchen – </span>Falschparker melden
-	</h1>
+	<div class="pt-4 lg:pt-7 lg:pb-4">
+		<h1 class="text-large-title font-bold">
+			<span class="sr-only">Blitz-Knöllchen – </span>Falschparker melden
+		</h1>
+		<!-- Nur auf Desktop: Mobil zählt jede Zeile über dem Formular. -->
+		<p class="mt-1 hidden text-lg text-ink-muted lg:block">
+			Fotos hochladen, Angaben prüfen, absenden – je Fahrzeug geht eine Anzeige an die
+			Bußgeldstelle.
+		</p>
+	</div>
 	<ReportForm
 		demoRecipientEmail={data.demoRecipientEmail}
 		liveRecipientEmail={data.liveRecipientEmail}

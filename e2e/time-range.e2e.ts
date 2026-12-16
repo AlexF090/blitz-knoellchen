@@ -51,8 +51,7 @@ test('Zeitraum unter 4 Minuten blockiert das Absenden mit Fehlermeldung', async 
 	await page.getByRole('button', { name: 'Unbekannt', exact: true }).click();
 	await page.getByLabel('Farbe').fill('Rot');
 
-	// Mit fehlenden Angaben trägt „Absenden“ aria-disabled, löst aber die Fehlerführung aus.
-	await page.getByRole('button', { name: 'Absenden' }).click({ force: true });
+	await page.getByRole('button', { name: 'Absenden' }).click();
 
 	await expect(
 		page

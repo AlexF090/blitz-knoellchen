@@ -14,8 +14,7 @@ test('Absenden ohne Foto zeigt Fehlermeldung', async ({ page }) => {
 
 	// Die erste Fahrzeug-Karte entsteht erst mit dem ersten Foto. Ohne Foto gibt es also keine
 	// Datum/Adresse/Verstoßart-Felder zum Ausfüllen.
-	// Mit fehlenden Angaben trägt „Absenden“ aria-disabled, löst aber die Fehlerführung aus.
-	await page.getByRole('button', { name: 'Absenden' }).click({ force: true });
+	await page.getByRole('button', { name: 'Absenden' }).click();
 
 	await expect(
 		page

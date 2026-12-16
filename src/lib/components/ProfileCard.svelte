@@ -4,6 +4,7 @@
 	 * Bearbeiten- oder im Lese-Modus.
 	 */
 	import { ChevronRight } from '@lucide/svelte';
+	import { tick } from 'svelte';
 	import { buttonPrimary, rowAction } from '#lib/ui/buttonStyles.ts';
 	import { onEnterKey } from '#lib/ui/onEnterKey.ts';
 	import type { FormErrors, ReportFormData } from '#lib/validation/formSchema.ts';
@@ -30,6 +31,8 @@
 		onPersist
 	}: Props = $props();
 
+	const EDIT_BUTTON_ID = 'profile-edit-button';
+
 	// Die Regeln stehen nur in `validateProfileFields`; die Felder lesen daraus ihren Live-Zustand.
 	const liveErrors = $derived(validateProfileFields(form));
 
@@ -41,6 +44,17 @@
 
 		await onPersist();
 		isEditing = false;
+		// Der Speichern-Button verschwindet; der Fokus geht auf „Bearbeiten“. Auf Desktop steht die
+		// Karte danach in der Zusammenfassung, darum per id statt per Referenz.
+		await tick();
+		document.getElementById(EDIT_BUTTON_ID)?.focus();
+	};
+
+	/** Öffnet die Felder und setzt den Fokus in das erste, wo die Karte auch gerade steht. */
+	const onEdit = async () => {
+		isEditing = true;
+		await tick();
+		document.getElementById('firstName')?.focus();
 	};
 
 	/**
@@ -61,106 +75,114 @@
 					Mit <span class="text-error-fg">*</span> markierte Felder sind Pflichtfelder.
 				</p>
 
-				<div class="mt-3 grid grid-cols-2 gap-3">
-					<FormField
-						id="firstName"
-						label="Vorname"
-						required
-						autocompleteAttr="given-name"
-						error={errors.firstName}
-						liveError={liveErrors.firstName}
-						liveValidation
-						bind:value={form.firstName}
-						onblur={onPersist}
-					/>
-					<FormField
-						id="lastName"
-						label="Nachname"
-						required
-						autocompleteAttr="family-name"
-						error={errors.lastName}
-						liveError={liveErrors.lastName}
-						liveValidation
-						bind:value={form.lastName}
-						onblur={onPersist}
-					/>
-				</div>
+				<!-- Ab xl zwei Spalten: links Name und Anschrift, rechts die Kontaktdaten. Die
+				     Tab-Reihenfolge läuft spaltenweise und bleibt so zusammenhängend. -->
+				<div class="xl:grid xl:grid-cols-6 xl:gap-x-4">
+					<div class="xl:col-span-4">
+						<div class="mt-3 grid grid-cols-2 gap-3">
+							<FormField
+								id="firstName"
+								label="Vorname"
+								required
+								autocompleteAttr="given-name"
+								error={errors.firstName}
+								liveError={liveErrors.firstName}
+								liveValidation
+								bind:value={form.firstName}
+								onblur={onPersist}
+							/>
+							<FormField
+								id="lastName"
+								label="Nachname"
+								required
+								autocompleteAttr="family-name"
+								error={errors.lastName}
+								liveError={liveErrors.lastName}
+								liveValidation
+								bind:value={form.lastName}
+								onblur={onPersist}
+							/>
+						</div>
 
-				<div class="mt-3">
-					<AddressAutocomplete
-						id="addressStreet"
-						label="Straße und Hausnr."
-						required
-						autocompleteAttr="address-line1"
-						placeholder="z. B. Musterstraße 12"
-						error={errors.addressStreet}
-						liveError={liveErrors.addressStreet}
-						liveValidation
-						bind:value={form.addressStreet}
-						onBlur={onPersist}
-						onSelect={(suggestion) => {
-							form.addressStreet = [suggestion.street, suggestion.houseNumber]
-								.filter(Boolean)
-								.join(' ');
-							if (suggestion.postcode) form.addressPostcode = suggestion.postcode;
-							if (suggestion.city) form.addressCity = suggestion.city;
-						}}
-					/>
-				</div>
+						<div class="mt-3">
+							<AddressAutocomplete
+								id="addressStreet"
+								label="Straße und Hausnr."
+								required
+								autocompleteAttr="address-line1"
+								placeholder="z. B. Musterstraße 12"
+								error={errors.addressStreet}
+								liveError={liveErrors.addressStreet}
+								liveValidation
+								bind:value={form.addressStreet}
+								onBlur={onPersist}
+								onSelect={(suggestion) => {
+									form.addressStreet = [suggestion.street, suggestion.houseNumber]
+										.filter(Boolean)
+										.join(' ');
+									if (suggestion.postcode) form.addressPostcode = suggestion.postcode;
+									if (suggestion.city) form.addressCity = suggestion.city;
+								}}
+							/>
+						</div>
 
-				<div class="mt-3 grid grid-cols-[7rem_1fr] gap-3">
-					<FormField
-						id="addressPostcode"
-						label="PLZ"
-						required
-						inputmode="numeric"
-						autocompleteAttr="postal-code"
-						error={errors.addressPostcode}
-						liveError={liveErrors.addressPostcode}
-						liveValidation
-						bind:value={form.addressPostcode}
-						onblur={onPersist}
-					/>
-					<FormField
-						id="addressCity"
-						label="Ort"
-						required
-						autocompleteAttr="address-level2"
-						error={errors.addressCity}
-						liveError={liveErrors.addressCity}
-						liveValidation
-						bind:value={form.addressCity}
-						onblur={onPersist}
-					/>
-				</div>
+						<div class="mt-3 grid grid-cols-[7rem_1fr] gap-3">
+							<FormField
+								id="addressPostcode"
+								label="PLZ"
+								required
+								inputmode="numeric"
+								autocompleteAttr="postal-code"
+								error={errors.addressPostcode}
+								liveError={liveErrors.addressPostcode}
+								liveValidation
+								bind:value={form.addressPostcode}
+								onblur={onPersist}
+							/>
+							<FormField
+								id="addressCity"
+								label="Ort"
+								required
+								autocompleteAttr="address-level2"
+								error={errors.addressCity}
+								liveError={liveErrors.addressCity}
+								liveValidation
+								bind:value={form.addressCity}
+								onblur={onPersist}
+							/>
+						</div>
+					</div>
 
-				<div class="mt-3">
-					<FormField
-						id="email"
-						label="Deine E-Mail-Adresse"
-						type="email"
-						required
-						autocompleteAttr="email"
-						spellcheck={false}
-						error={errors.email}
-						liveError={liveErrors.email}
-						liveValidation
-						bind:value={form.email}
-						onblur={onPersist}
-					/>
-				</div>
+					<div class="xl:col-span-2">
+						<div class="mt-3">
+							<FormField
+								id="email"
+								label="Deine E-Mail-Adresse"
+								type="email"
+								required
+								autocompleteAttr="email"
+								spellcheck={false}
+								error={errors.email}
+								liveError={liveErrors.email}
+								liveValidation
+								bind:value={form.email}
+								onblur={onPersist}
+							/>
+						</div>
 
-				<div class="mt-3">
-					<FormField
-						id="phone"
-						label="Telefonnummer"
-						type="tel"
-						autocompleteAttr="tel"
-						placeholder="z. B. 0221 12345678"
-						liveValidation
-						bind:value={form.phone}
-						onblur={onPersist}
-					/>
+						<div class="mt-3">
+							<FormField
+								id="phone"
+								label="Telefonnummer"
+								type="tel"
+								autocompleteAttr="tel"
+								placeholder="z. B. 0221 12345678"
+								liveValidation
+								bind:value={form.phone}
+								onblur={onPersist}
+							/>
+						</div>
+					</div>
 				</div>
 
 				<button type="button" onclick={onSave} class="mt-4 ml-auto block {buttonPrimary}">
@@ -176,7 +198,7 @@
 				{#if form.phone}<p>{form.phone}</p>{/if}
 			</div>
 
-			<button type="button" onclick={() => (isEditing = true)} class={rowAction}>
+			<button type="button" id={EDIT_BUTTON_ID} onclick={onEdit} class={rowAction}>
 				<span class="flex-1">Bearbeiten</span>
 				<ChevronRight class="size-5 shrink-0 text-ink-faint" aria-hidden="true" />
 			</button>

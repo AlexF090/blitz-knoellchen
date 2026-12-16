@@ -99,6 +99,7 @@ describe('ProfileCard', () => {
 		await userEvent.click(page.getByRole('button', { name: 'Bearbeiten' }));
 
 		await expect.element(page.getByLabelText('Vorname')).toHaveValue('Erika');
+		await expect.element(page.getByLabelText('Vorname')).toHaveFocus();
 		await expect.element(page.getByRole('button', { name: 'Speichern' })).toBeInTheDocument();
 	});
 
@@ -139,7 +140,7 @@ describe('ProfileCard', () => {
 
 		await userEvent.click(page.getByRole('button', { name: 'Speichern' }));
 
-		await expect.element(page.getByRole('button', { name: 'Bearbeiten' })).toBeInTheDocument();
+		await expect.element(page.getByRole('button', { name: 'Bearbeiten' })).toHaveFocus();
 		expect(onPersist).toHaveBeenCalled();
 		expect(form).toMatchObject({
 			firstName: 'Erika',

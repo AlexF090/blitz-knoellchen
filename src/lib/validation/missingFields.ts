@@ -55,7 +55,7 @@ export const formatMissingCount = (count: number): string =>
 export const formatMissingCountShort = (count: number): string =>
 	count === 1 ? '1 fehlt' : `${count} fehlen`;
 
-/** Stand eines Vorfalls für die Übersicht in der Desktop-Seitenleiste. */
+/** Stand eines Vorfalls für die Übersicht in der Desktop-Zusammenfassung. */
 export interface VehicleOverviewEntry {
 	vehicleId: string;
 	licensePlate: string;

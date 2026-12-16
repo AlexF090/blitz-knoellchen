@@ -164,48 +164,51 @@
 			/>
 		{/if}
 	</div>
-	<div class="mt-2 grid grid-cols-[1fr_7rem] gap-3">
-		<AddressAutocomplete
-			id="locationStreet-{vehicle.id}"
-			label="Straße"
-			required
-			error={errors?.locationStreet}
-			liveError={liveErrors.locationStreet}
-			liveValidation
-			bind:value={vehicle.locationStreet}
-			onSelect={(suggestion) => applyAddressSuggestion(vehicle, suggestion, true)}
-		/>
-		<FormField
-			id="locationHouseNumber-{vehicle.id}"
-			label="Hausnr."
-			liveValidation
-			bind:value={vehicle.locationHouseNumber}
-		/>
+	<!-- Ab lg stehen Straße mit Hausnummer und PLZ mit Ort in einer Zeile. -->
+	<div class="lg:grid lg:grid-cols-2 lg:gap-x-4">
+		<div class="mt-2 grid grid-cols-[1fr_7rem] gap-3">
+			<AddressAutocomplete
+				id="locationStreet-{vehicle.id}"
+				label="Straße"
+				required
+				error={errors?.locationStreet}
+				liveError={liveErrors.locationStreet}
+				liveValidation
+				bind:value={vehicle.locationStreet}
+				onSelect={(suggestion) => applyAddressSuggestion(vehicle, suggestion, true)}
+			/>
+			<FormField
+				id="locationHouseNumber-{vehicle.id}"
+				label="Hausnr."
+				liveValidation
+				bind:value={vehicle.locationHouseNumber}
+			/>
+		</div>
+		<div class="mt-2 grid grid-cols-[7rem_1fr] gap-3">
+			<FormField
+				id="locationPostcode-{vehicle.id}"
+				label="PLZ"
+				required
+				inputmode="numeric"
+				error={errors?.locationPostcode}
+				liveError={liveErrors.locationPostcode}
+				liveValidation
+				bind:value={vehicle.locationPostcode}
+			/>
+			<FormField
+				id="locationCity-{vehicle.id}"
+				label="Ort"
+				required
+				error={errors?.locationCity}
+				liveError={liveErrors.locationCity}
+				liveValidation
+				bind:value={vehicle.locationCity}
+			/>
+		</div>
 	</div>
 	{#if geocodeWarning}<p role="status" class="mt-1.5 text-base font-medium text-warning-fg">
 			{geocodeWarning}
 		</p>{/if}
-	<div class="mt-2 grid grid-cols-[7rem_1fr] gap-3">
-		<FormField
-			id="locationPostcode-{vehicle.id}"
-			label="PLZ"
-			required
-			inputmode="numeric"
-			error={errors?.locationPostcode}
-			liveError={liveErrors.locationPostcode}
-			liveValidation
-			bind:value={vehicle.locationPostcode}
-		/>
-		<FormField
-			id="locationCity-{vehicle.id}"
-			label="Ort"
-			required
-			error={errors?.locationCity}
-			liveError={liveErrors.locationCity}
-			liveValidation
-			bind:value={vehicle.locationCity}
-		/>
-	</div>
 
 	{#snippet summary()}
 		<div class="flex items-start gap-3">

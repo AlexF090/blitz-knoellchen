@@ -65,6 +65,7 @@
 		type VehicleEntry
 	} from '#lib/validation/formSchema.ts';
 	import { tick } from 'svelte';
+	import { provideErrorReveal } from './errorReveal.ts';
 	import { MediaQuery } from 'svelte/reactivity';
 	import { fly } from 'svelte/transition';
 	import ConfirmDialog from './ConfirmDialog.svelte';
@@ -164,24 +165,33 @@
 	);
 	/** Nach einem Absende-Versuch mit Fehlern erscheint die Fehlerübersicht. */
 	let submitAttempted = $state(false);
+	/**
+	 * Fehlende Angaben, wie sie Statuszeile und Absende-Knopf zeigen: Vor dem ersten Absende-Versuch
+	 * keine, damit ein frisches Formular nicht schon mit Warnungen startet; danach live.
+	 */
+	const shownIssues = $derived(submitAttempted ? formIssues : []);
 
-	/** Stand je Vorfall für die Übersicht der Desktop-Seitenleiste. */
+	let errorRevealCount = $state(0);
+	provideErrorReveal({
+		get requestCount() {
+			return errorRevealCount;
+		}
+	});
+
+	/** Stand je Vorfall für die Übersicht in der Desktop-Zusammenfassung. */
 	const vehicleOverview = $derived(
 		liveErrors ? listVehicleOverview(liveErrors, form.vehicles) : []
 	);
 
-	// Entspricht dem Tailwind-Breakpoint `lg`: Ab dort stehen Angaben, Fotos, Übersicht und Aktionen
-	// in einer Seitenleiste neben den Vorfällen. Es wird immer nur eine Anordnung gerendert, damit
-	// jedes Element einmal im DOM steht und die Tab-Reihenfolge der sichtbaren Reihenfolge folgt.
+	// Entspricht dem Tailwind-Breakpoint `lg`: Ab dort steht neben der Arbeitsspalte eine
+	// Zusammenfassung mit Absender, Übersicht und Aktionen. Es wird immer nur eine Anordnung
+	// gerendert, damit jedes Element einmal im DOM steht und die Tab-Reihenfolge der sichtbaren folgt.
 	const isDesktop = new MediaQuery('min-width: 64rem');
 
 	// Die fixierte Aktionsleiste meldet ihre Höhe an die Seite: body-Padding hält Inhalt und Footer
 	// darüber frei, scroll-padding-bottom hält fokussierte Felder sichtbar (beides layout.css). In
-	// der Seitenleiste liegt sie im Fluss und braucht keinen Platz am Seitenende.
+	// der Zusammenfassung liegen die Aktionen im Fluss und brauchen keinen Platz am Seitenende.
 	let actionBarHeight = $state(0);
-	// In der Seitenleiste liegt die Leiste sticky über deren unterem Rand; scroll-padding in gleicher
-	// Höhe hält fokussierte oder angesprungene Elemente der Seitenleiste darüber sichtbar.
-	let sidebarActionsHeight = $state(0);
 	$effect(() => {
 		const height = isDesktop.current ? 0 : actionBarHeight;
 		document.documentElement.style.setProperty('--bar-height', `${height}px`);
@@ -676,11 +686,12 @@
 			document.getElementById(target.elementId)?.focus();
 		} else {
 			let field = document.getElementById(target.fieldElementId);
-			// Ein zugeklappter Abschnitt hängt seine Felder aus; die eingeblendeten Fehler öffnen ihn
-			// über hasError, wie beim Absenden.
+			// Ein zugeklappter Abschnitt hängt seine Felder aus; die eingeblendeten Fehler und die
+			// Aufklapp-Aufforderung öffnen ihn.
 			if (!field) {
 				errors = validateReportForm(form);
 				submitAttempted = true;
+				errorRevealCount += 1;
 				await tick();
 				field = document.getElementById(target.fieldElementId);
 			}
@@ -696,7 +707,8 @@
 
 	/** Springt aus der Übersicht zur ersten fehlenden Angabe eines Vorfalls oder zum Vorfall selbst. */
 	const jumpToVehicle = (entry: VehicleOverviewEntry) => {
-		if (entry.firstIssue) return focusErrorTarget(entry.firstIssue);
+		// Vor dem ersten Absende-Versuch führt die Übersicht nur zum Vorfall, nicht zu seinen Lücken.
+		if (submitAttempted && entry.firstIssue) return focusErrorTarget(entry.firstIssue);
 		const block = document.getElementById(vehicleBlockElementId(entry.vehicleId));
 		block?.focus({ preventScroll: true });
 		block?.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -939,18 +951,18 @@
 		<p id="form-actions-disabled-reason" class="mb-2 px-1 text-base text-warning-fg">
 			{actionsDisabledReason}
 		</p>
-	{:else if formIssues.length > 0}
+	{:else if shownIssues.length > 0}
 		<button
 			type="button"
 			id="form-missing-fields"
-			onclick={() => focusErrorTarget(formIssues[0].target)}
+			onclick={() => focusErrorTarget(shownIssues[0].target)}
 			class="mb-1 flex min-h-11 w-full items-center gap-2 px-1 text-left text-base font-medium text-warning-fg"
 		>
 			<TriangleAlert class="size-4.5 shrink-0" aria-hidden="true" />
-			<span class="flex-1">{formatMissingCount(formIssues.length)}</span>
+			<span class="flex-1">{formatMissingCount(shownIssues.length)}</span>
 			<span class="font-semibold">Anzeigen</span>
 			<ChevronRight class="size-4 shrink-0" aria-hidden="true" />
-			<span class="sr-only">. Zuerst: {formIssues[0].message}</span>
+			<span class="sr-only">. Zuerst: {shownIssues[0].message}</span>
 		</button>
 	{/if}
 	<div class="flex items-center gap-3">
@@ -967,10 +979,10 @@
 		     aria-describedby, was fehlt; ein Klick löst die Fehlerführung aus. -->
 		<button
 			type="submit"
-			aria-disabled={isSubmitBlocked || formIssues.length > 0}
+			aria-disabled={isSubmitBlocked || shownIssues.length > 0}
 			aria-describedby={actionsDisabledReason
 				? 'form-actions-disabled-reason'
-				: formIssues.length > 0
+				: shownIssues.length > 0
 					? 'form-missing-fields'
 					: undefined}
 			class="flex flex-1 {buttonPrimary}"
@@ -986,46 +998,59 @@
 	<form
 		onsubmit={onSubmit}
 		novalidate
-		class="grid grid-cols-[22.5rem_minmax(0,1fr)] items-start gap-12"
+		class="grid grid-cols-[minmax(0,1fr)_18rem] items-start gap-8 xl:grid-cols-[minmax(0,1fr)_21rem] xl:gap-10"
 	>
-		<!-- Seitenleiste: scrollt bei wenig Höhe in sich; das Padding hält Fokusringe sichtbar. Die
-		     Höhe richtet sich nach der Lage unter Kopfleiste und Seitentitel, damit die Aktionen auch
-		     ganz oben auf der Seite vollständig im Bild sind. -->
-		<div
-			style:scroll-padding-bottom="{sidebarActionsHeight}px"
-			class="sticky top-18 -mx-0.5 flex max-h-[calc(100dvh-10rem)] flex-col gap-7 overflow-y-auto px-0.5 pt-0.5 *:shrink-0"
-		>
-			{@render profileSection()}
-			{#if formReady && !pendingDraft}
-				{@render photosSection()}
-				<VehicleOverview entries={vehicleOverview} onSelect={jumpToVehicle} />
-				{@render addVehicleButton()}
-			{/if}
-			{@render totalCost()}
-			<div
-				bind:clientHeight={sidebarActionsHeight}
-				class="sticky bottom-0 mt-auto bg-grouped-background pt-3 pb-4"
-			>
-				{@render actions()}
-			</div>
-		</div>
-
-		<div class="flex min-w-0 flex-col gap-7">
-			{#if submitAttempted && formIssues.length > 0}
-				<ErrorSummary issues={formIssues} onJump={focusErrorTarget} />
+		<!-- Arbeitsspalte zuerst im DOM, damit die Tab-Reihenfolge der sichtbaren folgt. -->
+		<div class="flex min-w-0 flex-col gap-9">
+			{#if shownIssues.length > 0}
+				<ErrorSummary issues={shownIssues} onJump={focusErrorTarget} />
 			{/if}
 			{@render alerts()}
+			{#if !formReady || isEditingProfile}
+				{@render profileSection()}
+			{/if}
 			{#if pendingDraft}
 				{@render draftBanner(pendingDraft)}
 			{:else if formReady}
-				{@render vehicleList()}
+				{@render photosSection()}
+				{#if form.vehicles.length > 0}
+					{@render vehicleList()}
+				{/if}
+				{@render addVehicleButton()}
 			{/if}
 		</div>
+
+		<!-- Zusammenfassung: bleibt beim Scrollen stehen und scrollt nur in sich, wenn sie höher
+		     als der sichtbare Bereich wird; das Padding hält Fokusringe sichtbar. -->
+		<aside
+			aria-label="Zusammenfassung"
+			class="sticky top-18 -mx-0.5 flex max-h-[calc(100dvh-5.5rem)] flex-col gap-6 overflow-y-auto px-0.5 pt-0.5 pb-4 *:shrink-0"
+		>
+			{#if formReady && !isEditingProfile}
+				{@render profileSection()}
+			{/if}
+			{#if formReady && !pendingDraft}
+				<VehicleOverview
+					entries={vehicleOverview}
+					showMissing={submitAttempted}
+					onSelect={jumpToVehicle}
+				/>
+			{/if}
+			{@render totalCost()}
+			<div>
+				{@render actions()}
+				{#if appMode.current === 'demo'}
+					<p class="mt-3 px-1 text-sm text-ink-muted">
+						Im Demo-Modus geht die Anzeige nur an eine Test-Adresse, nicht an die Bußgeldstelle.
+					</p>
+				{/if}
+			</div>
+		</aside>
 	</form>
 {:else}
 	<form onsubmit={onSubmit} novalidate class="flex flex-col gap-7">
-		{#if submitAttempted && formIssues.length > 0}
-			<ErrorSummary issues={formIssues} onJump={focusErrorTarget} />
+		{#if shownIssues.length > 0}
+			<ErrorSummary issues={shownIssues} onJump={focusErrorTarget} />
 		{/if}
 		{@render alerts()}
 		{@render profileSection()}

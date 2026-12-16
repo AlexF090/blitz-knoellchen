@@ -227,8 +227,9 @@
 		{/if}
 	</div>
 
-	<div class="mt-2 grid grid-cols-2 gap-3">
-		<div class="col-span-2">
+	<!-- Ab lg stehen Marke und Farbe nebeneinander; die Marken-Chips brauchen die breitere Spalte. -->
+	<div class="mt-2 grid grid-cols-2 gap-3 lg:grid-cols-[minmax(0,1fr)_18rem] lg:gap-x-4">
+		<div class="col-span-2 lg:col-span-1">
 			<MakeCombobox
 				id="make-{vehicle.id}"
 				bind:value={vehicle.make}
@@ -244,7 +245,7 @@
 			error={errors?.color}
 			liveError={liveErrors.color}
 			liveValidation
-			wrapperClass="col-span-2 min-w-0"
+			wrapperClass="col-span-2 min-w-0 lg:col-span-1"
 			placeholder="z. B. Rot, hell, dunkel"
 			bind:value={vehicle.color}
 		/>
