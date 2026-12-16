@@ -26,31 +26,27 @@ describe('resolveFieldStatus', () => {
 });
 
 describe('resolveShownError', () => {
-	it('zeigt ohne Live-Fehler nichts, auch nicht den alten Absende-Fehler', () => {
+	it('zeigt ohne Live-Fehler nichts, auch nicht nach einem Versuch', () => {
 		expect(
-			resolveShownError({ submittedError: 'alt', liveError: undefined, revealedOnBlur: true })
+			resolveShownError({ attempted: true, liveError: undefined, revealedOnBlur: true })
 		).toBeUndefined();
 	});
 
-	it('zeigt den aktuellen Live-Text, solange ein Absende-Fehler besteht', () => {
+	it('zeigt nach einem Absende-Versuch den aktuellen Live-Text', () => {
 		expect(
-			resolveShownError({
-				submittedError: 'erforderlich',
-				liveError: '5 Ziffern',
-				revealedOnBlur: false
-			})
+			resolveShownError({ attempted: true, liveError: '5 Ziffern', revealedOnBlur: false })
 		).toBe('5 Ziffern');
 	});
 
 	it('zeigt einen beim Verlassen aufgedeckten Fehler', () => {
 		expect(
-			resolveShownError({ submittedError: undefined, liveError: 'ungültig', revealedOnBlur: true })
+			resolveShownError({ attempted: false, liveError: 'ungültig', revealedOnBlur: true })
 		).toBe('ungültig');
 	});
 
-	it('bleibt beim Tippen still, solange nichts aufgedeckt wurde', () => {
+	it('bleibt beim Tippen still, solange nichts aufgedeckt wurde und kein Versuch war', () => {
 		expect(
-			resolveShownError({ submittedError: undefined, liveError: 'ungültig', revealedOnBlur: false })
+			resolveShownError({ attempted: false, liveError: 'ungültig', revealedOnBlur: false })
 		).toBeUndefined();
 	});
 });

@@ -1,0 +1,2973 @@
+<!doctype html>
+<html lang="de">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+		<meta name="color-scheme" content="light dark" />
+		<title>Blitz-Knöllchen – Falschparker melden</title>
+		<!--
+PROTOTYP „Inset Grouped“ – klickbar, Texte und Abläufe nach dem echten Code (ReportForm, VehicleBlock,
+PhotoPool, ProfileCard, SubmitConfirmDialog, CheckboxGroupFieldset, FineBreakdown, formSchema, cities).
+Alles Simulierte: Foto-Erkennung (feste Demo-Werte), Versand (kein Netzwerk).
+Assets aus dem Repo: Verkehrszeichen aus static/signs, Demo-Foto aus e2e/fixtures. Datei direkt im Browser öffnen (file://).
+Fachliche Änderung: „Weitere Angaben zu gefährdeten Personen“ ist Pflicht, sobald mindestens eine Personengruppe
+gewählt ist (Fehlertext, zählt in „N Angaben fehlen“, Fehlerübersicht und Fertig-Prüfung). Ohne Auswahl ist das Feld sichtbar,
+aber deaktiviert (Hinweis „Erst eine Personengruppe auswählen“, gestrichelte Kontur ≥ 3:1); der Text bleibt beim Abwählen erhalten, wird aber nicht gesendet.
+Desktop: ab 1024 px zwei Spalten (links 360 px sticky: Angaben, Fotos, Vorfälle-Übersicht, Weiteres Fahrzeug, Kosten, Aktionen;
+rechts die Vorfälle), 640 bis 1024 px eine Spalte bis 680 px. Hover nur mit (hover: hover).
+Erlaubte Abweichungen: optionale Abschnitte standardmäßig zu, Tatort/Zeitpunkt aus Foto als Kompaktzeile,
+fixierte Aktionsleiste mit Sperrgrund-Link, Fehlerübersicht, Fehler erst nach Berührung oder Absende-Versuch.
+
+KONTRASTE (WCAG, gerechnet mit /tmp-Skript: oklch -> lineares sRGB -> relative Luminanz)
+light Text auf Gruppe (label/card)       19.67:1
+light Sekundärtext auf Gruppe            9.21:1
+light Sekundärtext auf Seitenhintergrund 8.32:1
+light Sekundärtext auf Fill              7.72:1
+light Sekundärtext auf Pressed           7.72:1
+light Akzent-Text auf Gruppe             9.22:1
+light Akzent-Text auf Seitenhintergrund  8.33:1
+light Akzent-Text auf Fill               7.73:1
+light Akzent-Text auf Pressed            7.73:1
+light Text auf Akzentfläche (on-tint)    9.22:1
+light Bedienrand auf Gruppe              3.95:1
+light Bedienrand auf Seitenhintergrund   3.57:1
+light Akzentfläche/Fokusring auf Hintergrund 8.33:1
+light Akzentfläche/Fokusring auf Gruppe  9.22:1
+light Bernstein auf Warnfläche           7.01:1
+light Bernstein auf Seite/Leiste         7.38:1
+light Fehler auf Fehlerfläche            7.20:1
+light Fehler auf Gruppe                  8.48:1
+light Fehler auf Seite                   7.66:1
+light Fehler auf Pressed                 7.11:1
+dark  Text auf Gruppe (label/card)       16.54:1
+dark  Sekundärtext auf Gruppe            8.75:1
+dark  Sekundärtext auf Seitenhintergrund 10.49:1
+dark  Sekundärtext auf Fill              7.29:1
+dark  Sekundärtext auf Pressed           7.05:1
+dark  Akzent-Text auf Gruppe             8.78:1
+dark  Akzent-Text auf Seitenhintergrund  10.52:1
+dark  Akzent-Text auf Fill               7.31:1
+dark  Akzent-Text auf Pressed            7.07:1
+dark  Text auf Akzentfläche (on-tint)    9.86:1
+dark  Bedienrand auf Gruppe              4.09:1
+dark  Bedienrand auf Seitenhintergrund   4.90:1
+dark  Akzentfläche/Fokusring auf Hintergrund 10.52:1
+dark  Akzentfläche/Fokusring auf Gruppe  8.78:1
+dark  Bernstein auf Warnfläche           7.21:1
+dark  Bernstein auf Seite/Leiste         10.98:1
+dark  Fehler auf Fehlerfläche            7.06:1
+dark  Fehler auf Gruppe                  8.85:1
+dark  Fehler auf Seite                   10.61:1
+both  Weißtext auf Scrim (Alpha .7, über Weiß) 7.54:1
+Hinweis: Tokens unverändert. Neu genutzt: Fehlerrot (Zurücksetzen) und Bernstein (Sperrgrund) direkt auf der Leiste (Alpha 0.94) = Seitenhintergrund, hell 7.66 bzw. 7.38, dunkel 10.61 bzw. 10.98.
+-->
+		<style>
+			:root {
+				color-scheme: light dark;
+				--label: oklch(0.15 0 0);
+				--secondary-label: oklch(0.4 0.01 260);
+				--tertiary-label: oklch(0.62 0.005 260); /* nur Chevrons, dekorativ */
+				--separator: oklch(0.88 0.004 260); /* nur dekorativ */
+				--grouped-background: oklch(0.965 0.004 260);
+				--grouped-fill: oklch(1 0 0);
+				--fill: oklch(0.94 0.004 260);
+				--pressed: oklch(0.94 0.004 260);
+				--tint: oklch(0.41 0.18 262);
+				--tint-fill: oklch(0.41 0.18 262);
+				--on-tint: oklch(1 0 0);
+				--control-border: oklch(0.6 0.005 260);
+				--attention: oklch(0.44 0.14 50);
+				--attention-fill: oklch(0.95 0.04 70);
+				--error: oklch(0.44 0.17 28);
+				--error-fill: oklch(0.95 0.03 25);
+				--scrim: oklch(0.15 0 0 / 0.7);
+				--on-scrim: oklch(1 0 0);
+				--bar-material: oklch(0.965 0.004 260 / 0.98);
+				--bar-solid: oklch(0.965 0.004 260);
+				--bar-hairline: oklch(0.15 0 0 / 0.14);
+				--backdrop: oklch(0.15 0 0 / 0.4);
+				--shadow: oklch(0.2 0 0 / 0.08);
+				--plate-face: oklch(0.99 0 0);
+				--plate-ink: oklch(0.14 0 0);
+				--eu-blue: oklch(0.38 0.15 262);
+				--focus: oklch(0.41 0.18 262);
+			}
+			@media (prefers-color-scheme: dark) {
+				:root {
+					--label: oklch(0.98 0 0);
+					--secondary-label: oklch(0.78 0.005 260);
+					--tertiary-label: oklch(0.5 0.005 260);
+					--separator: oklch(0.32 0.005 260);
+					--grouped-background: oklch(0 0 0);
+					--grouped-fill: oklch(0.215 0.004 260);
+					--fill: oklch(0.28 0.005 260);
+					--pressed: oklch(0.29 0.005 260);
+					--tint: oklch(0.78 0.12 250);
+					--tint-fill: oklch(0.78 0.12 250);
+					--on-tint: oklch(0.15 0 0);
+					--control-border: oklch(0.58 0.005 260);
+					--attention: oklch(0.8 0.14 70);
+					--attention-fill: oklch(0.3 0.05 60);
+					--error: oklch(0.8 0.12 25);
+					--error-fill: oklch(0.3 0.06 25);
+					--bar-material: oklch(0.15 0.004 260 / 0.94);
+					--bar-solid: oklch(0.15 0.004 260);
+					--bar-hairline: oklch(1 0 0 / 0.16);
+					--backdrop: oklch(0 0 0 / 0.6);
+					--shadow: oklch(0 0 0 / 0.4);
+					--plate-face: oklch(0.96 0 0);
+					--focus: oklch(0.78 0.12 250);
+				}
+			}
+
+			* {
+				box-sizing: border-box;
+				margin: 0;
+			}
+			html {
+				-webkit-text-size-adjust: 100%;
+				scroll-padding-top: 76px;
+				scroll-padding-bottom: calc(var(--bar-height, 150px) + 16px);
+			}
+			body {
+				font:
+					400 1.0625rem/1.3 -apple-system,
+					BlinkMacSystemFont,
+					'SF Pro Text',
+					'SF Pro Display',
+					system-ui,
+					sans-serif;
+				letter-spacing: -0.025em;
+				color: var(--label);
+				background: var(--grouped-background);
+				-webkit-font-smoothing: antialiased;
+				font-variant-numeric: tabular-nums;
+			}
+			button,
+			input,
+			select,
+			textarea {
+				font: inherit;
+				letter-spacing: inherit;
+				color: inherit;
+			}
+			button {
+				background: none;
+				border: 0;
+				padding: 0;
+				cursor: pointer;
+				text-align: left;
+				-webkit-tap-highlight-color: transparent;
+			}
+			:focus-visible {
+				outline: 2px solid var(--focus);
+				outline-offset: 2px;
+			}
+			.sr-only {
+				position: absolute;
+				width: 1px;
+				height: 1px;
+				padding: 0;
+				margin: -1px;
+				overflow: hidden;
+				clip: rect(0 0 0 0);
+				white-space: nowrap;
+				border: 0;
+			}
+			.skip {
+				position: absolute;
+				left: 16px;
+				top: -100px;
+				z-index: 100;
+				background: var(--grouped-fill);
+				color: var(--tint);
+				padding: 12px 16px;
+				border-radius: 12px;
+				font-weight: 600;
+				box-shadow: 0 0 0 2px var(--tint);
+			}
+			.skip:focus {
+				top: 8px;
+			}
+
+			.screen {
+				max-width: 430px;
+				margin: 0 auto;
+				padding: 0 16px calc(var(--bar-height, 150px) + 32px);
+			}
+
+			/* Kopf */
+			.topbar {
+				position: sticky;
+				top: 0;
+				z-index: 40;
+				padding: 0 16px;
+				background: var(--bar-solid);
+				border-bottom: 0.5px solid var(--bar-hairline);
+			}
+			.topbar-inner {
+				max-width: 430px;
+				margin: 0 auto;
+				min-height: 56px;
+				display: flex;
+				align-items: center;
+				justify-content: space-between;
+				gap: 8px;
+			}
+			.brand {
+				display: flex;
+				align-items: center;
+				gap: 12px;
+			}
+			.wordmark {
+				font-size: 1.0625rem;
+				line-height: 1.3;
+				font-weight: 700;
+				letter-spacing: -0.02em;
+				display: flex;
+				align-items: center;
+				gap: 8px;
+				color: var(--label);
+				text-decoration: none;
+				min-height: 44px;
+			}
+			.wordmark svg {
+				width: 20px;
+				height: 20px;
+				color: var(--tint);
+			}
+			.demo {
+				font-size: 0.9375rem;
+				line-height: 1.25;
+				font-weight: 600;
+				letter-spacing: 0;
+				color: var(--secondary-label);
+				border: 1.5px solid var(--control-border);
+				padding: 6px 12px;
+				border-radius: 100px;
+				min-height: 36px;
+			}
+			.icon-button {
+				width: 44px;
+				height: 44px;
+				margin-right: -10px;
+				display: grid;
+				place-items: center;
+				border-radius: 50%;
+				color: var(--tint);
+				text-decoration: none;
+			}
+			.icon-button:active {
+				background: var(--pressed);
+			}
+			.icon-button svg {
+				width: 24px;
+				height: 24px;
+			}
+
+			/* Sections */
+			.title {
+				font-size: 2.125rem;
+				line-height: 1.2;
+				font-weight: 700;
+				letter-spacing: -0.02em;
+				padding: 16px 0 0;
+			}
+			.section {
+				margin-top: 28px;
+				border: 0;
+				padding: 0;
+				min-width: 0;
+			}
+			.section:first-child {
+				margin-top: 16px;
+			}
+			.section-header {
+				display: block;
+				width: 100%;
+				font-size: 0.9375rem;
+				line-height: 1.3;
+				font-weight: 400;
+				letter-spacing: -0.01em;
+				color: var(--secondary-label);
+				padding: 0 16px 8px;
+			}
+			.section-header.strong {
+				font-size: 1.25rem;
+				line-height: 1.25;
+				font-weight: 600;
+				color: var(--label);
+				letter-spacing: -0.02em;
+				padding-bottom: 4px;
+			}
+			.section-footer {
+				font-size: 0.9375rem;
+				line-height: 1.35;
+				letter-spacing: -0.01em;
+				color: var(--secondary-label);
+				padding: 8px 16px 0;
+			}
+			.req {
+				color: var(--error);
+			}
+			.group {
+				background: var(--grouped-fill);
+				border-radius: 12px;
+				overflow: hidden;
+			}
+			.row {
+				position: relative;
+				display: flex;
+				align-items: center;
+				gap: 12px;
+				min-height: 48px;
+				padding: 12px 16px;
+				width: 100%;
+			}
+			.row + .row::before {
+				content: '';
+				position: absolute;
+				top: 0;
+				right: 0;
+				left: 16px;
+				height: 0.5px;
+				background: var(--separator);
+			}
+			button.row:active,
+			label.row:active {
+				background: var(--pressed);
+			}
+			.row-label {
+				flex: 1;
+				min-width: 0;
+			}
+			.row-value {
+				color: var(--secondary-label);
+				text-align: right;
+			}
+			.sub {
+				display: block;
+				font-size: 0.9375rem;
+				line-height: 1.35;
+				letter-spacing: -0.01em;
+				color: var(--secondary-label);
+			}
+			.chevron {
+				width: 8px;
+				height: 14px;
+				color: var(--tertiary-label);
+				flex: none;
+			}
+			.chev-down {
+				width: 14px;
+				height: 8px;
+				color: var(--secondary-label);
+				flex: none;
+			}
+			.link {
+				color: var(--tint);
+				font-weight: 600;
+			}
+			.row.action {
+				color: var(--tint);
+				font-weight: 600;
+			}
+			.row.action svg {
+				width: 22px;
+				height: 22px;
+				flex: none;
+			}
+
+			/* Felder */
+			.field {
+				display: block;
+				padding: 12px 16px;
+				position: relative;
+			}
+			.field + .field::before,
+			.fields > .field + .field::before {
+				content: '';
+				position: absolute;
+				top: 0;
+				right: 0;
+				left: 16px;
+				height: 0.5px;
+				background: var(--separator);
+			}
+			.field-grid {
+				display: grid;
+				gap: 12px;
+				padding: 12px 16px;
+				position: relative;
+			}
+			.field-grid > .field {
+				padding: 0;
+				min-width: 0;
+			}
+			.input {
+				min-width: 0;
+			}
+			input[type='date'].input,
+			input[type='time'].input {
+				-webkit-appearance: none;
+				appearance: none;
+			}
+			.field-grid > .field::before {
+				display: none;
+			}
+			.field-grid + .field-grid::before,
+			.field + .field-grid::before,
+			.field-grid + .field::before {
+				content: '';
+				position: absolute;
+				top: 0;
+				right: 0;
+				left: 16px;
+				height: 0.5px;
+				background: var(--separator);
+			}
+			.g-2 {
+				grid-template-columns: 1fr 1fr;
+			}
+			.g-plate {
+				grid-template-columns: 4.5rem minmax(0, 1fr) auto;
+				align-items: end;
+			}
+			.g-street {
+				grid-template-columns: minmax(0, 1fr) 6.5rem;
+			}
+			.g-city {
+				grid-template-columns: 6.5rem minmax(0, 1fr);
+			}
+			.label {
+				display: block;
+				font-size: 0.9375rem;
+				line-height: 1.3;
+				font-weight: 500;
+				letter-spacing: -0.01em;
+				color: var(--label);
+				margin-bottom: 6px;
+			}
+			.input,
+			select.input,
+			textarea.input {
+				display: block;
+				width: 100%;
+				min-height: 48px;
+				padding: 10px 12px;
+				border: 1.5px solid var(--control-border);
+				border-radius: 10px;
+				background: var(--grouped-fill);
+				font-size: 1.0625rem;
+				line-height: 1.3;
+			}
+			textarea.input {
+				min-height: 120px;
+				resize: vertical;
+			}
+			.input:disabled {
+				background: var(--fill);
+				color: var(--secondary-label);
+				border-style: dashed;
+				cursor: not-allowed;
+				resize: none;
+			}
+			.input[aria-invalid='true'] {
+				border-color: var(--error);
+				border-width: 2px;
+			}
+			.input::placeholder {
+				color: var(--secondary-label);
+				opacity: 1;
+			}
+			select.input {
+				appearance: none;
+				-webkit-appearance: none;
+				padding-right: 40px;
+				background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='8' fill='none' stroke='oklch(0.57 0 0)' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m1 1 6 6 6-6'/%3E%3C/svg%3E");
+				background-repeat: no-repeat;
+				background-position: right 14px center;
+			}
+			.err {
+				margin-top: 6px;
+				font-size: 0.9375rem;
+				line-height: 1.35;
+				letter-spacing: -0.01em;
+				color: var(--error);
+				font-weight: 500;
+			}
+			.err:empty {
+				display: none;
+			}
+			.hint {
+				margin-top: 6px;
+				font-size: 0.9375rem;
+				line-height: 1.35;
+				color: var(--secondary-label);
+			}
+			.icon-square {
+				width: 48px;
+				height: 48px;
+				border: 1.5px solid var(--control-border);
+				border-radius: 10px;
+				display: grid;
+				place-items: center;
+				color: var(--tint);
+				background: var(--grouped-fill);
+			}
+			.icon-square svg {
+				width: 22px;
+				height: 22px;
+			}
+			.icon-square:active {
+				background: var(--pressed);
+			}
+
+			.chips {
+				display: flex;
+				flex-wrap: wrap;
+				gap: 8px;
+				margin-bottom: 8px;
+			}
+			.chip-button {
+				min-height: 44px;
+				padding: 0 14px;
+				border-radius: 100px;
+				border: 1.5px solid var(--control-border);
+				font-size: 1rem;
+				font-weight: 500;
+				display: inline-flex;
+				align-items: center;
+				background: var(--grouped-fill);
+			}
+			.chip-button[aria-pressed='true'] {
+				border-color: var(--tint);
+				border-width: 2px;
+				color: var(--tint);
+				font-weight: 600;
+			}
+			.chip-button:active {
+				background: var(--pressed);
+			}
+
+			/* Segmented */
+			.segmented {
+				display: flex;
+				gap: 4px;
+				padding: 4px;
+				border-radius: 12px;
+				background: var(--fill);
+				border: 1.5px solid var(--control-border);
+			}
+			.segmented label {
+				flex: 1;
+				position: relative;
+				min-height: 44px;
+				display: grid;
+				place-items: center;
+				text-align: center;
+				border-radius: 8px;
+				font-weight: 500;
+				color: var(--secondary-label);
+				cursor: pointer;
+				border: 2px solid transparent;
+			}
+			.segmented input {
+				position: absolute;
+				inset: 0;
+				opacity: 0;
+				margin: 0;
+				cursor: pointer;
+			}
+			.segmented label:has(input:checked) {
+				background: var(--grouped-fill);
+				color: var(--tint);
+				font-weight: 700;
+				border-color: var(--tint);
+			}
+			.segmented label:has(input:focus-visible) {
+				outline: 2px solid var(--focus);
+				outline-offset: 2px;
+			}
+
+			/* Auswahlzeilen */
+			.choice {
+				cursor: pointer;
+				padding-block: 10px;
+			}
+			.choice input {
+				position: absolute;
+				opacity: 0;
+				width: 1px;
+				height: 1px;
+			}
+			.choice .text {
+				flex: 1;
+				min-width: 0;
+			}
+			.choice .text .sub {
+				margin-top: 0;
+			}
+			.oi {
+				width: 32px;
+				height: 24px;
+				display: flex;
+				align-items: center;
+				justify-content: center;
+				flex: none;
+			}
+			.oi img {
+				width: 24px;
+				height: 24px;
+			}
+			.oi svg {
+				width: 24px;
+				height: 24px;
+				color: var(--secondary-label);
+			}
+			.oi .emo {
+				font-size: 1.25rem;
+				line-height: 1;
+				white-space: nowrap;
+				font-variant-numeric: normal;
+				letter-spacing: 0;
+			}
+			.oi .emo.multi {
+				font-size: 0.75rem;
+			}
+			.row .main {
+				display: block;
+				font-weight: 400;
+				color: var(--label);
+				margin-top: 2px;
+			}
+			.row.action.inactive {
+				color: var(--secondary-label);
+				font-weight: 400;
+				cursor: not-allowed;
+			}
+			.choice .box {
+				width: 26px;
+				height: 26px;
+				border-radius: 50%;
+				border: 2px solid var(--control-border);
+				display: grid;
+				place-items: center;
+				flex: none;
+				color: transparent;
+			}
+			.choice .box svg {
+				width: 14px;
+				height: 14px;
+			}
+			.choice input:checked ~ .box {
+				background: var(--tint-fill);
+				border-color: var(--tint-fill);
+				color: var(--on-tint);
+			}
+			.choice:has(input:focus-visible) {
+				outline: 2px solid var(--focus);
+				outline-offset: -2px;
+				border-radius: 12px;
+			}
+			.choice[aria-disabled='true'] {
+				opacity: 0.6;
+			}
+
+			/* Disclosure */
+			.disclosure-body {
+				padding: 0;
+			}
+			.disclosure-body .hint,
+			.disclosure-body .notice {
+				padding: 12px 16px 4px;
+				margin: 0;
+			}
+			.notice {
+				font-size: 0.9375rem;
+				line-height: 1.35;
+				color: var(--error);
+				font-weight: 500;
+			}
+
+			/* Fotos */
+			.pool {
+				display: grid;
+				grid-template-columns: repeat(3, 1fr);
+				gap: 8px;
+				padding: 16px;
+			}
+			.tile {
+				position: relative;
+				aspect-ratio: 1;
+			}
+			.tile > .open {
+				display: block;
+				width: 100%;
+				height: 100%;
+				border-radius: 10px;
+				overflow: hidden;
+				background: var(--fill);
+				border: 1px solid var(--control-border);
+				padding: 0;
+			}
+			.tile img {
+				width: 100%;
+				height: 100%;
+				object-fit: cover;
+				display: block;
+			}
+			.tile .flag {
+				position: absolute;
+				left: 4px;
+				bottom: 4px;
+				max-width: calc(100% - 8px);
+				padding: 2px 6px;
+				border-radius: 6px;
+				background: var(--grouped-fill);
+				color: var(--label);
+				font-size: 0.8125rem;
+				line-height: 1.2;
+				font-weight: 500;
+				letter-spacing: 0;
+				box-shadow: 0 0 0 1px var(--control-border);
+				pointer-events: none;
+			}
+			.tile .remove {
+				position: absolute;
+				top: 0;
+				right: 0;
+				width: 44px;
+				height: 44px;
+				display: flex;
+				align-items: flex-start;
+				justify-content: flex-end;
+				padding: 6px;
+			}
+			.tile .remove span,
+			.tile .pick span {
+				width: 28px;
+				height: 28px;
+				border-radius: 50%;
+				display: grid;
+				place-items: center;
+				background: var(--scrim);
+				color: var(--on-scrim);
+				box-shadow: 0 0 0 1.5px oklch(1 0 0 / 0.9);
+			}
+			.tile .remove svg {
+				width: 14px;
+				height: 14px;
+			}
+			.tile .pick {
+				position: absolute;
+				top: 0;
+				right: 0;
+				width: 44px;
+				height: 44px;
+				display: flex;
+				align-items: flex-start;
+				justify-content: flex-end;
+				padding: 6px;
+			}
+			.tile .pick svg {
+				width: 16px;
+				height: 16px;
+				opacity: 0;
+			}
+			.tile .pick[aria-pressed='true'] span {
+				background: var(--tint-fill);
+				color: var(--on-tint);
+				box-shadow:
+					0 0 0 1.5px var(--on-tint),
+					0 0 0 3px var(--tint-fill);
+			}
+			.tile .pick[aria-pressed='true'] svg {
+				opacity: 1;
+			}
+			.tile.selected > .open {
+				outline: 3px solid var(--tint-fill);
+				outline-offset: -3px;
+			}
+			.tile.blocked > .open {
+				opacity: 0.4;
+			}
+			.add-tile,
+			.busy-tile {
+				aspect-ratio: 1;
+				border-radius: 10px;
+				display: flex;
+				flex-direction: column;
+				align-items: center;
+				justify-content: center;
+				gap: 2px;
+				text-align: center;
+				font-size: 0.9375rem;
+				font-weight: 500;
+			}
+			.add-tile {
+				border: 2px dashed var(--control-border);
+				color: var(--tint);
+				cursor: pointer;
+				position: relative;
+			}
+			.add-tile:has(input:focus-visible) {
+				outline: 2px solid var(--focus);
+				outline-offset: 2px;
+			}
+			.add-tile:active {
+				background: var(--pressed);
+			}
+			.add-tile .plus {
+				font-size: 1.5rem;
+				line-height: 1;
+				font-weight: 400;
+			}
+			.busy-tile {
+				border: 1.5px solid var(--control-border);
+				background: var(--fill);
+				color: var(--secondary-label);
+			}
+			.spinner {
+				width: 24px;
+				height: 24px;
+				border-radius: 50%;
+				border: 3px solid var(--control-border);
+				border-top-color: var(--tint);
+				animation: spin 0.9s linear infinite;
+			}
+			@keyframes spin {
+				to {
+					transform: rotate(360deg);
+				}
+			}
+			.pool-status {
+				padding: 0 16px 16px;
+				color: var(--secondary-label);
+			}
+			.pool-actions {
+				border-top: 0;
+			}
+
+			/* Kennzeichen */
+			.plate {
+				display: inline-flex;
+				height: 28px;
+				border-radius: 5px;
+				background: var(--plate-face);
+				box-shadow: 0 0 0 1.5px var(--plate-ink);
+				overflow: hidden;
+				flex: none;
+				vertical-align: middle;
+			}
+			.plate .eu {
+				width: 15px;
+				background: var(--eu-blue);
+				color: oklch(1 0 0);
+				display: grid;
+				place-items: center;
+				font-size: 0.5625rem;
+				line-height: 1;
+				font-weight: 700;
+				letter-spacing: 0;
+			}
+			.plate .mark {
+				display: flex;
+				align-items: center;
+				padding: 0 8px 0 7px;
+				font-size: 1rem;
+				line-height: 1;
+				font-weight: 600;
+				letter-spacing: 0.03em;
+				color: var(--plate-ink);
+			}
+			.chip {
+				display: inline-flex;
+				align-items: center;
+				gap: 4px;
+				font-size: 0.8125rem;
+				line-height: 1.2;
+				letter-spacing: 0;
+				color: var(--secondary-label);
+				font-weight: 500;
+				white-space: nowrap;
+			}
+			.chip svg {
+				width: 14px;
+				height: 14px;
+				color: var(--tint);
+				flex: none;
+			}
+
+			/* Vorfall */
+			.vehicle {
+				margin-top: 40px;
+			}
+			.vehicle-head {
+				display: flex;
+				align-items: center;
+				justify-content: space-between;
+				gap: 8px;
+				padding: 0 0 4px 16px;
+			}
+			.vehicle-head h3 {
+				font-size: 1.25rem;
+				line-height: 1.25;
+				font-weight: 600;
+				letter-spacing: -0.02em;
+			}
+			.vehicle-head p {
+				font-size: 0.9375rem;
+				color: var(--secondary-label);
+			}
+			.vehicle-head .icon-button {
+				color: var(--error);
+				margin-right: -4px;
+			}
+			.thumbs {
+				display: flex;
+				gap: 8px;
+				flex-wrap: wrap;
+			}
+			.thumbs button {
+				width: 56px;
+				height: 56px;
+				border-radius: 8px;
+				overflow: hidden;
+				border: 1px solid var(--control-border);
+				padding: 0;
+			}
+			.thumbs img {
+				width: 100%;
+				height: 100%;
+				object-fit: cover;
+				display: block;
+			}
+			dl.rows {
+				margin: 0;
+			}
+			dl.rows .row {
+				align-items: flex-start;
+			}
+			dl.rows dt {
+				font-size: 0.9375rem;
+				font-weight: 500;
+				color: var(--secondary-label);
+				flex: 0 0 7.2rem;
+				padding-top: 1px;
+			}
+			dl.rows dd {
+				margin: 0;
+				flex: 1;
+				min-width: 0;
+				text-align: right;
+				overflow-wrap: anywhere;
+			}
+			dl.rows dd.left {
+				text-align: left;
+			}
+			.fine dt {
+				color: var(--secondary-label);
+				flex: 1;
+			}
+			.fine dd {
+				flex: none;
+			}
+			.fine .note {
+				font-size: 0.9375rem;
+				color: var(--secondary-label);
+			}
+			.fine .total dd,
+			.fine .total dt {
+				font-weight: 600;
+				color: var(--label);
+			}
+			.status-box {
+				margin-top: 12px;
+				padding: 12px 16px;
+				border-radius: 12px;
+				background: var(--attention-fill);
+				color: var(--attention);
+				font-weight: 500;
+			}
+			.status-box ul {
+				margin: 4px 0 0;
+				padding-left: 20px;
+			}
+			.status-box li {
+				margin: 2px 0;
+			}
+			.alert-box {
+				padding: 12px 16px;
+				border-radius: 12px;
+				background: var(--error-fill);
+				color: var(--error);
+				font-weight: 500;
+				margin-top: 20px;
+				border: 1.5px solid var(--error);
+			}
+			.alert-box h2 {
+				font-size: 1.0625rem;
+				font-weight: 700;
+			}
+			.alert-box ul {
+				list-style: none;
+				padding: 0;
+				margin: 4px 0 0;
+			}
+			.alert-box button {
+				min-height: 44px;
+				text-decoration: underline;
+				text-underline-offset: 3px;
+				color: inherit;
+				font-weight: 500;
+				text-align: left;
+				width: 100%;
+			}
+			.alert-box .warn {
+				background: var(--attention-fill);
+			}
+			.actions-row {
+				display: flex;
+				gap: 12px;
+				margin-top: 16px;
+			}
+
+			/* Buttons */
+			.btn {
+				min-height: 50px;
+				padding: 0 20px;
+				border-radius: 100px;
+				font-size: 1.0625rem;
+				font-weight: 600;
+				letter-spacing: -0.02em;
+				text-align: center;
+				display: inline-grid;
+				place-items: center;
+				flex: 1;
+				border: 2px solid transparent;
+				transition:
+					opacity 0.15s,
+					transform 0.15s;
+			}
+			.btn:active {
+				opacity: 0.8;
+				transform: scale(0.985);
+			}
+			.btn-primary {
+				background: var(--tint-fill);
+				color: var(--on-tint);
+			}
+			.btn-primary[aria-disabled='true'] {
+				background: transparent;
+				color: var(--secondary-label);
+				border-color: var(--control-border);
+			}
+			.btn-secondary {
+				border-color: var(--tint);
+				color: var(--tint);
+				background: transparent;
+			}
+			.btn-destructive {
+				border-color: transparent;
+				color: var(--error);
+				background: transparent;
+				flex: 0 0 auto;
+				padding: 0 12px;
+				font-weight: 500;
+			}
+			.btn-danger {
+				background: var(--error);
+				color: var(--grouped-fill);
+			}
+			.btn[aria-busy='true'] {
+				opacity: 0.7;
+			}
+
+			/* Untere Leiste */
+			.bottom-bar {
+				position: fixed;
+				left: 0;
+				right: 0;
+				bottom: 0;
+				z-index: 30;
+				padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
+				background: var(--bar-solid);
+				border-top: 0.5px solid var(--bar-hairline);
+			}
+			@supports ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
+				.bottom-bar,
+				.topbar {
+					background: var(--bar-material);
+					-webkit-backdrop-filter: saturate(180%) blur(24px);
+					backdrop-filter: saturate(180%) blur(24px);
+				}
+			}
+			.bottom-inner {
+				max-width: 430px;
+				margin: 0 auto;
+			}
+			.reason {
+				margin-bottom: 8px;
+				font-size: 0.9375rem;
+				line-height: 1.35;
+				color: var(--attention);
+			}
+			.reason-link {
+				display: flex;
+				align-items: center;
+				gap: 8px;
+				width: 100%;
+				min-height: 44px;
+				padding: 4px 4px;
+				font-weight: 500;
+				color: var(--attention);
+			}
+			.reason-link .grow {
+				flex: 1;
+			}
+			.reason-link .go {
+				font-weight: 600;
+			}
+			.reason-link .chevron {
+				color: var(--attention);
+				width: 7px;
+				height: 12px;
+			}
+			.reason.plain {
+				color: var(--secondary-label);
+				padding: 8px 4px;
+			}
+
+			/* Dialog als Sheet */
+			dialog {
+				position: fixed;
+				inset: auto 0 0 0;
+				margin: 0 auto;
+				width: 100%;
+				max-width: 430px;
+				max-height: 88dvh;
+				padding: 20px 16px calc(16px + env(safe-area-inset-bottom));
+				border: 0;
+				border-radius: 20px 20px 0 0;
+				background: var(--grouped-fill);
+				color: var(--label);
+				overflow: hidden;
+				flex-direction: column;
+			}
+			dialog[open] {
+				display: flex;
+			}
+			dialog::backdrop {
+				background: var(--backdrop);
+			}
+			@media (prefers-reduced-motion: no-preference) {
+				dialog[open] {
+					animation: sheet 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+				}
+				@keyframes sheet {
+					from {
+						transform: translateY(24px);
+						opacity: 0;
+					}
+				}
+			}
+			.dialog-body {
+				overflow-y: auto;
+				overscroll-behavior: contain;
+			}
+			.dialog-body h3 {
+				font-size: 1.25rem;
+				line-height: 1.25;
+				font-weight: 600;
+				letter-spacing: -0.02em;
+			}
+			.dialog-body p {
+				margin-top: 8px;
+				color: var(--secondary-label);
+			}
+			.dialog-body p strong {
+				color: var(--label);
+			}
+			.dialog-actions {
+				display: flex;
+				gap: 12px;
+				margin-top: 16px;
+				flex: none;
+			}
+			.summary {
+				margin-top: 12px;
+				padding: 12px;
+				border: 1.5px solid var(--control-border);
+				border-radius: 12px;
+			}
+			.summary h4 {
+				font-size: 1.0625rem;
+				font-weight: 600;
+				margin-bottom: 8px;
+			}
+			.summary dl {
+				margin: 0;
+				display: grid;
+				gap: 8px;
+			}
+			.summary dt {
+				font-size: 0.9375rem;
+				color: var(--secondary-label);
+				font-weight: 500;
+			}
+			.summary dd {
+				margin: 0;
+			}
+			.viewer img {
+				display: block;
+				width: 100%;
+				max-height: 60dvh;
+				object-fit: contain;
+				border-radius: 12px;
+				background: var(--fill);
+			}
+
+			.empty {
+				color: var(--secondary-label);
+				padding: 16px;
+			}
+
+			.row.action.center {
+				justify-content: center;
+				text-align: center;
+			}
+			.row.action.center .row-label {
+				flex: none;
+			}
+			.row.action.center {
+				gap: 8px;
+			}
+			/* Vorschau und Fertig als zwei Gruppen nebeneinander, ab 14rem je Gruppe; schmaler untereinander */
+			.action-pair {
+				display: flex;
+				flex-wrap: wrap;
+				gap: 16px;
+				margin-top: 16px;
+			}
+			.action-pair > .group {
+				flex: 1 1 14rem;
+			}
+			.chip.ok {
+				color: var(--tint);
+				font-size: 0.9375rem;
+			}
+			.chip.ok svg {
+				width: 14px;
+				height: 14px;
+			}
+			.chip.warn {
+				color: var(--attention);
+				font-size: 0.9375rem;
+				font-weight: 600;
+			}
+			.empty-state {
+				color: var(--secondary-label);
+				padding: 8px 0;
+			}
+			.layout {
+				display: block;
+			}
+			.bottom-bar.in-side {
+				position: sticky;
+				bottom: 0;
+				left: auto;
+				right: auto;
+				padding: 12px 0 0;
+				background: var(--grouped-background);
+				border-top: 0;
+				-webkit-backdrop-filter: none;
+				backdrop-filter: none;
+			}
+			@media (hover: hover) {
+				button.row:hover,
+				label.row:hover {
+					background: var(--pressed);
+				}
+				.chip-button:hover,
+				.icon-square:hover,
+				.icon-button:hover {
+					background: var(--pressed);
+				}
+				.btn-primary:not([aria-disabled='true']):hover {
+					opacity: 0.9;
+				}
+				.btn-secondary:hover,
+				.btn-destructive:hover {
+					background: var(--pressed);
+				}
+				.add-tile:hover,
+				.tile .open:hover {
+					filter: brightness(0.97);
+				}
+			}
+			@media (min-width: 640px) {
+				.topbar-inner,
+				.bottom-inner {
+					max-width: 648px;
+				}
+				.screen {
+					max-width: 680px;
+				}
+				.pool {
+					grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+				}
+				.field > .input,
+				.field > select.input,
+				.field > .chips,
+				.field-grid > .field > .input {
+					max-width: 28rem;
+				}
+				.field > textarea.input {
+					max-width: 40rem;
+				}
+				.g-2 {
+					grid-template-columns: repeat(2, minmax(0, 14rem));
+				}
+				.g-street {
+					grid-template-columns: minmax(0, 1fr) 7rem;
+					max-width: calc(28rem + 32px);
+				}
+				.g-city {
+					grid-template-columns: 7rem minmax(0, 1fr);
+					max-width: calc(28rem + 32px);
+				}
+				.g-plate {
+					grid-template-columns: 4.5rem minmax(0, 14rem) auto;
+					justify-content: start;
+				}
+				dialog {
+					inset: 0;
+					margin: auto;
+					max-width: 560px;
+					max-height: 85dvh;
+					border-radius: 20px;
+				}
+			}
+			@media (min-width: 1024px) {
+				html {
+					scroll-padding-bottom: 24px;
+				}
+				.topbar {
+					padding: 0 24px;
+				}
+				.topbar-inner {
+					max-width: 1132px;
+				}
+				.screen {
+					max-width: 1180px;
+					padding: 0 24px 48px;
+				}
+				.title {
+					font-size: 2.5rem;
+					padding: 28px 0 8px;
+				}
+				.layout {
+					display: grid;
+					grid-template-columns: 360px minmax(0, 1fr);
+					gap: 48px;
+					align-items: start;
+				}
+				.side {
+					position: sticky;
+					top: 72px;
+					max-height: calc(100dvh - 88px);
+					overflow-y: auto;
+					display: flex;
+					flex-direction: column;
+					padding: 2px 2px 0;
+					margin: 0 -2px;
+				}
+				.side > .section:first-child {
+					margin-top: 0;
+				}
+				.side .pool {
+					grid-template-columns: repeat(3, 1fr);
+				}
+				.side #bar-slot {
+					margin-top: auto;
+					padding-top: 24px;
+				}
+				.content {
+					display: flex;
+					flex-direction: column;
+					gap: 40px;
+					min-width: 0;
+				}
+				.content #summary:empty {
+					display: none;
+				}
+				.content .vehicle {
+					margin-top: 0;
+				}
+				.alert-box {
+					margin-top: 0;
+				}
+				.vehicle-head {
+					padding-top: 0;
+				}
+			}
+			@media (prefers-reduced-motion: reduce) {
+				* {
+					transition: none !important;
+					animation: none !important;
+				}
+				.btn:active {
+					transform: none;
+				}
+				.spinner {
+					animation: none;
+					border-top-color: var(--control-border);
+				}
+				html {
+					scroll-behavior: auto;
+				}
+			}
+			@media (prefers-reduced-transparency: reduce) {
+				.bottom-bar,
+				.topbar {
+					background: var(--bar-solid) !important;
+					-webkit-backdrop-filter: none !important;
+					backdrop-filter: none !important;
+				}
+			}
+			@media (prefers-contrast: more) {
+				.bottom-bar,
+				.topbar {
+					background: var(--bar-solid) !important;
+					-webkit-backdrop-filter: none !important;
+					backdrop-filter: none !important;
+				}
+				.group,
+				.input {
+					box-shadow: 0 0 0 1.5px var(--control-border);
+				}
+			}
+		</style>
+	</head>
+	<body>
+		<a class="skip" href="#main">Zum Inhalt springen</a>
+		<form id="form" novalidate>
+			<header class="topbar">
+				<div class="topbar-inner">
+					<div class="brand">
+						<a class="wordmark" href="#main" aria-label="Zur Startseite" id="brand">
+							<svg
+								viewBox="0 0 24 24"
+								fill="none"
+								stroke="currentColor"
+								stroke-width="2"
+								stroke-linecap="round"
+								stroke-linejoin="round"
+								aria-hidden="true"
+							>
+								<path d="M13 2.5 5 13.5h6l-1 8 8-11h-6z" /></svg
+							>Blitz-Knöllchen</a
+						>
+						<button type="button" class="demo" aria-label="Modus wechseln (aktuell Demo)">
+							Demo
+						</button>
+					</div>
+					<button
+						type="button"
+						class="icon-button"
+						id="history-link"
+						aria-label="Historie"
+						title="Historie"
+					></button>
+				</div>
+			</header>
+			<main id="main" class="screen" tabindex="-1">
+				<h1 class="title"><span class="sr-only">Blitz-Knöllchen – </span>Falschparker melden</h1>
+				<div id="view"></div>
+			</main>
+			<div class="bottom-bar" id="bar">
+				<div class="bottom-inner">
+					<div id="reason" class="reason" hidden></div>
+					<div class="actions-row" style="margin-top: 0; align-items: center">
+						<button type="button" id="btn-reset" class="btn btn-destructive">Zurücksetzen</button>
+						<button type="submit" id="btn-send" class="btn btn-primary" aria-describedby="reason">
+							Absenden
+						</button>
+					</div>
+				</div>
+			</div>
+		</form>
+		<dialog id="dlg" aria-labelledby="dlg-title">
+			<div class="dialog-body" id="dlg-body"></div>
+			<div class="dialog-actions" id="dlg-actions"></div>
+		</dialog>
+		<p class="sr-only" role="status" id="live"></p>
+		<script>
+			'use strict';
+			/* ===== Daten (1:1 aus src/lib/config und src/lib/fines) ===== */
+			const MAX_PHOTOS = 3;
+			const f = (sb, so, se, pb, po, pe) => ({
+				stopping: sb == null ? null : { base: sb, obstruction: so, endangerment: se },
+				parking: { base: pb, obstruction: po, endangerment: pe }
+			});
+			const INCIDENTS = [
+				{
+					id: 'halteverbot',
+					label: 'Halten/Parken im Halteverbot',
+					fines: f(20, 35, undefined, 25, 40)
+				},
+				{ id: 'parkverbot', label: 'Parken im Parkverbot', fines: f(null, 0, 0, 25, 40) },
+				{ id: 'gehweg', label: 'Halten/Parken auf dem Gehweg', fines: f(50, 55, 70, 55, 70, 80) },
+				{
+					id: 'entgegen-fahrtrichtung',
+					label: 'Halten/Parken entgegen der Fahrtrichtung',
+					fines: f(10, 15, undefined, 15, 25)
+				},
+				{
+					id: 'zweite-reihe',
+					label: 'Halten/Parken in zweiter Reihe',
+					fines: f(55, 70, 80, 55, 80, 90)
+				},
+				{
+					id: 'schwerbehindert',
+					label: 'Parken auf Schwerbehinderten-Parkplatz',
+					fines: f(null, 0, 0, 55)
+				},
+				{
+					id: 'feuerwehrzufahrt',
+					label: 'Halten/Parken auf der Feuerwehrzufahrt',
+					fines: f(20, 35, undefined, 55, 100)
+				},
+				{ id: 'radweg', label: 'Halten/Parken auf dem Radweg', fines: f(55, 70, 80, 55, 70, 80) },
+				{
+					id: 'fussgaengerueberweg',
+					label: 'Halten/Parken auf oder vor einem Fußgängerüberweg (Mindestabstand 5 m)',
+					fines: f(20, 35, undefined, 25, 40)
+				},
+				{ id: 'kreuzung', label: 'Parken im Kreuzungsbereich', fines: f(null, 0, 0, 10, 15) },
+				{
+					id: 'einfahrt',
+					label: 'Parken vor einer Grundstücksein- oder -ausfahrt',
+					fines: f(null, 0, 0, 10, 15)
+				}
+			];
+			// Nicht gesetzte Stufen (0 aus f()) bedeuten „keine eigene Stufe“.
+			const IMPAIRMENTS = [
+				[
+					'queren-kinder-erschwert',
+					'Kindern wurde auf dem Schulweg das Queren der Fahrbahn erschwert'
+				],
+				['sicht-verdeckt', 'Sicht beim Queren der Fahrbahn eingeschränkt'],
+				['gehweg-eingeengt', 'Gehweg stark eingeengt'],
+				['gehweg-blockiert', 'Gehweg vollständig blockiert'],
+				['ausweichen-fahrbahn', 'Fußgänger mussten auf die Fahrbahn ausweichen'],
+				['radverkehr-ausweichen', 'Radfahrende mussten in den fließenden Verkehr ausweichen'],
+				['fahrbahn-blockiert', 'Fahrbahn blockiert, kein Durchkommen für Fahrzeuge'],
+				['rettungsweg-blockiert', 'Rettungsweg oder Feuerwehrzufahrt blockiert'],
+				['oepnv-behindert', 'Bus oder Bahn behindert']
+			];
+			const ENDANGERED = [
+				['kinder-schulweg', 'Kinder auf dem Schulweg'],
+				['fussgaenger', 'Fußgänger'],
+				['rollstuhl-rollator', 'Menschen mit Rollstuhl oder Rollator'],
+				['kinderwagen', 'Personen mit Kinderwagen'],
+				['radfahrende', 'Radfahrende'],
+				['sehbehindert', 'Sehbehinderte Menschen']
+			];
+			const ENDANGERMENT_NOTICE =
+				'Nur ankreuzen, wenn es zu einer konkreten Gefahrensituation kam – bitte unten beschreiben.';
+			const VEHICLE_TYPES = [
+				'PKW',
+				'LKW',
+				'LKW mit Anhänger',
+				'Motorrad',
+				'Bus',
+				'Anhänger ohne Zugfahrzeug',
+				'Sonstiges'
+			];
+			const POPULAR_MAKES = [
+				'Volkswagen',
+				'Mercedes-Benz',
+				'BMW',
+				'Opel',
+				'Audi',
+				'Ford',
+				'Skoda',
+				'Seat'
+			];
+			const MAKES = [
+				'Alfa Romeo',
+				'Audi',
+				'BMW',
+				'BYD',
+				'Chevrolet',
+				'Citroën',
+				'Cupra',
+				'Dacia',
+				'DS',
+				'Fiat',
+				'Ford',
+				'Honda',
+				'Hyundai',
+				'Jaguar',
+				'Jeep',
+				'Kia',
+				'Land Rover',
+				'Lexus',
+				'Mazda',
+				'Mercedes-Benz',
+				'MG',
+				'Mini',
+				'Mitsubishi',
+				'Nissan',
+				'Opel',
+				'Peugeot',
+				'Polestar',
+				'Porsche',
+				'Renault',
+				'Seat',
+				'Skoda',
+				'Smart',
+				'Tesla',
+				'Toyota',
+				'Volkswagen',
+				'Volvo'
+			];
+			const UNKNOWN_MAKE = 'Unbekannt';
+			// Simulierte Foto-Erkennung: feste Demo-Werte, reihum je Foto
+			const DETECTIONS = [
+				{
+					date: '2026-12-16',
+					time: '08:42',
+					street: 'Neusser Straße',
+					house: '112',
+					postcode: '50733',
+					city: 'Köln',
+					plate: 'K-AB 1234'
+				},
+				{
+					date: '2026-12-16',
+					time: '08:44',
+					street: 'Neusser Straße',
+					house: '114',
+					postcode: '50733',
+					city: 'Köln',
+					plate: 'K-XY 987'
+				},
+				{
+					date: '2026-12-16',
+					time: '08:47',
+					street: 'Neusser Straße',
+					house: '118',
+					postcode: '50733',
+					city: 'Köln',
+					plate: 'BN-Q 42'
+				}
+			];
+			const SENDER_EMAIL = 'alex.beispiel@example.org';
+			const RECIPIENT_DEMO = 'demo@example.org';
+
+			const SIGN = (f) => ({ k: 'sign', src: `../../static/signs/${f}` });
+			const EMO = (c) => ({ k: 'emoji', c });
+			const MERGE =
+				'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m8 6 4-4 4 4"/><path d="M12 2v10.3a4 4 0 0 1-1.172 2.872L4 22"/><path d="m20 22-5-5"/></svg>';
+			// Zuordnung 1:1 aus incidentTypeIcons.ts und impactOptionIcons.ts
+			const OPTION_ICONS = {
+				gehweg: SIGN('zeichen-239-gehweg.svg'),
+				halteverbot: SIGN('zeichen-283-halteverbot.svg'),
+				parkverbot: SIGN('zeichen-286-parkverbot.svg'),
+				'zweite-reihe': EMO('🚘🚘'),
+				schwerbehindert: EMO('♿'),
+				feuerwehrzufahrt: EMO('🚒'),
+				radweg: SIGN('zeichen-237-radweg.svg'),
+				'entgegen-fahrtrichtung': EMO('↔️'),
+				fussgaengerueberweg: SIGN('zeichen-350-fussgaengerueberweg.svg'),
+				kreuzung: { k: 'svg', svg: MERGE },
+				einfahrt: EMO('🏠'),
+				'gehweg-blockiert': EMO('🚷'),
+				'gehweg-eingeengt': EMO('🚶'),
+				'queren-kinder-erschwert': EMO('🚸'),
+				'ausweichen-fahrbahn': EMO('🛣️'),
+				'radverkehr-ausweichen': EMO('🚲'),
+				'fahrbahn-blockiert': EMO('🚧'),
+				'sicht-verdeckt': EMO('👁️'),
+				'rettungsweg-blockiert': EMO('🚑'),
+				'oepnv-behindert': EMO('🚌'),
+				'kinder-schulweg': EMO('🎒'),
+				fussgaenger: EMO('🚶'),
+				'rollstuhl-rollator': EMO('🧑‍🦽'),
+				kinderwagen: EMO('👶'),
+				radfahrende: EMO('🚴'),
+				sehbehindert: EMO('🧑‍🦯')
+			};
+			// Feste Spaltenbreite für alle Icon-Arten, damit die Labels bündig stehen
+			const optIcon = (id) => {
+				const i = OPTION_ICONS[id];
+				if (!i) return '';
+				const inner =
+					i.k === 'sign'
+						? `<img src="${i.src}" alt="">`
+						: i.k === 'svg'
+							? i.svg
+							: `<span class="emo ${[...i.c].filter((ch) => ch.codePointAt(0) > 0x2000 && ch !== '\u200d' && ch !== '\ufe0f').length > 1 && !i.c.includes('\u200d') ? 'multi' : ''}">${i.c}</span>`;
+				return `<span class="oi" aria-hidden="true">${inner}</span>`;
+			};
+
+			/* ===== Zustand ===== */
+			const S = {
+				view: 'form',
+				profile: {
+					firstName: 'Alex',
+					lastName: 'Beispiel',
+					street: 'Musterweg 7',
+					postcode: '50733',
+					city: 'Köln',
+					email: 'alex.beispiel@example.org',
+					phone: ''
+				},
+				profileEditing: false,
+				photos: [],
+				vehicles: [],
+				attempted: false,
+				touched: new Set(),
+				processing: null,
+				submitting: false,
+				history: [],
+				uid: 0,
+				detection: 0
+			};
+			const uid = (p) => p + ++S.uid;
+			const newVehicle = () => ({
+				id: uid('v'),
+				photoIds: [],
+				open: true,
+				locOpen: true,
+				timeMode: 'halteverstoss',
+				date: '',
+				time: '',
+				endTime: '',
+				street: '',
+				house: '',
+				postcode: '',
+				city: '',
+				country: 'D',
+				plate: '',
+				vehicleType: '',
+				make: '',
+				color: '',
+				incidentTypeIds: [],
+				impairmentIds: [],
+				endangeredIds: [],
+				endangeredNote: '',
+				notes: '',
+				sections: {},
+				auto: {}
+			});
+
+			/* ===== Hilfsfunktionen ===== */
+			const $ = (s, r = document) => r.querySelector(s);
+			const esc = (s) =>
+				String(s ?? '').replace(
+					/[&<>"']/g,
+					(c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]
+				);
+			const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+			const wholeEuro = new Intl.NumberFormat('de-DE', { maximumFractionDigits: 0 });
+			const euroCents = new Intl.NumberFormat('de-DE', {
+				minimumFractionDigits: 2,
+				maximumFractionDigits: 2
+			});
+			const centAmount = (c) =>
+				c % 100 === 0 ? wholeEuro.format(c / 100) : euroCents.format(c / 100);
+			const centRange = (r) =>
+				r.min === r.max ? `${centAmount(r.min)} €` : `${centAmount(r.min)}–${centAmount(r.max)} €`;
+			const fmtDate = (iso) => (iso ? iso.split('-').reverse().join('.') : '');
+			const timeText = (v) =>
+				v.timeMode === 'parkverstoss' && v.endTime ? `${v.time}–${v.endTime}` : v.time;
+			const dateTimeText = (v) =>
+				v.date
+					? v.time
+						? `${fmtDate(v.date)}, ${timeText(v)} Uhr`
+						: fmtDate(v.date)
+					: v.time
+						? `${timeText(v)} Uhr`
+						: '';
+			const addressText = (v) => {
+				const line1 = [v.street, v.house].filter(Boolean).join(' ');
+				const line2 = [v.postcode, v.city].filter(Boolean).join(' ');
+				return [line1, line2].filter(Boolean).join(', ');
+			};
+			const photoById = (id) => S.photos.find((p) => p.id === id);
+			const usage = (id) => S.vehicles.filter((v) => v.photoIds.includes(id)).length;
+			const vehicleLabel = (i) => (S.vehicles.length > 1 ? `Vorfall ${i + 1}` : 'Vorfall');
+			const toggleIn = (arr, id, on) =>
+				on ? (arr.includes(id) ? arr : [...arr, id]) : arr.filter((x) => x !== id);
+			const ICON = {
+				chevron:
+					'<svg class="chevron" viewBox="0 0 8 14" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m1.5 1 6 6-6 6"/></svg>',
+				down: '<svg class="chev-down" viewBox="0 0 14 8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m1 1 6 6 6-6"/></svg>',
+				up: '<svg class="chev-down" viewBox="0 0 14 8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m1 7 6-6 6 6"/></svg>',
+				eye: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>',
+				pencil:
+					'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3a2.85 2.85 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg>',
+				check:
+					'<svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m2.5 9.5 4 4 9-10"/></svg>',
+				x: '<svg viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><path d="m1.5 1.5 7 7m0-7-7 7"/></svg>',
+				plus: '<svg viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="9"/><path d="M11 7v8M7 11h8"/></svg>',
+				trash:
+					'<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></svg>',
+				reset:
+					'<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1L3.5 8.5"/><path d="M3.5 3.8v4.7h4.7"/></svg>',
+				history:
+					'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1L3.5 8.5"/><path d="M3.5 3.8v4.7h4.7"/><path d="M12 7.5V12l3 2"/></svg>',
+				back: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5m6-6-6 6 6 6"/></svg>',
+				cam: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 5.5A1.5 1.5 0 0 1 3.5 4h.7a.8.8 0 0 0 .7-.4l.4-.7A.8.8 0 0 1 6 2.5h4a.8.8 0 0 1 .7.4l.4.7a.8.8 0 0 0 .7.4h.7A1.5 1.5 0 0 1 14 5.5v6a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 2 11.5z"/><circle cx="8" cy="8.5" r="2.2"/></svg>',
+				scan: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2M8 15l2.5-6h1L14 15M9 13h5"/></svg>'
+			};
+			const autoChip = () =>
+				`<span class="chip">${ICON.cam}aus Foto<span class="sr-only"> (aus dem Foto ermittelt)</span></span>`;
+			const plateEl = (p) =>
+				`<span class="plate" translate="no" role="img" aria-label="Kennzeichen ${esc(p)}"><span class="eu" aria-hidden="true">D</span><span class="mark" aria-hidden="true">${esc(p)}</span></span>`;
+
+			/* ===== Bußgeld (estimateFine, estimateFees, formatFees) ===== */
+			const stage = (sch, obs, end) =>
+				end
+					? (sch.endangerment ?? sch.obstruction ?? sch.base)
+					: obs
+						? sch.obstruction || sch.base
+						: sch.base;
+			const pick = (fines, stopping) => (stopping && fines.stopping) || fines.parking;
+			function fineRange(v) {
+				if (!v.incidentTypeIds.length) return null;
+				const sch = INCIDENTS.filter((t) => v.incidentTypeIds.includes(t.id)).map((t) =>
+					pick(t.fines, v.timeMode === 'halteverstoss')
+				);
+				const obs = v.impairmentIds.length > 0,
+					end = v.endangeredIds.length > 0;
+				return {
+					min: Math.max(...sch.map((s) => s.base)),
+					max: Math.max(...sch.map((s) => stage(s, obs, end)))
+				};
+			}
+			function costsFor(cents) {
+				if (cents <= 5500) return { fee: 0, exp: 0 };
+				return {
+					fee: Math.min(Math.max(Math.floor((cents * 5 + 50) / 100), 2500), 750000),
+					exp: 350
+				};
+			}
+			function withFees(r, count = 1) {
+				const a = r.min * 100,
+					b = r.max * 100,
+					ca = costsFor(a),
+					cb = costsFor(b);
+				return {
+					fine: { min: a, max: b },
+					fee: { min: ca.fee, max: cb.fee },
+					exp: { min: ca.exp, max: cb.exp },
+					total: { min: a + ca.fee + ca.exp, max: b + cb.fee + cb.exp },
+					count
+				};
+			}
+			function sumEstimates(list) {
+				const present = list.filter(Boolean);
+				const s = (k) => ({
+					min: present.reduce((n, e) => n + e[k].min, 0),
+					max: present.reduce((n, e) => n + e[k].max, 0)
+				});
+				return {
+					fine: s('fine'),
+					fee: s('fee'),
+					exp: s('exp'),
+					total: s('total'),
+					count: present.length
+				};
+			}
+			function breakdown(e) {
+				const costs = { min: e.fee.min + e.exp.min, max: e.fee.max + e.exp.max };
+				const out = { fine: `ca. ${centRange(e.fine)}`, total: `ca. ${centRange(e.total)}` };
+				if (costs.max === 0) out.fees = 'keine (Verwarnungsgeld bis 55 €)';
+				else if (costs.min === 0) {
+					out.fees = centRange(costs);
+					const mf = centRange({ min: e.fee.max, max: e.fee.max }),
+						me = centRange({ min: e.exp.max, max: e.exp.max });
+					out.note =
+						e.count > 1
+							? `Gebührenfrei bis 55 € Bußgeld je Anzeige; liegen alle Anzeigen darüber, insgesamt bis zu ${mf} + ${me}.`
+							: `Gebührenfrei bis 55 € Bußgeld je Anzeige, darüber bis zu ${mf} + ${me}.`;
+				} else out.fees = `${centRange(e.fee)} + ${centRange(e.exp)} = ${centRange(costs)}`;
+				return out;
+			}
+			const rangeText = (min, max, plus) => {
+				const p = plus ? '+' : '';
+				return min === max
+					? `ca. ${p}${wholeEuro.format(min)} €`
+					: `ca. ${p}${wholeEuro.format(min)}–${wholeEuro.format(max)} €`;
+			};
+			function incidentHint(t) {
+				const amounts = [t.fines.stopping, t.fines.parking]
+					.filter(Boolean)
+					.flatMap((s) => [s.base, s.obstruction, s.endangerment])
+					.filter((a) => a);
+				return rangeText(Math.min(...amounts), Math.max(...amounts));
+			}
+			function surcharge(effect) {
+				const xs = INCIDENTS.flatMap((t) => [t.fines.stopping, t.fines.parking])
+					.filter(Boolean)
+					.map((s) => (s[effect] ? s[effect] - s.base : 0))
+					.filter((x) => x > 0);
+				return xs.length ? rangeText(Math.min(...xs), Math.max(...xs), true) : '';
+			}
+			const HINT_OBS = surcharge('obstruction'),
+				HINT_END = surcharge('endangerment');
+
+			/* ===== Validierung (Texte aus formSchema.ts) ===== */
+			const PLATE_RE = /^([A-ZÄÖÜ]{1,3}?)[\s-]?([A-ZÄÖÜ]{1,2})[\s-]?(\d{1,4})\s?(E|H)?$/i;
+			const isGerman = (c) => ['', 'D', 'DE'].includes(c.trim().toUpperCase());
+			function normalizePlate(raw) {
+				const t = raw.trim();
+				const m = PLATE_RE.exec(t);
+				if (!m) return raw;
+				return `${m[1].toUpperCase()}-${m[2].toUpperCase()}${m[3]}${m[4] ? m[4].toUpperCase() : ''}`.replace(
+					/^(.*-[A-ZÄÖÜ]+)(\d)/,
+					'$1 $2'
+				);
+			}
+			function validateProfile(p) {
+				const e = {};
+				if (!p.firstName.trim()) e.firstName = 'Vorname ist erforderlich.';
+				if (!p.lastName.trim()) e.lastName = 'Nachname ist erforderlich.';
+				if (!p.street.trim()) e.street = 'Straße ist erforderlich.';
+				else if (!/\d\s*[A-Za-z]?\s*$/.test(p.street.trim()))
+					e.street = 'Bitte Straße mit Hausnummer angeben (z. B. „Musterstraße 12").';
+				if (!p.postcode.trim()) e.postcode = 'Postleitzahl ist erforderlich.';
+				else if (!/^\d{5}$/.test(p.postcode.trim()))
+					e.postcode = 'Postleitzahl muss aus 5 Ziffern bestehen.';
+				if (!p.city.trim()) e.city = 'Ort ist erforderlich.';
+				if (!p.email.trim()) e.email = 'E-Mail-Adresse ist erforderlich.';
+				else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(p.email.trim()))
+					e.email = 'E-Mail-Adresse ist ungültig.';
+				return e;
+			}
+			const todayIso = () => new Date().toISOString().slice(0, 10);
+			function validateVehicle(v) {
+				const e = {};
+				if (v.photoIds.length === 0)
+					e.photoIds = 'Bitte mindestens ein Foto für dieses Fahrzeug auswählen.';
+				if (!v.date) e.date = 'Datum ist erforderlich.';
+				else if (v.date > '2030-12-31' || isNaN(Date.parse(v.date))) e.date = 'Datum ist ungültig.';
+				else if (v.date > todayIso()) e.date = 'Datum darf nicht in der Zukunft liegen.';
+				if (!v.time) e.time = 'Uhrzeit ist erforderlich.';
+				if (v.timeMode === 'parkverstoss') {
+					if (!v.endTime) e.endTime = 'Bis-Uhrzeit ist erforderlich (Mindestparkzeit 4 Minuten).';
+					else if (v.time && v.endTime <= v.time)
+						e.endTime = 'Bis-Uhrzeit muss nach der Von-Uhrzeit liegen.';
+					else if (v.time) {
+						const [a, b] = v.time.split(':').map(Number),
+							[c, d] = v.endTime.split(':').map(Number);
+						if (c * 60 + d - (a * 60 + b) < 4)
+							e.endTime =
+								'Für einen Parkverstoß ist eine Mindestparkzeit von 4 Minuten erforderlich.';
+					}
+				}
+				if (!v.street.trim()) e.street = 'Straße ist erforderlich.';
+				if (!v.postcode.trim()) e.postcode = 'Postleitzahl ist erforderlich.';
+				else if (!/^\d{5}$/.test(v.postcode.trim()))
+					e.postcode = 'Postleitzahl muss aus 5 Ziffern bestehen.';
+				if (!v.city.trim()) e.city = 'Ort ist erforderlich.';
+				if (v.country.trim() && !/^[A-Za-zÄÖÜäöü]{1,3}$/.test(v.country.trim()))
+					e.country = 'Länderkennzeichen: 1 bis 3 Buchstaben (z. B. D, NL, CH).';
+				else if (isGerman(v.country)) {
+					if (!v.plate.trim()) e.plate = 'Bitte Kennzeichen angeben.';
+					else if (!PLATE_RE.test(v.plate.trim()))
+						e.plate = 'Kennzeichen wirkt ungültig (z.B. K-AB 1234).';
+				}
+				if (!v.vehicleType) e.vehicleType = 'Bitte Fahrzeugart auswählen.';
+				if (!v.make.trim()) e.make = `Bitte Marke wählen (oder „${UNKNOWN_MAKE}“).`;
+				if (!v.color.trim())
+					e.color = 'Farbe ist erforderlich (z. B. „hell"/„dunkel", falls unbekannt).';
+				if (!v.incidentTypeIds.length)
+					e.incidentTypeIds = 'Mindestens eine Verstoßart ist erforderlich.';
+				// Fachliche Änderung: Beschreibung ist Pflicht, sobald eine Personengruppe gewählt ist
+				if (v.endangeredIds.length && !v.endangeredNote.trim())
+					e.endangeredNote = 'Bitte beschreibe kurz, wer gefährdet wurde.';
+				return e;
+			}
+			// Reihenfolge wie im Formular von oben nach unten
+			const PROFILE_ORDER = ['firstName', 'lastName', 'street', 'postcode', 'city', 'email'];
+			const VEHICLE_ORDER = [
+				'photoIds',
+				'date',
+				'time',
+				'endTime',
+				'street',
+				'postcode',
+				'city',
+				'country',
+				'plate',
+				'vehicleType',
+				'make',
+				'color',
+				'incidentTypeIds',
+				'endangeredNote'
+			];
+			const profileOnlyEdit = () => S.profileEditing;
+			function collectErrors() {
+				const list = [];
+				if (S.photos.length === 0)
+					list.push({ msg: 'Mindestens ein Foto ist erforderlich.', ref: { type: 'photos' } });
+				const pe = validateProfile(S.profile);
+				PROFILE_ORDER.forEach((k) => {
+					if (pe[k]) list.push({ msg: pe[k], ref: { type: 'profile', field: k } });
+				});
+				S.vehicles.forEach((v, i) => {
+					const ve = validateVehicle(v);
+					VEHICLE_ORDER.forEach((k) => {
+						if (ve[k])
+							list.push({
+								msg: `${vehicleLabel(i)}: ${ve[k]}`,
+								ref: { type: 'vehicle', vid: v.id, field: k }
+							});
+					});
+				});
+				return list;
+			}
+			const shown = (key, msg) => (msg && (S.attempted || S.touched.has(key)) ? msg : '');
+
+			/* ===== Rendering: Bausteine ===== */
+			function fieldHtml({
+				id,
+				label,
+				value,
+				type = 'text',
+				required,
+				scope,
+				name,
+				errs,
+				attrs = '',
+				hint = '',
+				list = ''
+			}) {
+				const key = `${scope}:${name}`;
+				const msg = shown(key, errs[name]);
+				return `<div class="field"><label class="label" for="${id}">${esc(label)}${required ? '<span class="req" aria-hidden="true"> *</span><span class="sr-only"> (Pflichtfeld)</span>' : ''}</label>
+<input class="input" id="${id}" type="${type}" data-s="${scope}" data-n="${name}" value="${esc(value)}" ${required ? 'required aria-required="true"' : ''} ${list ? `list="${list}"` : ''} aria-describedby="${id}-error${hint ? ` ${id}-hint` : ''}" ${msg ? 'aria-invalid="true"' : ''} ${attrs}>
+${hint ? `<p class="hint" id="${id}-hint">${hint}</p>` : ''}<div id="${id}-error" class="err" data-err="${key}" aria-live="polite">${esc(msg)}</div></div>`;
+			}
+			function inlineField(o) {
+				return fieldHtml(o).replace('class="field"', 'class="field"');
+			}
+			function checkboxGroup({
+				legend,
+				hint,
+				required,
+				options,
+				selected,
+				prefix,
+				vid,
+				arr,
+				notice,
+				errKey,
+				errMsg,
+				collapsible,
+				open
+			}) {
+				const rows = options
+					.map(
+						([id, label, h]) =>
+							`<label class="row choice"><input type="checkbox" id="cb-${vid}-${arr}-${id}" data-v="${vid}" data-arr="${arr}" data-val="${id}" ${selected.includes(id) ? 'checked' : ''}>${optIcon(id)}<span class="text">${esc(label)}${h ? `<span class="sub">${esc(h)}</span>` : ''}</span><span class="box">${ICON.check}</span></label>`
+					)
+					.join('');
+				const msg = errKey ? shown(errKey, errMsg) : '';
+				const head = `${esc(legend)}${required ? '<span class="req" aria-hidden="true"> *</span><span class="sr-only"> (Pflichtfeld)</span>' : ''}`;
+				if (!collapsible) {
+					return `<fieldset class="section" id="${prefix}" tabindex="-1" aria-describedby="${prefix}-hint ${prefix}-error"><legend class="section-header">${head}</legend>
+<div class="group">${rows}</div><p class="section-footer" id="${prefix}-hint">${esc(hint)}</p><div id="${prefix}-error" class="err" style="padding:8px 16px 0" data-err="${errKey}" aria-live="polite">${esc(msg)}</div></fieldset>`;
+				}
+				return '';
+			}
+			function disclosureRow({ vid, key, label, summary, bodyHtml }) {
+				const v = S.vehicles.find((x) => x.id === vid);
+				const open = !!v.sections[key];
+				return `<div id="${vid}-${key}-wrap"><button type="button" class="row" data-act="toggle-section" data-v="${vid}" data-key="${key}" aria-expanded="${open}" aria-controls="${vid}-${key}-body" id="${vid}-${key}-btn">
+<span class="row-label">${esc(label)}<span class="sub">${esc(summary)}</span></span>${open ? ICON.up : ICON.down}</button>
+${open ? `<div id="${vid}-${key}-body" class="disclosure-body">${bodyHtml}</div>` : ''}</div>`;
+			}
+
+			/* ===== Rendering: Profil, Pool, Vorfall ===== */
+			function renderProfile() {
+				const p = S.profile,
+					e = validateProfile(p);
+				if (!S.profileEditing) {
+					return `<section class="section" aria-labelledby="h-profile"><h2 class="section-header" id="h-profile">Deine Angaben</h2><div class="group">
+<div class="row"><div class="row-label" style="color:var(--label)"><p>${esc(p.firstName)} ${esc(p.lastName)}</p><p>${esc(p.street)}</p><p>${esc(p.postcode)} ${esc(p.city)}</p><p>${esc(p.email)}</p>${p.phone ? `<p>${esc(p.phone)}</p>` : ''}</div></div>
+<button type="button" class="row action center" id="profile-edit" data-act="profile-edit">${ICON.pencil}<span class="row-label">Bearbeiten</span></button></div></section>`;
+				}
+				const F = (o) => fieldHtml({ scope: 'profile', errs: e, ...o });
+				return `<section class="section" aria-labelledby="h-profile"><h2 class="section-header" id="h-profile">Deine Angaben</h2>
+<p class="section-footer" style="padding:0 16px 8px">Mit <span class="req">*</span> markierte Felder sind Pflichtfelder.</p>
+<div class="group">
+<div class="field-grid g-2">${F({ id: 'profile-firstName', name: 'firstName', label: 'Vorname', value: p.firstName, required: true, attrs: 'autocomplete="given-name"' }).replace('<div class="field">', '<div class="field">')}${F({ id: 'profile-lastName', name: 'lastName', label: 'Nachname', value: p.lastName, required: true, attrs: 'autocomplete="family-name"' })}</div>
+${F({ id: 'profile-street', name: 'street', label: 'Straße und Hausnr.', value: p.street, required: true, attrs: 'autocomplete="address-line1" placeholder="z. B. Musterstraße 12"' })}
+<div class="field-grid g-city">${F({ id: 'profile-postcode', name: 'postcode', label: 'PLZ', value: p.postcode, required: true, attrs: 'inputmode="numeric" autocomplete="postal-code"' })}${F({ id: 'profile-city', name: 'city', label: 'Ort', value: p.city, required: true, attrs: 'autocomplete="address-level2"' })}</div>
+${F({ id: 'profile-email', name: 'email', label: 'Deine E-Mail-Adresse', type: 'email', value: p.email, required: true, attrs: 'autocomplete="email" spellcheck="false"' })}
+${F({ id: 'profile-phone', name: 'phone', label: 'Telefonnummer', type: 'tel', value: p.phone, attrs: 'autocomplete="tel" placeholder="z. B. 0221 12345678"' })}
+</div><div class="group" style="margin-top:16px"><button type="button" class="row action" data-act="profile-save"><span class="row-label">Speichern</span></button></div></section>`;
+			}
+			function renderPool() {
+				const pe = S.photos.length === 0 ? 'Mindestens ein Foto ist erforderlich.' : '';
+				const tiles = S.photos
+					.map((p) => {
+						const used = usage(p.id);
+						return `<div class="tile"><button type="button" class="open" data-act="view-photo" data-id="${p.id}" id="pool-open-${p.id}" aria-label="Foto ${esc(p.name)} vergrößern${used ? '' : ', nicht zugeordnet'}"><img src="${esc(p.url)}" alt="">${used ? '' : '<span class="flag" aria-hidden="true">nicht zugeordnet</span>'}</button>
+<button type="button" class="remove" data-act="remove-photo" data-id="${p.id}" aria-label="Foto ${esc(p.name)} entfernen"><span aria-hidden="true">${ICON.x}</span></button></div>`;
+					})
+					.join('');
+				const busy = S.processing
+					? `<div class="busy-tile" aria-hidden="true"><div class="spinner"></div></div>`
+					: '';
+				return `<section class="section" aria-labelledby="h-pool" id="pool-section"><h2 class="section-header" id="h-pool" tabindex="-1">Beweisfotos<span class="req" aria-hidden="true"> *</span></h2><div class="group">
+<p class="pool-status" style="padding:16px 16px 0;color:var(--secondary-label)">Wähle alle Fotos auf einmal aus — mindestens ein Foto ist erforderlich. Pro Fahrzeug sind maximal ${MAX_PHOTOS} Fotos möglich.</p>
+<div class="pool">${tiles}${busy}<label class="add-tile" for="photo-input"><span class="plus" aria-hidden="true">+</span>Foto<input class="sr-only" id="photo-input" type="file" accept="image/*" multiple ${S.processing ? 'disabled' : ''}></label></div>
+${S.processing ? `<p class="pool-status" aria-hidden="true" style="padding-top:0">Foto ${S.processing.current} von ${S.processing.total} wird verarbeitet …</p>` : ''}
+<button type="button" class="row action" data-act="demo-photo" id="demo-photo" ${S.processing ? 'aria-disabled="true"' : ''}><span class="row-label">Demo-Foto verwenden</span></button></div>
+<div id="pool-error" class="err" data-err="pool" aria-live="polite" style="padding:8px 16px 0">${esc(shown('pool', pe))}</div></section>`;
+			}
+			function summaryRow(label, value, cls = '') {
+				return `<div class="row"><dt>${esc(label)}</dt><dd ${cls}>${value || '—'}</dd></div>`;
+			}
+			function renderVehicleClosed(v, i) {
+				const err = S.attempted && Object.keys(validateVehicle(v)).length;
+				const photos = v.photoIds
+					.map((id, n) => {
+						const p = photoById(id);
+						return p
+							? `<button type="button" data-act="view-photo" data-id="${p.id}" aria-label="Beweisfoto ${n + 1} von ${v.photoIds.length} vergrößern"><img src="${esc(p.url)}" alt=""></button>`
+							: '';
+					})
+					.join('');
+				const incidents = INCIDENTS.filter((t) => v.incidentTypeIds.includes(t.id))
+					.map((t) => t.label)
+					.join(', ');
+				const imp = IMPAIRMENTS.filter(([id]) => v.impairmentIds.includes(id))
+					.map((x) => x[1])
+					.join(', ');
+				const end = [
+					ENDANGERED.filter(([id]) => v.endangeredIds.includes(id))
+						.map((x) => x[1])
+						.join(', '),
+					v.endangeredNote
+				]
+					.filter(Boolean)
+					.join(' – ');
+				const veh = `${v.vehicleType || '—'} · ${v.make || '—'} · ${v.color || '—'}`;
+				return `<div class="group"><dl class="rows">
+<div class="row"><dt>Fotos</dt><dd class="left">${photos ? `<div class="thumbs">${photos}</div>` : '—'}</dd></div>
+${summaryRow('Kennzeichen', v.plate ? plateEl(v.plate) : '')}${summaryRow('Fahrzeug', esc(veh))}${summaryRow('Tatort', esc(addressText(v)))}${summaryRow('Datum / Uhrzeit', esc(dateTimeText(v)))}${summaryRow('Art des Verstoßes', esc(incidents))}
+${imp ? summaryRow('Ausmaß der Behinderung', esc(imp)) : ''}${end ? summaryRow('Gefährdete Personen', esc(end)) : ''}${v.notes ? summaryRow('Weitere Angaben', esc(v.notes)) : ''}</dl></div>
+${err ? '<p class="err" role="alert" style="padding:8px 16px 0">Angaben unvollständig</p>' : ''}`;
+			}
+			function locationBlock(v, ve) {
+				const key = (n) => `${v.id}:${n}`;
+				const F = (o) => fieldHtml({ scope: v.id, errs: ve, ...o });
+				const autoLoc = v.auto.loc && v.auto.loc === addressText(v) && addressText(v);
+				const autoDt = v.auto.dt && v.auto.dt === `${v.date}|${v.time}`;
+				const hasLocErr = ['date', 'time', 'endTime', 'street', 'postcode', 'city'].some((k) =>
+					shown(key(k), ve[k])
+				);
+				if (!v.locOpen && !hasLocErr) {
+					return `<div class="group" id="${v.id}-loc"><button type="button" class="row" data-act="open-loc" data-v="${v.id}" aria-expanded="false" aria-controls="${v.id}-loc-fields" id="${v.id}-loc-btn"><span class="row-label"><span style="font-weight:600">Tatort</span> <span class="req" aria-hidden="true">*</span><span class="sr-only"> (Pflichtfeld)</span><span class="main">${esc(addressText(v))}</span><span class="sub">${esc(dateTimeText(v))}</span></span>${autoLoc || autoDt ? autoChip() : ''}${ICON.chevron}</button></div>
+<p class="section-footer">Aus dem Foto übernommen. Tippe darauf, um die Angaben zu ändern.</p>`;
+				}
+				const park = v.timeMode === 'parkverstoss';
+				return `<div class="group" id="${v.id}-loc-fields"><button type="button" class="row" data-act="close-loc" data-v="${v.id}" aria-expanded="true" id="${v.id}-loc-btn"><span class="row-label" style="font-weight:600">Tatort <span class="req" aria-hidden="true">*</span></span>${ICON.up}</button>
+<fieldset id="f-${v.id}-timeMode" tabindex="-1" class="field" style="border:0;margin:0;min-width:0"><legend class="label" style="padding:0">Art der Zeitangabe</legend>
+<div class="segmented" role="radiogroup"><label><input type="radio" name="tm-${v.id}" value="halteverstoss" data-v="${v.id}" data-tm="1" ${park ? '' : 'checked'} aria-label="Halteverstoß (Einzelzeitpunkt)">Halteverstoß</label><label><input type="radio" name="tm-${v.id}" value="parkverstoss" data-v="${v.id}" data-tm="1" ${park ? 'checked' : ''} aria-label="Parkverstoß (Zeitraum, mind. 4 Min.)">Parkverstoß</label></div>
+${park ? '<p class="hint">Für die Ahndung eines Parkverstoßes muss das Fahrzeug mindestens 4 Minuten durchgängig geparkt gewesen sein.</p>' : ''}</fieldset>
+<div class="field-grid ${park ? '' : 'g-2'}" ${park ? 'style="grid-template-columns:1fr 1fr 1fr"' : ''}>${F({ id: `f-${v.id}-date`, name: 'date', label: 'Datum', type: 'date', value: v.date, required: true })}${F({ id: `f-${v.id}-time`, name: 'time', label: park ? 'Von' : 'Uhrzeit', type: 'time', value: v.time, required: true })}${park ? F({ id: `f-${v.id}-endTime`, name: 'endTime', label: 'Bis', type: 'time', value: v.endTime, required: true }) : ''}</div>
+<div class="field-grid g-street">${F({ id: `f-${v.id}-street`, name: 'street', label: 'Straße', value: v.street, required: true, attrs: 'autocomplete="off"' })}${F({ id: `f-${v.id}-house`, name: 'house', label: 'Hausnr.', value: v.house })}</div>
+<div class="field-grid g-city">${F({ id: `f-${v.id}-postcode`, name: 'postcode', label: 'PLZ', value: v.postcode, required: true, attrs: 'inputmode="numeric"' })}${F({ id: `f-${v.id}-city`, name: 'city', label: 'Ort', value: v.city, required: true })}</div></div>`;
+			}
+			function vehicleDetailsBlock(v, ve) {
+				const F = (o) => fieldHtml({ scope: v.id, errs: ve, ...o });
+				const makeMsg = shown(`${v.id}:make`, ve.make);
+				const hasPhoto = v.photoIds.length > 0;
+				return `<div class="group"><div class="field-grid g-plate">
+${F({ id: `f-${v.id}-country`, name: 'country', label: 'Land', value: v.country, attrs: 'maxlength="3" autocapitalize="characters" autocomplete="off" spellcheck="false"' })}
+${F({ id: `f-${v.id}-plate`, name: 'plate', label: 'Kennzeichen', value: v.plate, attrs: 'autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="z. B. K-AB 1234"' })}
+${hasPhoto ? `<button type="button" class="icon-square" data-act="read-plate" data-v="${v.id}" aria-label="Aus Foto lesen" title="Kennzeichen aus Foto lesen">${ICON.scan}</button>` : '<span></span>'}</div>
+<div class="field"><label class="label" for="f-${v.id}-vehicleType">Fahrzeugart<span class="req" aria-hidden="true"> *</span><span class="sr-only"> (Pflichtfeld)</span></label>
+<select class="input" id="f-${v.id}-vehicleType" data-s="${v.id}" data-n="vehicleType" required aria-required="true" aria-describedby="f-${v.id}-vehicleType-error" ${shown(`${v.id}:vehicleType`, ve.vehicleType) ? 'aria-invalid="true"' : ''}><option value="" disabled ${v.vehicleType ? '' : 'selected'}>Bitte wählen</option>${VEHICLE_TYPES.map((t) => `<option ${t === v.vehicleType ? 'selected' : ''}>${t}</option>`).join('')}</select>
+<div id="f-${v.id}-vehicleType-error" class="err" data-err="${v.id}:vehicleType" aria-live="polite">${esc(shown(`${v.id}:vehicleType`, ve.vehicleType))}</div></div>
+<div class="field"><label class="label" for="f-${v.id}-make">Marke<span class="req" aria-hidden="true"> *</span><span class="sr-only"> (Pflichtfeld)</span></label>
+<div class="chips" role="group" aria-label="Häufige Marken">${[...POPULAR_MAKES, UNKNOWN_MAKE].map((m) => `<button type="button" class="chip-button" data-act="pick-make" data-v="${v.id}" data-val="${m}" aria-pressed="${v.make === m}">${m}</button>`).join('')}</div>
+<input class="input" id="f-${v.id}-make" list="makes" data-s="${v.id}" data-n="make" value="${esc(v.make)}" placeholder="Marke eingeben oder wählen" autocomplete="off" required aria-required="true" aria-describedby="f-${v.id}-make-error" ${makeMsg ? 'aria-invalid="true"' : ''}>
+<div id="f-${v.id}-make-error" class="err" data-err="${v.id}:make" aria-live="polite">${esc(makeMsg)}</div></div>
+${F({ id: `f-${v.id}-color`, name: 'color', label: 'Farbe', value: v.color, required: true, attrs: 'placeholder="z. B. Rot, hell, dunkel"', hint: 'Genaue Farbe unbekannt? Auch Beschreibungen wie „hell" oder „dunkel" reichen aus.' })}</div>`;
+			}
+			function renderPhotoPicker(v, ve) {
+				const full = v.photoIds.length >= MAX_PHOTOS;
+				const msg = shown(`${v.id}:photoIds`, ve.photoIds);
+				const grid =
+					S.photos.length === 0
+						? '<p class="empty">Zuerst oben ein Foto hinzufügen.</p>'
+						: `<div class="pool">${S.photos
+								.map((p) => {
+									const sel = v.photoIds.includes(p.id),
+										blocked = full && !sel;
+									return `<div class="tile ${sel ? 'selected' : ''} ${blocked ? 'blocked' : ''}"><button type="button" class="open" data-act="view-photo" data-id="${p.id}" aria-label="Foto ${esc(p.name)} vergrößern"><img src="${esc(p.url)}" alt=""></button>
+<button type="button" class="pick" data-act="pick-photo" data-v="${v.id}" data-id="${p.id}" id="pick-${v.id}-${p.id}" aria-label="Foto ${esc(p.name)} auswählen" aria-pressed="${sel}" ${blocked ? 'aria-disabled="true" aria-describedby="limit-' + v.id + '"' : ''}><span aria-hidden="true">${ICON.check}</span></button></div>`;
+								})
+								.join('')}</div>`;
+				return `<fieldset class="section" id="f-${v.id}-photoIds" tabindex="-1" aria-describedby="f-${v.id}-photoIds-error"><legend class="section-header">Fotos mit diesem Fahrzeug (max. ${MAX_PHOTOS}) <span class="req" aria-hidden="true">*</span><span class="sr-only"> (Pflichtfeld)</span></legend>
+<div class="group"><p class="hint" style="padding:12px 16px 0;margin:0">Haken setzen zum Auswählen, Foto antippen zum Vergrößern.</p>${grid}</div>
+${full ? `<p class="section-footer" id="limit-${v.id}">Maximal ${MAX_PHOTOS} Fotos pro Fahrzeug – zum Tauschen zuerst eins abwählen.</p>` : ''}
+<div id="f-${v.id}-photoIds-error" class="err" data-err="${v.id}:photoIds" aria-live="polite" style="padding:8px 16px 0">${esc(msg)}</div></fieldset>`;
+			}
+			function endNoteField(v) {
+				// Ohne Personengruppe ist das Feld sichtbar, aber deaktiviert; der Text bleibt beim Abwählen erhalten, wird aber nicht gesendet
+				const id = `f-${v.id}-endangeredNote`;
+				if (!v.endangeredIds.length) {
+					return `<div class="field"><label class="label" for="${id}">Weitere Angaben zu gefährdeten Personen</label><p class="hint" id="${id}-hint" style="margin:0 0 8px">Erst eine Personengruppe auswählen</p><textarea class="input" id="${id}" disabled aria-describedby="${id}-hint">${esc(v.endangeredNote)}</textarea></div>`;
+				}
+				const msg = shown(`${v.id}:endangeredNote`, validateVehicle(v).endangeredNote);
+				return `<div class="field"><label class="label" for="${id}">Weitere Angaben zu gefährdeten Personen<span class="req" aria-hidden="true"> *</span><span class="sr-only"> (Pflichtfeld)</span></label><p class="hint" id="${id}-hint" style="margin:0 0 8px">Beschreibe kurz, wer gefährdet wurde und wie.</p><textarea class="input" id="${id}" data-s="${v.id}" data-n="endangeredNote" maxlength="2000" required aria-required="true" aria-describedby="${id}-hint ${id}-error" ${msg ? 'aria-invalid="true"' : ''}>${esc(v.endangeredNote)}</textarea><div id="${id}-error" class="err" data-err="${v.id}:endangeredNote" aria-live="polite">${esc(msg)}</div></div>`;
+			}
+			function renderVehicleOpen(v, i) {
+				const ve = validateVehicle(v);
+				const incOpts = INCIDENTS.map((t) => [t.id, t.label, incidentHint(t)]);
+				const impOpts = IMPAIRMENTS.map(([id, l]) => [id, l, HINT_OBS]);
+				const endOpts = ENDANGERED.map(([id, l]) => [id, l, HINT_END]);
+				const summ = (a) => (a.length ? `${a.length} ausgewählt` : 'Keine Auswahl');
+				const ta = (key, label, val, field) =>
+					`<div class="field"><label class="label" for="f-${v.id}-${field}">${label}</label><textarea class="input" id="f-${v.id}-${field}" data-s="${v.id}" data-n="${field}" maxlength="2000">${esc(val)}</textarea></div>`;
+				const optional = `<div class="group">${disclosureRow({ vid: v.id, key: 'imp', label: 'Ausmaß der Behinderung', summary: summ(v.impairmentIds), bodyHtml: `<p class="hint">Optional (Mehrfachauswahl möglich)</p>${impOpts.map(([id, l, h]) => `<label class="row choice"><input type="checkbox" id="cb-${v.id}-impairmentIds-${id}" data-v="${v.id}" data-arr="impairmentIds" data-val="${id}" ${v.impairmentIds.includes(id) ? 'checked' : ''}>${optIcon(id)}<span class="text">${esc(l)}<span class="sub">${esc(h)}</span></span><span class="box">${ICON.check}</span></label>`).join('')}` })}
+${disclosureRow({ vid: v.id, key: 'end', label: 'Gefährdete Personen', summary: v.endangeredIds.length ? `${v.endangeredIds.length} ausgewählt, ${v.endangeredNote.trim() ? 'mit Beschreibung' : 'Beschreibung fehlt'}` : 'Keine Auswahl', bodyHtml: `<p class="hint">Optional (Mehrfachauswahl möglich)</p><p class="notice">${ENDANGERMENT_NOTICE}</p>${endOpts.map(([id, l, h]) => `<label class="row choice"><input type="checkbox" id="cb-${v.id}-endangeredIds-${id}" data-v="${v.id}" data-arr="endangeredIds" data-val="${id}" ${v.endangeredIds.includes(id) ? 'checked' : ''}>${optIcon(id)}<span class="text">${esc(l)}<span class="sub">${esc(h)}</span></span><span class="box">${ICON.check}</span></label>`).join('')}${endNoteField(v)}` })}
+${disclosureRow({ vid: v.id, key: 'notes', label: 'Weitere Angaben zum Vorfall (optional)', summary: v.notes ? 'Text eingetragen' : 'Leer', bodyHtml: ta('notes', 'Weitere Angaben zum Vorfall (optional)', v.notes, 'notes') })}</div>`;
+				return `${renderPhotoPicker(v, ve)}
+<section class="section" aria-label="Tatort">${locationBlock(v, ve)}</section>
+<section class="section" aria-labelledby="h-${v.id}-veh"><h4 class="section-header" id="h-${v.id}-veh">Fahrzeug <span class="req" aria-hidden="true">*</span><span class="sr-only"> (Pflichtfeld)</span></h4>${vehicleDetailsBlock(v, ve)}</section>
+${checkboxGroup({ legend: 'Verstöße', hint: 'Art des Verstoßes (Mehrfachauswahl möglich)', required: true, options: incOpts, selected: v.incidentTypeIds, prefix: `f-${v.id}-incidentTypeIds`, vid: v.id, arr: 'incidentTypeIds', errKey: `${v.id}:incidentTypeIds`, errMsg: ve.incidentTypeIds })}
+<section class="section" aria-labelledby="h-${v.id}-opt"><h4 class="section-header" id="h-${v.id}-opt">Optional</h4>${optional}</section>`;
+			}
+			function vehicleDerived(v, i) {
+				const ve = validateVehicle(v),
+					missing = Object.values(ve),
+					complete = missing.length === 0;
+				const est = fineRange(v),
+					e = est && withFees(est),
+					b = e && breakdown(e);
+				const fine = b
+					? `<section class="section" aria-label="Geschätzte Kosten"><div class="group"><dl class="rows fine"><div class="row"><dt>Bußgeld</dt><dd>${esc(b.fine)}</dd></div><div class="row"><dt>Gebühren und Auslagen</dt><dd>${esc(b.fees)}</dd></div>${b.note ? `<div class="row"><dd class="note left">${esc(b.note)}</dd></div>` : ''}<div class="row total"><dt>Insgesamt</dt><dd>${esc(b.total)} <a href="#" class="link" style="font-weight:500;font-size:.9375rem;text-decoration:underline">(ohne Gewähr)</a></dd></div></dl></div>
+<p class="sr-only" aria-live="polite">Geschätzter Gesamtbetrag einschließlich Gebühren ${esc(b.total)}, ohne Gewähr.</p></section>`
+					: '';
+				const locked = v.open && !complete;
+				const describedBy = locked ? `aria-describedby="missing-${v.id}"` : '';
+				const preview = `<button type="button" class="row action center ${locked ? 'inactive' : ''}" data-act="preview" data-v="${v.id}" aria-disabled="${locked}" ${describedBy}>${ICON.eye}<span class="row-label">Vorschau</span></button>`;
+				const btn = v.open
+					? `<button type="button" class="row action center ${complete ? '' : 'inactive'}" data-act="done" data-v="${v.id}" id="done-${v.id}" aria-expanded="true" aria-disabled="${!complete}" ${describedBy}>${ICON.check}<span class="row-label">Fertig</span></button>`
+					: `<button type="button" class="row action center" data-act="edit" data-v="${v.id}" id="edit-${v.id}" aria-expanded="false">${ICON.pencil}<span class="row-label">Bearbeiten</span></button>`;
+				const missingBox =
+					v.open && !complete
+						? `<div role="status" class="status-box" id="missing-${v.id}"><p>Noch nicht einklappbar, bitte prüfen:</p><ul>${missing.map((m) => `<li>${esc(m)}</li>`).join('')}</ul></div>`
+						: '';
+				return `${fine}<div class="action-pair"><div class="group">${preview}</div><div class="group">${btn}</div></div>${missingBox}`;
+			}
+			function renderVehicle(v, i) {
+				const total = S.vehicles.length;
+				return `<div class="vehicle" id="vehicle-${v.id}" aria-labelledby="h-${v.id}"><div class="vehicle-head"><div><h3 id="h-${v.id}" tabindex="-1">${vehicleLabel(i)}</h3><p>Betrifft ein Fahrzeug</p></div>
+<button type="button" class="icon-button" data-act="${total > 1 ? 'remove-vehicle' : 'reset-vehicle'}" data-v="${v.id}" aria-label="${total > 1 ? 'Vorfall entfernen' : 'Vorfall zurücksetzen'}" title="${total > 1 ? 'Entfernen' : 'Zurücksetzen'}">${total > 1 ? ICON.trash : ICON.reset}</button></div>
+${v.open ? renderVehicleOpen(v, i) : `<section class="section" style="margin-top:12px">${renderVehicleClosed(v, i)}</section>`}
+<div id="vd-${v.id}">${vehicleDerived(v, i)}</div></div>`;
+			}
+			function costBlock() {
+				if (S.vehicles.length < 2) return '';
+				const ests = S.vehicles.map((v) => {
+					const r = fineRange(v);
+					return r && withFees(r);
+				});
+				if (!ests.some(Boolean)) return '';
+				const b = breakdown(sumEstimates(ests));
+				return `<section class="section" aria-labelledby="h-cost"><h2 class="section-header strong" id="h-cost">Geschätzte Kosten aller Vorfälle</h2><div class="group"><dl class="rows fine"><div class="row"><dt>Bußgelder</dt><dd>${esc(b.fine)}</dd></div><div class="row"><dt>Gebühren und Auslagen</dt><dd>${esc(b.fees)}</dd></div>${b.note ? `<div class="row"><dd class="note left">${esc(b.note)}</dd></div>` : ''}<div class="row total"><dt>Insgesamt</dt><dd>${esc(b.total)} <a href="#" class="link" style="font-weight:500;font-size:.9375rem;text-decoration:underline">(ohne Gewähr)</a></dd></div></dl></div></section>`;
+			}
+			function summaryAlert() {
+				if (!S.attempted) return '';
+				const list = collectErrors();
+				if (!list.length) return '';
+				return `<section class="alert-box" role="alert" aria-labelledby="sum-h"><h2 id="sum-h">Angaben unvollständig</h2><ul>${list.map((it, n) => `<li><button type="button" data-act="jump" data-n="${n}">${esc(it.msg)}</button></li>`).join('')}</ul></section>`;
+			}
+			function overviewHtml() {
+				if (!S.vehicles.length) return '';
+				const rows = S.vehicles
+					.map((v, i) => {
+						const missing = Object.keys(validateVehicle(v)).length;
+						const status =
+							missing === 0
+								? `<span class="chip ok">${ICON.check}vollständig</span>`
+								: `<span class="chip warn">${missing} fehlen</span>`;
+						return `<button type="button" class="row" data-act="goto-vehicle" data-v="${v.id}"><span class="row-label">${vehicleLabel(i)}<span class="sub">${esc(v.plate || '—')}</span></span>${status}${ICON.chevron}</button>`;
+					})
+					.join('');
+				return `<section class="section" aria-labelledby="h-ov"><h2 class="section-header" id="h-ov">Vorfälle</h2><div class="group">${rows}</div></section>`;
+			}
+			function renderHistory() {
+				const rows = S.history.length
+					? `<div class="group">${S.history.map((h) => `<div class="row"><div class="row-label"><span>${plateEl(h.plate)}</span><span class="sub">${esc(h.place)}</span><span class="sub">${esc(h.when)}</span></div></div>`).join('')}</div>`
+					: '<div class="group"><p class="empty">Noch keine Anzeigen versendet.</p></div>';
+				return `<section class="section"><h2 class="section-header strong" tabindex="-1" id="h-history">Historie</h2>${rows}</section>`;
+			}
+
+			/* ===== Hauptrender ===== */
+			const view = $('#view');
+			const wideQuery = matchMedia('(min-width: 1024px)');
+			const formEl = $('#form');
+			function render() {
+				const a = document.activeElement;
+				const key = a && a !== document.body && a.id ? a.id : null;
+				const sel =
+					a &&
+					typeof a.selectionStart === 'number' &&
+					a.type !== 'date' &&
+					a.type !== 'time' &&
+					a.type !== 'email' &&
+					a.type !== 'number'
+						? [a.selectionStart, a.selectionEnd]
+						: null;
+				const hist = S.view === 'history';
+				$('#history-link').innerHTML = hist ? ICON.back : ICON.history;
+				$('#history-link').setAttribute('aria-label', hist ? 'Zurück zum Formular' : 'Historie');
+				$('#history-link').title = hist ? 'Zurück zum Formular' : 'Historie';
+				$('#bar').hidden = hist;
+				if (hist) {
+					view.innerHTML = renderHistory();
+					return;
+				}
+				const bar = $('#bar');
+				if (bar.parentElement !== formEl) formEl.appendChild(bar); // vor dem Ersetzen aus dem Slot retten
+				const addButton = `<section class="section"><div class="group"><button type="button" class="row action" id="add-vehicle" data-act="add-vehicle"><span class="row-label">+ Weiteres Fahrzeug hinzufügen</span></button></div></section>`;
+				const datalist = `<datalist id="makes">${MAKES.map((m) => `<option value="${m}">`).join('')}</datalist>`;
+				const wide = wideQuery.matches;
+				if (wide) {
+					view.innerHTML = `<div class="layout"><div class="side">${renderProfile()}${renderPool()}<div id="overview">${overviewHtml()}</div>${addButton}<div id="cost">${costBlock()}</div><div id="bar-slot"></div></div>
+<div class="content"><div id="summary">${summaryAlert()}</div>${S.vehicles.length ? S.vehicles.map(renderVehicle).join('') : '<p class="empty-state">Zuerst ein Foto hinzufügen.</p>'}</div></div>${datalist}`;
+					$('#bar-slot').appendChild(bar);
+				} else {
+					view.innerHTML = `<div id="summary">${summaryAlert()}</div>${renderProfile()}${renderPool()}${S.vehicles.map(renderVehicle).join('')}${addButton}<div id="cost">${costBlock()}</div>${datalist}`;
+				}
+				bar.classList.toggle('in-side', wide);
+				if (key) {
+					const n = document.getElementById(key);
+					if (n) {
+						n.focus({ preventScroll: true });
+						if (sel)
+							try {
+								n.setSelectionRange(sel[0], sel[1]);
+							} catch {
+								/* Eingabetyp ohne Auswahl */
+							}
+					}
+				}
+				refreshBar();
+			}
+			// Kleine, gezielte Aktualisierungen, damit beim Tippen keine Elemente ersetzt werden
+			function refreshDerived() {
+				S.vehicles.forEach((v, i) => {
+					const el = $(`#vd-${v.id}`);
+					if (el && !el.contains(document.activeElement)) el.innerHTML = vehicleDerived(v, i);
+				});
+				const c = $('#cost');
+				if (c) c.innerHTML = costBlock();
+				const ov = $('#overview');
+				if (ov) ov.innerHTML = overviewHtml();
+				const s = $('#summary');
+				if (s) s.innerHTML = summaryAlert();
+				paintErrors();
+				refreshBar();
+			}
+			function paintErrors() {
+				const pe = validateProfile(S.profile);
+				document.querySelectorAll('[data-err]').forEach((el) => {
+					const [scope, name] = el.dataset.err.split(':');
+					let msg = '';
+					if (el.dataset.err === 'pool')
+						msg = shown(
+							'pool',
+							S.photos.length === 0 ? 'Mindestens ein Foto ist erforderlich.' : ''
+						);
+					else if (scope === 'profile') msg = shown(el.dataset.err, pe[name]);
+					else {
+						const v = S.vehicles.find((x) => x.id === scope);
+						if (v) msg = shown(el.dataset.err, validateVehicle(v)[name]);
+					}
+					if (el.textContent !== msg) el.textContent = msg;
+					const input =
+						el.previousElementSibling &&
+						el.previousElementSibling.matches?.('input,select,textarea')
+							? el.previousElementSibling
+							: document.getElementById(el.id.replace(/-error$/, ''));
+					if (input && input.matches?.('input,select,textarea')) {
+						if (msg) input.setAttribute('aria-invalid', 'true');
+						else input.removeAttribute('aria-invalid');
+					}
+				});
+			}
+			function refreshBar() {
+				const list = collectErrors();
+				const send = $('#btn-send'),
+					reason = $('#reason');
+				const blocked = S.processing || list.length > 0;
+				send.setAttribute('aria-disabled', blocked ? 'true' : 'false');
+				send.textContent = S.submitting ? 'Wird gesendet…' : 'Absenden';
+				send.toggleAttribute('aria-busy', S.submitting);
+				$('#btn-reset').setAttribute('aria-disabled', S.processing ? 'true' : 'false');
+				if (S.processing) {
+					reason.hidden = false;
+					reason.className = 'reason plain';
+					reason.textContent = 'Fotos werden noch verarbeitet …';
+				} else if (list.length) {
+					reason.hidden = false;
+					reason.className = 'reason';
+					const count = list.length === 1 ? '1 Angabe fehlt' : `${list.length} Angaben fehlen`;
+					reason.innerHTML = `<button type="button" class="reason-link" data-act="jump" data-n="0"><svg viewBox="0 0 16 16" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2.2 14.3 13H1.7z"/><path d="M8 6.5v3"/><circle cx="8" cy="11.2" r=".4" fill="currentColor"/></svg><span class="grow">${count}</span><span class="go">Anzeigen</span>${ICON.chevron}<span class="sr-only">. Zuerst: ${esc(list[0].msg)}</span></button>`;
+				} else {
+					reason.hidden = true;
+					reason.textContent = '';
+				}
+				document.documentElement.style.setProperty('--bar-height', `${$('#bar').offsetHeight}px`);
+			}
+			const announce = (t) => {
+				const l = $('#live');
+				l.textContent = '';
+				setTimeout(() => (l.textContent = t), 30);
+			};
+
+			/* ===== Foto-Verarbeitung (simuliert) ===== */
+			function applyDetection(v, photo) {
+				const d = photo.det;
+				if (!v.date) v.date = d.date;
+				if (!v.time) v.time = d.time;
+				v.auto.dt = `${v.date}|${v.time}`;
+				if (!(v.street.trim() && v.city.trim())) {
+					Object.assign(v, {
+						street: d.street,
+						house: d.house,
+						postcode: d.postcode,
+						city: d.city
+					});
+					v.auto.loc = addressText(v);
+				}
+				if (!v.plate) {
+					v.plate = d.plate;
+					v.auto.plate = d.plate;
+				}
+				if (
+					Object.keys(validateVehicle({ ...v, photoIds: [photo.id] })).every(
+						(k) => !['date', 'time', 'endTime', 'street', 'postcode', 'city'].includes(k)
+					)
+				)
+					v.locOpen = false;
+			}
+			function addPhoto(photo) {
+				S.photos.push(photo);
+				if (S.vehicles.length === 0) {
+					const v = newVehicle();
+					v.photoIds = [photo.id];
+					S.vehicles.push(v);
+					applyDetection(v, photo);
+				} else if (S.vehicles.length === 1 && S.vehicles[0].photoIds.length < MAX_PHOTOS) {
+					S.vehicles[0].photoIds.push(photo.id);
+					applyDetection(S.vehicles[0], photo);
+				}
+			}
+			async function addFiles(files) {
+				S.processing = { current: 1, total: files.length };
+				render();
+				for (let n = 0; n < files.length; n++) {
+					S.processing.current = n + 1;
+					const p = $('#pool-section .pool-status[aria-hidden]');
+					if (p) p.textContent = `Foto ${n + 1} von ${files.length} wird verarbeitet …`;
+					await sleep(700);
+					const file = files[n];
+					addPhoto({
+						id: uid('p'),
+						name: file.name,
+						url: file.demo ? '../../e2e/fixtures/demo-beweisfoto.jpg' : URL.createObjectURL(file),
+						det: DETECTIONS[S.detection++ % DETECTIONS.length]
+					});
+					render();
+				}
+				S.processing = null;
+				announce(`${files.length === 1 ? '1 Foto' : files.length + ' Fotos'} verarbeitet`);
+				render();
+			}
+
+			/* ===== Dialoge ===== */
+			const dlg = $('#dlg');
+			function openDialog({ title, body, actions, cls = '', focusId }) {
+				$('#dlg-body').innerHTML = `<h3 id="dlg-title">${esc(title)}</h3>${body}`;
+				dlg.className = cls;
+				$('#dlg-actions').innerHTML = actions
+					.map(
+						(a) =>
+							`<button type="button" class="btn ${a.cls}" data-dlg="${a.id}">${esc(a.label)}</button>`
+					)
+					.join('');
+				dlg._handlers = Object.fromEntries(actions.map((a) => [a.id, a.run]));
+				dlg._opener = document.activeElement;
+				dlg.showModal();
+				if (focusId) document.getElementById(focusId)?.focus();
+			}
+			dlg.addEventListener('click', (e) => {
+				const b = e.target.closest('[data-dlg]');
+				if (b) {
+					const run = dlg._handlers[b.dataset.dlg];
+					dlg.close();
+					run?.();
+					return;
+				}
+				if (e.target === dlg) dlg.close();
+			});
+			dlg.addEventListener('close', () => {
+				const o = dlg._opener;
+				if (o && document.contains(o) && !dlg._skipRestore) o.focus();
+				dlg._skipRestore = false;
+			});
+			const cancel = { id: 'cancel', label: 'Abbrechen', cls: 'btn-secondary' };
+
+			function openSubmitDialog() {
+				const n = S.vehicles.length;
+				const sections = S.vehicles
+					.map((v, i) => {
+						const est = fineRange(v),
+							b = est && breakdown(withFees(est));
+						const rows = [
+							['Kennzeichen', v.plate],
+							['Tatort', addressText(v)],
+							['Datum / Uhrzeit', dateTimeText(v)],
+							[
+								'Art des Verstoßes',
+								INCIDENTS.filter((t) => v.incidentTypeIds.includes(t.id))
+									.map((t) => t.label)
+									.join(', ')
+							]
+						];
+						if (b)
+							rows.push(
+								['Geschätztes Bußgeld', b.fine],
+								['Gebühren und Auslagen', b.fees],
+								['Geschätzt insgesamt', `${b.total} (ohne Gewähr)`]
+							);
+						rows.push(['Fotos', v.photoIds.length === 1 ? '1 Foto' : `${v.photoIds.length} Fotos`]);
+						return `<section class="summary" ${n > 1 ? `aria-labelledby="sum-v${i}"` : ''}>${n > 1 ? `<h4 id="sum-v${i}">Fahrzeug ${i + 1}</h4>` : ''}<dl>${rows.map(([k, val]) => `<div><dt>${esc(k)}</dt><dd>${esc(val)}</dd></div>`).join('')}</dl></section>`;
+					})
+					.join('');
+				openDialog({
+					title: n > 1 ? `${n} Anzeigen absenden?` : 'Anzeige absenden?',
+					body: `<p>Demo-Modus, geht nur an die Test-Adresse: <strong>${RECIPIENT_DEMO}</strong></p>${sections}`,
+					actions: [
+						{ id: 'back', label: 'Zurück', cls: 'btn-secondary' },
+						{ id: 'ok', label: 'Jetzt senden', cls: 'btn-primary', run: sendAll }
+					]
+				});
+			}
+			async function sendAll() {
+				S.submitting = true;
+				refreshBar();
+				await sleep(1300);
+				const n = S.vehicles.length;
+				S.vehicles.forEach((v) =>
+					S.history.unshift({ plate: v.plate, place: addressText(v), when: dateTimeText(v) })
+				);
+				S.photos.forEach((p) => {
+					if (p.url.startsWith('blob:')) {
+						/* Blob bleibt für die Demo-Historie nicht nötig */
+					}
+				});
+				S.vehicles = [];
+				S.photos = [];
+				S.attempted = false;
+				S.touched.clear();
+				S.submitting = false;
+				render();
+				openDialog({
+					title:
+						n > 1 ? `Alle ${n} Anzeigen erfolgreich versendet` : 'Anzeige erfolgreich versendet',
+					body: `<p>Du erhältst eine Kopie per E-Mail von <strong>${esc(SENDER_EMAIL)}</strong>. Falls sie nicht im Posteingang ankommt, prüfe bei Bedarf auch deinen Spam-Ordner. Die Anzeige liegt außerdem in deiner Historie.</p>`,
+					actions: [
+						{ id: 'close', label: 'Schließen', cls: 'btn-secondary' },
+						{
+							id: 'hist',
+							label: 'Zur Historie',
+							cls: 'btn-primary',
+							run: () => {
+								S.view = 'history';
+								render();
+								window.scrollTo(0, 0);
+								$('#h-history')?.focus();
+							}
+						}
+					]
+				});
+			}
+
+			/* ===== Springen zum Feld ===== */
+			function jumpTo(ref) {
+				let id;
+				if (ref.type === 'photos') {
+					id = 'h-pool';
+				} else if (ref.type === 'profile') {
+					S.profileEditing = true;
+					id = `profile-${ref.field}`;
+				} else {
+					const v = S.vehicles.find((x) => x.id === ref.vid);
+					v.open = true;
+					if (ref.field === 'endangeredNote') v.sections.end = true;
+					if (['date', 'time', 'endTime', 'street', 'postcode', 'city'].includes(ref.field))
+						v.locOpen = true;
+					id =
+						ref.field === 'photoIds' || ref.field === 'incidentTypeIds'
+							? `f-${v.id}-${ref.field}`
+							: `f-${v.id}-${ref.field}`;
+				}
+				S.attempted = S.attempted || false;
+				render();
+				const el = document.getElementById(id);
+				if (!el) return;
+				el.scrollIntoView({
+					block: 'center',
+					behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'
+				});
+				el.focus({ preventScroll: true });
+			}
+			function attemptSubmit() {
+				if (S.processing || S.submitting) return;
+				const list = collectErrors();
+				if (list.length) {
+					S.attempted = true;
+					jumpTo(list[0].ref);
+					announce(`${list.length} Angaben unvollständig`);
+					return;
+				}
+				openSubmitDialog();
+			}
+
+			/* ===== Ereignisse ===== */
+			document.addEventListener('click', (e) => {
+				const t = e.target.closest('[data-act]');
+				if (!t) return;
+				const act = t.dataset.act,
+					v = S.vehicles.find((x) => x.id === t.dataset.v);
+				if (t.getAttribute('aria-disabled') === 'true' && act !== 'done' && act !== 'pick-photo')
+					return;
+				switch (act) {
+					case 'profile-edit':
+						S.profileEditing = true;
+						render();
+						$('#profile-firstName')?.focus();
+						break;
+					case 'profile-save': {
+						const e2 = validateProfile(S.profile);
+						if (Object.keys(e2).length) {
+							PROFILE_ORDER.forEach((k) => S.touched.add(`profile:${k}`));
+							paintErrors();
+							const k = PROFILE_ORDER.find((x) => e2[x]);
+							$(`#profile-${k}`)?.focus();
+							return;
+						}
+						S.profileEditing = false;
+						render();
+						$('#profile-edit')?.focus();
+						break;
+					}
+					case 'demo-photo':
+						addFiles([{ demo: true, name: 'demo-beweisfoto.jpg' }]);
+						break;
+					case 'view-photo': {
+						const p = photoById(t.dataset.id);
+						openDialog({
+							title: p.name,
+							cls: 'viewer',
+							body: `<img src="${esc(p.url)}" alt="Beweisfoto ${esc(p.name)}">`,
+							actions: [{ id: 'x', label: 'Schließen', cls: 'btn-secondary' }]
+						});
+						break;
+					}
+					case 'remove-photo': {
+						const p = photoById(t.dataset.id);
+						const doRemove = () => {
+							S.photos = S.photos.filter((x) => x.id !== p.id);
+							S.vehicles.forEach((x) => (x.photoIds = x.photoIds.filter((id) => id !== p.id)));
+							render();
+							$('#photo-input')?.focus();
+						};
+						if (usage(p.id) === 0) {
+							doRemove();
+							break;
+						}
+						openDialog({
+							title: 'Foto entfernen?',
+							body: `<p>${esc(p.name)} wird aus der Auswahl aller Fahrzeuge/Vorgänge und aus der Anzeige entfernt.</p>`,
+							actions: [cancel, { id: 'ok', label: 'Entfernen', cls: 'btn-danger', run: doRemove }]
+						});
+						break;
+					}
+					case 'pick-photo': {
+						const p = photoById(t.dataset.id),
+							sel = v.photoIds.includes(p.id);
+						if (!sel && v.photoIds.length >= MAX_PHOTOS) {
+							announce(
+								`Maximal ${MAX_PHOTOS} Fotos pro Fahrzeug – zum Tauschen zuerst eins abwählen.`
+							);
+							return;
+						}
+						v.photoIds = sel ? v.photoIds.filter((id) => id !== p.id) : [...v.photoIds, p.id];
+						if (!sel) applyDetection(v, p);
+						render();
+						break;
+					}
+					case 'add-vehicle': {
+						S.vehicles.forEach((x) => {
+							if (Object.keys(validateVehicle(x)).length === 0) x.open = false;
+						});
+						const nv = newVehicle();
+						S.vehicles.push(nv);
+						render();
+						const h = document.getElementById(`h-${nv.id}`);
+						h?.scrollIntoView({ block: 'start' });
+						h?.focus({ preventScroll: true });
+						break;
+					}
+					case 'remove-vehicle':
+					case 'reset-vehicle': {
+						const multi = S.vehicles.length > 1;
+						const sum = [
+							['Kennzeichen', v.plate],
+							['Tatort', addressText(v)],
+							['Datum / Uhrzeit', dateTimeText(v)]
+						].filter((r) => r[1]);
+						openDialog({
+							title: multi ? 'Fahrzeug/Vorgang entfernen?' : 'Fahrzeug/Vorgang zurücksetzen?',
+							body: `<p>${multi ? 'Dieser Datensatz wird unwiderruflich aus der Anzeige entfernt.' : 'Die bereits eingetragenen Daten werden unwiderruflich gelöscht.'}</p>${sum.length || v.photoIds.length ? `<section class="summary"><dl>${sum.map(([k, x]) => `<div><dt>${k}</dt><dd>${esc(x)}</dd></div>`).join('')}${v.photoIds.length ? `<div><dt>Foto Auswahl</dt><dd>${v.photoIds.length}</dd></div>` : ''}</dl></section>` : ''}`,
+							actions: [
+								cancel,
+								{
+									id: 'ok',
+									label: 'Entfernen',
+									cls: 'btn-danger',
+									run: () => {
+										if (multi) S.vehicles = S.vehicles.filter((x) => x.id !== v.id);
+										else {
+											const nv = newVehicle();
+											S.vehicles = [nv];
+										}
+										render();
+									}
+								}
+							]
+						});
+						break;
+					}
+					case 'toggle-section':
+						v.sections[t.dataset.key] = !v.sections[t.dataset.key];
+						render();
+						break;
+					case 'open-loc':
+						v.locOpen = true;
+						render();
+						document.getElementById(`f-${v.id}-street`)?.focus();
+						break;
+					case 'close-loc':
+						v.locOpen = false;
+						render();
+						$(`#${v.id}-loc-btn`)?.focus();
+						break;
+					case 'pick-make':
+						v.make = t.dataset.val;
+						S.touched.add(`${v.id}:make`);
+						render();
+						refreshDerived();
+						break;
+					case 'read-plate': {
+						const d = photoById(v.photoIds[0])?.det;
+						if (d) {
+							v.plate = d.plate;
+							v.auto.plate = d.plate;
+							render();
+							refreshDerived();
+							announce('Kennzeichen aus Foto gelesen');
+							document.getElementById(`f-${v.id}-plate`)?.focus();
+						}
+						break;
+					}
+					case 'done': {
+						if (Object.keys(validateVehicle(v)).length) {
+							const m = Object.keys(validateVehicle(v));
+							m.forEach((k) => S.touched.add(`${v.id}:${k}`));
+							paintErrors();
+							$(`#missing-${v.id}`)?.scrollIntoView({ block: 'center' });
+							return;
+						}
+						v.open = false;
+						render();
+						$(`#edit-${v.id}`)?.focus();
+						break;
+					}
+					case 'preview': {
+						const m = Object.keys(validateVehicle(v));
+						if (m.length) {
+							m.forEach((k) => S.touched.add(`${v.id}:${k}`));
+							paintErrors();
+							$(`#missing-${v.id}`)?.scrollIntoView({ block: 'center' });
+							return;
+						}
+						openDialog({
+							title: 'Vorschau der E-Mail',
+							body: `<p>Die App zeigt hier den fertigen E-Mail-Text dieses Vorfalls.</p>`,
+							actions: [{ id: 'x', label: 'Schließen', cls: 'btn-secondary' }]
+						});
+						break;
+					}
+					case 'edit':
+						v.open = true;
+						render();
+						document.getElementById(`h-${v.id}`)?.focus();
+						break;
+					case 'goto-vehicle': {
+						const first = collectErrors().find((x) => x.ref.vid === v.id);
+						if (first) {
+							S.attempted = true;
+							jumpTo(first.ref);
+							refreshDerived();
+						} else {
+							const hd = document.getElementById(`h-${v.id}`);
+							hd?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+							hd?.focus({ preventScroll: true });
+						}
+						break;
+					}
+					case 'jump': {
+						const it = collectErrors()[Number(t.dataset.n)];
+						if (it) {
+							S.attempted = true;
+							jumpTo(it.ref);
+							refreshDerived();
+						}
+						break;
+					}
+				}
+			});
+			$('#btn-reset').addEventListener('click', () => {
+				if ($('#btn-reset').getAttribute('aria-disabled') === 'true') return;
+				openDialog({
+					title: 'Formular komplett zurücksetzen?',
+					body: '<p>„Deine Angaben“, alle Fotos und Fahrzeuge/Vorgänge werden unwiderruflich gelöscht. Dein gespeichertes Profil bleibt für die nächste Anzeige erhalten.</p>',
+					actions: [
+						cancel,
+						{
+							id: 'ok',
+							label: 'Zurücksetzen',
+							cls: 'btn-danger',
+							run: () => {
+								S.photos = [];
+								S.vehicles = [];
+								S.attempted = false;
+								S.touched.clear();
+								S.profileEditing = false;
+								render();
+							}
+						}
+					]
+				});
+			});
+			$('#form').addEventListener('submit', (e) => {
+				e.preventDefault();
+				attemptSubmit();
+			});
+			$('#btn-send').addEventListener('click', (e) => {
+				if ($('#btn-send').getAttribute('aria-disabled') === 'true') {
+					e.preventDefault();
+					attemptSubmit();
+				}
+			});
+			$('#history-link').addEventListener('click', () => {
+				S.view = S.view === 'history' ? 'form' : 'history';
+				render();
+				window.scrollTo(0, 0);
+			});
+			view.addEventListener('change', (e) => {
+				const t = e.target;
+				if (t.id === 'photo-input') {
+					const files = Array.from(t.files);
+					t.value = '';
+					if (files.length) addFiles(files);
+					return;
+				}
+				if (t.dataset.tm) {
+					const v = S.vehicles.find((x) => x.id === t.dataset.v);
+					v.timeMode = t.value;
+					if (t.value === 'halteverstoss') v.endTime = '';
+					render();
+					refreshDerived();
+					return;
+				}
+				if (t.dataset.arr) {
+					const v = S.vehicles.find((x) => x.id === t.dataset.v);
+					v[t.dataset.arr] = toggleIn(v[t.dataset.arr], t.dataset.val, t.checked);
+					if (t.dataset.arr === 'incidentTypeIds') S.touched.add(`${v.id}:incidentTypeIds`);
+					if (t.dataset.arr === 'endangeredIds') render();
+					refreshDerived();
+					return;
+				}
+				if (t.dataset.s) bind(t);
+			});
+			view.addEventListener('input', (e) => {
+				const t = e.target;
+				if (t.dataset.s) bind(t);
+			});
+			const FIELD_MAP = {
+				street: 'street',
+				house: 'house',
+				postcode: 'postcode',
+				city: 'city',
+				date: 'date',
+				time: 'time',
+				endTime: 'endTime',
+				country: 'country',
+				plate: 'plate',
+				vehicleType: 'vehicleType',
+				make: 'make',
+				color: 'color',
+				endangeredNote: 'endangeredNote',
+				notes: 'notes'
+			};
+			function bind(t) {
+				const obj =
+					t.dataset.s === 'profile' ? S.profile : S.vehicles.find((x) => x.id === t.dataset.s);
+				if (!obj) return;
+				obj[t.dataset.n] = t.value;
+				refreshDerived();
+			}
+			view.addEventListener('focusout', (e) => {
+				const t = e.target;
+				if (!t.dataset || !t.dataset.s) return;
+				S.touched.add(`${t.dataset.s}:${t.dataset.n}`);
+				if (
+					t.dataset.n === 'plate' &&
+					isGerman(S.vehicles.find((x) => x.id === t.dataset.s)?.country ?? 'D')
+				) {
+					const v = S.vehicles.find((x) => x.id === t.dataset.s);
+					v.plate = normalizePlate(v.plate);
+					t.value = v.plate;
+				}
+				paintErrors();
+				refreshBar();
+			});
+			new ResizeObserver(() =>
+				document.documentElement.style.setProperty('--bar-height', `${$('#bar').offsetHeight}px`)
+			).observe($('#bar'));
+			wideQuery.addEventListener('change', () => render());
+			render();
+		</script>
+	</body>
+</html>

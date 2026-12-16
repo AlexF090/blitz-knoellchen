@@ -2,6 +2,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test } from './fixtures';
 import { chooseAppMode } from './helpers/appMode';
+import { expandLocationSection } from './helpers/locationSection';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const FIXTURE = path.join(__dirname, 'fixtures/photo-with-gps.jpg');
@@ -20,6 +21,7 @@ test('Felder werden nach dem Verlassen grün, Fehler erscheinen erst beim Verlas
 	await page.goto('/');
 	await chooseAppMode(page);
 	await page.locator('#photo-pool-input').setInputFiles(FIXTURE);
+	await expandLocationSection(page);
 	// Die GPS-Adresse kommt von außen und ist sofort grün.
 	await expect(page.locator('input[id^="locationStreet-"]')).not.toHaveValue('');
 	const streetCheck = page

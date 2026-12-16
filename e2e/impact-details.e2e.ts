@@ -4,6 +4,7 @@ import type { Page } from '@playwright/test';
 import { expect, getBrevoMockRequestsSince, test } from './fixtures';
 import { chooseAppMode } from './helpers/appMode';
 import { submitReport } from './helpers/submitReport';
+import { expandLocationSection } from './helpers/locationSection';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const FIXTURE = path.join(__dirname, 'fixtures/photo-with-gps.jpg');
@@ -52,10 +53,13 @@ test('Ausmaß und gefährdete Personen landen im Haltevorwurf der E-Mail', async
 	const plate = `K-IM${100 + testInfo.parallelIndex}`;
 	const vehicleBlock = await fillBasics(page, plate);
 
+	await vehicleBlock.getByRole('button', { name: 'Ausmaß der Behinderung' }).click();
 	await vehicleBlock.getByLabel('Gehweg vollständig blockiert').check();
 	await vehicleBlock.getByRole('button', { name: 'Gefährdete Personen' }).click();
+	const endangeredNote = vehicleBlock.getByLabel('Weitere Angaben zu gefährdeten Personen');
+	await expect(endangeredNote).toBeDisabled();
 	await vehicleBlock.getByLabel('Kinder auf dem Schulweg').check();
-	await vehicleBlock.getByText('Weitere Angaben zu gefährdeten Personen').click();
+	await expect(endangeredNote).toBeEnabled();
 	await vehicleBlock
 		.getByLabel('Weitere Angaben zu gefährdeten Personen')
 		.fill('Grundschule direkt gegenüber');
@@ -78,6 +82,7 @@ test('Ein Parkverstoß auf dem Gehweg wird als "parkte" formuliert', async ({ pa
 	const plate = `K-IP${100 + testInfo.parallelIndex}`;
 	const vehicleBlock = await fillBasics(page, plate);
 
+	await expandLocationSection(vehicleBlock);
 	await vehicleBlock.getByLabel('Parkverstoß (Zeitraum, mind. 4 Min.)').check();
 	await vehicleBlock.locator('[id^="time-"]').fill('14:00');
 	await vehicleBlock.locator('[id^="endTime-"]').fill('14:10');

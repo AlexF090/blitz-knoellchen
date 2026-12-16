@@ -7,8 +7,7 @@ export const PHOTO_WARNINGS = {
 
 /** Entfernt Warnungen zu Fahrzeugen, die es nicht mehr gibt. */
 // Ohne diesen Aufruf sammeln sich verwaiste Einträge an: removeVehicle() entfernt ein Fahrzeug
-// ganz, resetVehicle() ersetzt es durch ein neues mit frischer UUID — in beiden Fällen bliebe
-// die alte id für immer als Karteileiche stehen.
+// ganz, und seine id bliebe für immer als Karteileiche stehen.
 export const pruneWarnings = (
 	warnings: Record<string, string>,
 	vehicles: { id: string }[]

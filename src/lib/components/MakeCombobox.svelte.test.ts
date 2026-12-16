@@ -45,7 +45,7 @@ describe('MakeCombobox', () => {
 		await expect.element(input()).toHaveAttribute('aria-describedby', 'make-test-error');
 		await expect
 			.element(page.getByRole('alert'))
-			.toHaveTextContent('Bitte Marke wählen (oder „Unbekannt“).');
+			.toMatchTextContent('Bitte Marke wählen (oder „Unbekannt“).');
 	});
 
 	it('zeigt Chips für häufige Marken und „Unbekannt“ und setzt den Wert per Klick', async () => {
@@ -118,13 +118,15 @@ describe('MakeCombobox', () => {
 		await expect.element(input()).toHaveAttribute('aria-activedescendant', 'make-test-option-0');
 	});
 
-	it('hebt den gewählten Chip mit dem Primär-Button-Token hervor', async () => {
+	it('hebt den gewählten Chip mit Akzentkontur und Akzentschrift hervor', async () => {
 		await renderCombobox('BMW');
 
 		const chip = page.getByRole('button', { name: 'BMW', exact: true });
 		await expect.element(chip).toHaveAttribute('aria-pressed', 'true');
-		expect(chip.element().className).toContain('bg-primary-button');
-		expect(chip.element().className).not.toContain('bg-primary-600');
+		expect(chip.element().className).toContain('border-primary-600');
+		expect(chip.element().className).toContain('text-primary-600');
+		const other = page.getByRole('button', { name: 'Audi', exact: true });
+		expect(other.element().className).toContain('border-border');
 	});
 
 	it('lässt Freitext zu und zeigt bei fehlenden Treffern keine Liste', async () => {

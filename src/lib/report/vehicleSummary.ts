@@ -9,6 +9,7 @@ import { formatAddress } from '#lib/geocode/formatAddress.ts';
 import { estimateFees } from '#lib/fines/estimateFees.ts';
 import { formatFineBreakdown } from '#lib/fines/formatFees.ts';
 import { estimateVehicleFine } from '#lib/fines/estimateVehicleFine.ts';
+import { effectiveEndangeredPersonsNote } from '#lib/validation/formSchema.ts';
 import type { VehicleEntry } from '#lib/validation/formSchema.ts';
 
 /** Zeilen für Bußgeld, Gebühren samt Auslagen und Gesamtbetrag; leer ohne gewählten Verstoß. */
@@ -89,7 +90,10 @@ export const buildVehicleSummaryRows = (
 		ENDANGERED_PERSON_OPTIONS,
 		vehicle.endangeredPersonIds
 	).map((option) => option.label);
-	const endangeredPersons = [endangeredPersonLabels.join(', '), vehicle.endangeredPersonsNote]
+	const endangeredPersons = [
+		endangeredPersonLabels.join(', '),
+		effectiveEndangeredPersonsNote(vehicle)
+	]
 		.filter(Boolean)
 		.join(' – ');
 	if (endangeredPersons) rows.push({ label: 'Gefährdete Personen', value: endangeredPersons });
@@ -120,12 +124,19 @@ export const buildSubmitSummaryRows = (
 	{ label: 'Fotos', value: formatPhotoCount(vehicle.photoIds.length) }
 ];
 
-/** Zeilen für den zugeklappten Abschnitt „Tatort“. */
-export const buildLocationSummaryRows = (vehicle: VehicleEntry): SummaryRow[] =>
-	pickSummaryRows(buildVehicleSummaryRows(vehicle, [], { includeEmpty: true }), [
-		'Datum / Uhrzeit',
-		'Tatort'
-	]);
+/** Tatort und Tatzeit für die Kompaktzeile des zugeklappten Abschnitts „Tatort“. */
+export interface LocationSummary {
+	address: SummaryRow;
+	dateTime: SummaryRow;
+}
+
+/** Fasst Tatort und Tatzeit zusammen; fehlende Angaben stehen als „—“. */
+export const buildLocationSummary = (vehicle: VehicleEntry): LocationSummary => {
+	const rows = buildVehicleSummaryRows(vehicle, [], { includeEmpty: true });
+	const findRow = (label: string): SummaryRow =>
+		rows.find((row) => row.label === label) ?? { label, value: '—' };
+	return { address: findRow('Tatort'), dateTime: findRow('Datum / Uhrzeit') };
+};
 
 /** Zeilen für den zugeklappten Abschnitt „Fahrzeug“. */
 export const buildVehicleDetailsSummaryRows = (vehicle: VehicleEntry): SummaryRow[] =>

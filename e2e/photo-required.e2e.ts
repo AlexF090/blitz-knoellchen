@@ -17,6 +17,8 @@ test('Absenden ohne Foto zeigt Fehlermeldung', async ({ page }) => {
 	await page.getByRole('button', { name: 'Absenden' }).click();
 
 	await expect(
-		page.getByText('Mindestens ein Foto ist erforderlich.', { exact: true })
+		page
+			.getByRole('region', { name: /Beweisfotos/ })
+			.getByText('Mindestens ein Foto ist erforderlich.', { exact: true })
 	).toBeVisible();
 });

@@ -12,11 +12,6 @@ describe('pruneWarnings', () => {
 		expect(result).toEqual({ a: 'warn-a' });
 	});
 
-	it('drops the old id after resetVehicle assigns a fresh uuid', () => {
-		const result = pruneWarnings({ 'old-id': 'warn' }, [{ id: 'new-id' }]);
-		expect(result).toEqual({});
-	});
-
 	it('returns an empty object when no vehicles remain', () => {
 		expect(pruneWarnings({ a: 'warn-a' }, [])).toEqual({});
 	});

@@ -75,6 +75,7 @@
 			el.removeEventListener('touchcancel', endPull);
 		};
 	});
+	const blurAmount = $derived(refreshing ? 1 : progress);
 </script>
 
 <div bind:this={container} role="presentation">
@@ -84,7 +85,7 @@
 		style:transition={pulling ? 'none' : 'opacity 200ms ease-out'}
 	>
 		<div
-			class="rounded-full bg-surface p-4 shadow-card"
+			class="rounded-full bg-surface p-4 shadow-overlay"
 			style:transform="scale({refreshing ? 1 : progress})"
 			style:transition={pulling ? 'none' : 'transform 200ms ease-out'}
 		>
@@ -94,8 +95,10 @@
 			/>
 		</div>
 	</div>
+	<!-- Ein gesetzter filter macht das Element zum Bezugsrahmen für position: fixed seiner Kinder
+	     (Aktionsleiste). Er steht deshalb nur, solange tatsächlich unscharf gezeichnet wird. -->
 	<div
-		style:filter="blur({(refreshing ? 1 : progress) * MAX_BLUR_PX}px)"
+		style:filter={blurAmount > 0 ? `blur(${blurAmount * MAX_BLUR_PX}px)` : undefined}
 		style:transition={pulling ? 'none' : 'filter 200ms ease-out'}
 	>
 		{@render children()}

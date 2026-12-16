@@ -52,10 +52,10 @@ const uploadBackup = async (profileInFile: UserProfile | undefined, history = [e
 	);
 };
 
-const renderSection = async () => {
+const renderSection = async (collapsible = false) => {
 	const onImported = vi.fn();
 	const { default: BackupSection } = await import('./BackupSection.svelte');
-	await render(BackupSection, { onImported });
+	await render(BackupSection, { onImported, collapsible });
 	return onImported;
 };
 
@@ -305,5 +305,49 @@ describe('BackupSection', () => {
 
 		expect(openPicker).toHaveBeenCalledOnce();
 		openPicker.mockRestore();
+	});
+
+	describe('klappbar', () => {
+		it('ist ohne Historie eine feste Box ohne Aufklapp-Schalter', async () => {
+			await renderSection();
+
+			await expect
+				.element(page.getByRole('heading', { name: 'Sicherung & Abgleich' }))
+				.toBeInTheDocument();
+			await expect
+				.element(page.getByRole('button', { name: 'Sicherung & Abgleich' }))
+				.not.toBeInTheDocument();
+			await expect.element(page.getByRole('button', { name: 'Sichern' })).toBeVisible();
+		});
+
+		it('startet mit Historie zugeklappt und klappt über die Überschrift auf und zu', async () => {
+			await renderSection(true);
+			const toggle = page.getByRole('button', { name: 'Sicherung & Abgleich' });
+
+			await expect.element(toggle).toHaveAttribute('aria-expanded', 'false');
+			await expect.element(page.getByRole('button', { name: 'Sichern' })).not.toBeInTheDocument();
+
+			await userEvent.click(toggle);
+			await expect.element(toggle).toHaveAttribute('aria-expanded', 'true');
+			await expect.element(page.getByRole('button', { name: 'Sichern' })).toBeVisible();
+
+			await userEvent.click(toggle);
+			await expect.element(page.getByRole('button', { name: 'Sichern' })).not.toBeInTheDocument();
+		});
+
+		it('bleibt nach einem Import offen, auch wenn der Abschnitt dadurch klappbar wird', async () => {
+			const onImported = vi.fn();
+			const { default: BackupSection } = await import('./BackupSection.svelte');
+			const { rerender } = await render(BackupSection, { onImported, collapsible: false });
+
+			await uploadBackup(undefined);
+			await expect.element(page.getByRole('status')).toMatchTextContent('1 neue Meldung');
+			await rerender({ onImported, collapsible: true });
+
+			await expect
+				.element(page.getByRole('button', { name: 'Sicherung & Abgleich' }))
+				.toHaveAttribute('aria-expanded', 'true');
+			await expect.element(page.getByRole('status')).toBeVisible();
+		});
 	});
 });

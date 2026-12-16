@@ -18,7 +18,7 @@
 	const estimateWithFees = $derived(estimateFees(estimate));
 </script>
 
-<div class="mt-3">
+<div class="mt-4">
 	<!-- Nur der Gesamtbetrag wird angesagt; die Aufstellung darunter lesen Screenreader bei Bedarf. -->
 	<p aria-live="polite" class="sr-only">
 		{#if estimateWithFees}
@@ -28,7 +28,7 @@
 		{/if}
 	</p>
 	{#if estimateWithFees}
-		<FineBreakdown estimate={estimateWithFees}>
+		<FineBreakdown estimate={estimateWithFees} class="group-inset px-4 py-3">
 			{#snippet disclaimer()}
 				<a href="{resolve('/faq')}#bussgeld" class="text-base text-ink-muted underline">
 					(ohne Gewähr)

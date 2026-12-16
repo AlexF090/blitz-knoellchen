@@ -2,6 +2,7 @@ import { createRawSnippet } from 'svelte';
 import { describe, expect, it, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
+import { submitAttemptContext } from '#lib/validation/submitAttempt.ts';
 import FormField from './FormField.svelte';
 
 describe('FormField', () => {
@@ -290,6 +291,56 @@ describe('FormField', () => {
 
 			expect(hasCheck()).toBe(false);
 			expect(document.querySelector('[data-field-status-check]')).toBeNull();
+		});
+	});
+
+	describe('Absende-Versuch aus dem Context', () => {
+		it('zeigt den Live-Fehler nach dem Versuch ohne Berührung des Felds', async () => {
+			await render(FormField, {
+				props: {
+					id: 'name',
+					label: 'Name',
+					liveValidation: true,
+					liveError: 'Name fehlt.',
+					value: ''
+				},
+				context: submitAttemptContext(true)
+			});
+
+			await expect.element(page.getByRole('alert')).toMatchTextContent('Name fehlt.');
+		});
+
+		it('zeigt den Live-Fehler ohne Versuch nicht', async () => {
+			await render(FormField, {
+				props: {
+					id: 'name',
+					label: 'Name',
+					liveValidation: true,
+					liveError: 'Name fehlt.',
+					value: ''
+				},
+				context: submitAttemptContext(false)
+			});
+
+			await expect.element(page.getByRole('alert')).not.toBeInTheDocument();
+		});
+
+		it('nimmt den Live-Fehler nach dem Versuch zurück, sobald er behoben ist', async () => {
+			const view = await render(FormField, {
+				props: {
+					id: 'name',
+					label: 'Name',
+					liveValidation: true,
+					liveError: 'Name fehlt.',
+					value: ''
+				},
+				context: submitAttemptContext(true)
+			});
+			await expect.element(page.getByRole('alert')).toBeInTheDocument();
+
+			await view.rerender({ liveError: undefined, value: 'Erika' });
+
+			await expect.element(page.getByRole('alert')).not.toBeInTheDocument();
 		});
 	});
 });

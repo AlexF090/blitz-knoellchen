@@ -51,7 +51,7 @@ test('Mehrere Fahrzeuge: ein Foto wird für zwei getrennte Anzeigen verwendet', 
 	await expect(vehicleBlocks).toHaveCount(2);
 
 	const secondVehicle = vehicleBlocks.nth(1);
-	await secondVehicle.getByRole('button', { name: /auswählen/ }).click();
+	await secondVehicle.getByRole('button', { name: /^Foto .*auswählen$/ }).click();
 	await secondVehicle.getByLabel('Kennzeichen').fill(plateB.replace(/(\d)/, ' $1'));
 	await secondVehicle.getByLabel('Fahrzeugart').selectOption('PKW');
 	await secondVehicle.getByRole('button', { name: 'Unbekannt', exact: true }).click();

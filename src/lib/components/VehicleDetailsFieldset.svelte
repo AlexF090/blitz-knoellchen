@@ -12,6 +12,7 @@
 		normalizeLicensePlate,
 		validateVehicleFields
 	} from '#lib/validation/formSchema.ts';
+	import { readSubmitAttempt } from '#lib/validation/submitAttempt.ts';
 	import { buildVehicleDetailsSummaryRows } from '#lib/report/vehicleSummary.ts';
 	import { formatPreviousReportLine, type PreviousReport } from '#lib/history/previousReport.ts';
 	import Checkbox from './Checkbox.svelte';
@@ -66,6 +67,14 @@
 		'color'
 	] as const;
 
+	// Nach dem Versuch zeigen alle Felder ihren Live-Fehler; ein zugeklappter Abschnitt öffnet sich
+	// auch dann, wenn der Fehler erst nach dem Versuch entsteht (z. B. durch ein gelesenes Kennzeichen).
+	const submitAttempt = readSubmitAttempt();
+	const hasShownLiveError = $derived(
+		Boolean(submitAttempt?.attempted) &&
+			VEHICLE_DETAIL_ERROR_FIELDS.some((field) => liveErrors[field])
+	);
+
 	/** Erlaubt im Länderkennzeichen nur Buchstaben und schreibt sie live groß. */
 	const onLicensePlateCountryInput = (event: Event & { currentTarget: HTMLInputElement }) => {
 		const lettersOnly = event.currentTarget.value.toUpperCase().replace(/[^A-Z]/g, '');
@@ -90,7 +99,7 @@
 <CollapsibleFieldset
 	legend="Fahrzeug"
 	required
-	hasError={VEHICLE_DETAIL_ERROR_FIELDS.some((field) => errors?.[field])}
+	hasError={VEHICLE_DETAIL_ERROR_FIELDS.some((field) => errors?.[field]) || hasShownLiveError}
 >
 	<!-- Mobile: Land und Kennzeichen (mit Icon-Button „aus Foto lesen“) nebeneinander, Fahrzeugart
 	     darunter; ab sm alles in einer Zeile. Land und Kennzeichen sind nur so breit wie ihr längster
@@ -145,7 +154,7 @@
 						onclick={onReadPlateFromPhoto}
 						aria-label="Aus Foto lesen"
 						title="Kennzeichen aus Foto lesen"
-						class="flex size-11 shrink-0 items-center justify-center rounded-control border border-border text-primary-600 hover:bg-surface-sunken"
+						class="flex size-12 shrink-0 items-center justify-center rounded-control border-control border-border bg-surface text-primary-600 hover:bg-pressed active:bg-pressed"
 					>
 						<ScanText class="size-5" aria-hidden="true" />
 					</button>
@@ -227,8 +236,9 @@
 		{/if}
 	</div>
 
-	<div class="mt-2 grid grid-cols-2 gap-3">
-		<div class="col-span-2">
+	<!-- Ab lg stehen Marke und Farbe nebeneinander; die Marken-Chips brauchen die breitere Spalte. -->
+	<div class="mt-2 grid grid-cols-2 gap-3 lg:grid-cols-[minmax(0,1fr)_18rem] lg:gap-x-4">
+		<div class="col-span-2 lg:col-span-1">
 			<MakeCombobox
 				id="make-{vehicle.id}"
 				bind:value={vehicle.make}
@@ -244,7 +254,7 @@
 			error={errors?.color}
 			liveError={liveErrors.color}
 			liveValidation
-			wrapperClass="col-span-2 min-w-0"
+			wrapperClass="col-span-2 min-w-0 lg:col-span-1"
 			placeholder="z. B. Rot, hell, dunkel"
 			bind:value={vehicle.color}
 		/>

@@ -26,6 +26,8 @@
 		licensePlateCountry: string;
 		/** Fehlermeldung des Formulars zum Kennzeichen. */
 		error?: string;
+		/** Ergebnis der Live-Validierung des Kennzeichens; leer = erfüllt die Regeln. */
+		liveError?: string;
 		/** Liefert den sichtbaren Teil des Fotos; ohne Angabe gilt das ganze Foto. */
 		getVisibleRegion?: () => VisibleRegion | null;
 		/** Ersetzbar für Tests; der Standard lädt tesseract.js erst bei der ersten Erkennung. */
@@ -38,6 +40,7 @@
 		licensePlate = $bindable(),
 		licensePlateCountry,
 		error,
+		liveError,
 		getVisibleRegion,
 		createRecognizer = createPlateRecognizer
 	}: Props = $props();
@@ -119,6 +122,8 @@
 			bind:value={licensePlate}
 			country={licensePlateCountry}
 			{error}
+			{liveError}
+			liveValidation
 			bind:input={plateInput}
 		/>
 	</div>
@@ -129,7 +134,7 @@
 			onclick={readPlate}
 			aria-disabled={isBusy}
 			aria-busy={isBusy}
-			class="{buttonSecondary} inline-flex min-h-11 shrink-0 items-center gap-2 aria-disabled:opacity-50"
+			class="{buttonSecondary} inline-flex shrink-0 gap-2 aria-disabled:opacity-50"
 		>
 			<ScanText class="size-5" aria-hidden="true" />
 			{isBusy ? 'Liest …' : 'Aus Foto lesen'}

@@ -55,7 +55,7 @@ describe('LicensePlateInput', () => {
 	it('zeigt die Fehlermeldung und verknüpft sie mit dem Feld', async () => {
 		await renderInput({ error: 'Bitte Kennzeichen angeben.' });
 
-		await expect.element(page.getByRole('alert')).toHaveTextContent('Bitte Kennzeichen angeben.');
+		await expect.element(page.getByRole('alert')).toMatchTextContent('Bitte Kennzeichen angeben.');
 		await expect.element(page.getByLabelText('Kennzeichen')).toBeInvalid();
 	});
 });

@@ -10,31 +10,37 @@
 		/** Beschriftung des Icon-Links für Screenreader und Tooltip. */
 		linkLabel: string;
 		linkIcon: 'history' | 'back';
+		/** Breite der Inhaltsspalte der Seite, damit Wortmarke und Inhalt bündig stehen. */
+		contentWidth?: 'form' | 'reading';
 	}
 
-	let { linkHref, linkLabel, linkIcon }: Props = $props();
+	let { linkHref, linkLabel, linkIcon, contentWidth = 'form' }: Props = $props();
 </script>
 
-<div
-	class="sticky top-0 z-40 border-b border-surface/40 bg-surface/70 backdrop-blur-xl backdrop-saturate-150"
->
+<!-- Kopfleiste aus Glas-Material (bar-material). Die Innenbreite entspricht der Inhaltsspalte der
+     Seite (page-container bzw. reading-container), damit Wortmarke und Inhalt bündig stehen. -->
+<header class="sticky top-0 z-40 border-b-hairline border-bar-hairline bar-material">
 	<div
-		class="mx-auto flex max-w-md items-center justify-between px-4 py-3 sm:px-6 md:max-w-3xl lg:max-w-5xl"
+		class="{contentWidth === 'reading'
+			? 'reading-container'
+			: 'page-container'} flex min-h-14 items-center justify-between gap-2"
 	>
 		<div class="flex items-center gap-3">
 			<a
 				href={resolve('/')}
 				aria-label="Zur Startseite"
-				class="rounded-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
+				class="flex min-h-11 items-center rounded-md"
 			>
 				<LogoLockup />
 			</a>
+			<!-- Sichtbar 36 px hoch, damit die Kapsel in der Kopfleiste nicht wuchtig wirkt; before:
+			     erweitert die Trefferfläche unsichtbar auf 44 px (SC 2.5.5). -->
 			<button
 				type="button"
 				onclick={() => appMode.requestChange()}
 				disabled={!appMode.isRestored}
 				aria-label="Modus wechseln (aktuell {appMode.current === 'live' ? 'Live' : 'Demo'})"
-				class="rounded-full border px-3 py-1 text-sm font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 {appMode.current ===
+				class="relative min-h-9 rounded-pill border-control px-3 text-base font-semibold before:absolute before:inset-x-0 before:-inset-y-1 {appMode.current ===
 				'live'
 					? 'border-error-fg bg-error-bg text-error-fg'
 					: 'border-border text-ink-muted'}"
@@ -47,14 +53,14 @@
 			href={linkHref}
 			aria-label={linkLabel}
 			title={linkLabel}
-			class="flex size-11 items-center justify-center rounded-full text-primary-600 hover:bg-primary-500/10"
+			class="-mr-2.5 flex size-11 items-center justify-center rounded-full text-primary-600 hover:bg-pressed active:bg-pressed"
 		>
 			{#if linkIcon === 'history'}
-				<History class="size-5" aria-hidden="true" />
+				<History class="size-6" aria-hidden="true" />
 			{:else}
-				<ArrowLeft class="size-5" aria-hidden="true" />
+				<ArrowLeft class="size-6" aria-hidden="true" />
 			{/if}
 		</a>
 		<!-- eslint-enable svelte/no-navigation-without-resolve -->
 	</div>
-</div>
+</header>

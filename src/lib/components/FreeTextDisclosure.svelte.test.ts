@@ -68,4 +68,52 @@ describe('FreeTextDisclosure', () => {
 		await expect.element(page.getByLabelText(LABEL)).toBeVisible();
 		expect(document.querySelector('details')).toBeNull();
 	});
+
+	describe('als Pflicht-, gesperrtes oder eingebettetes Feld', () => {
+		it('ist als Pflichtfeld auch auf Mobile offen und markiert', async () => {
+			await page.viewport(390, 844);
+			await render(FreeTextDisclosure, { ...baseProps, label: 'Beschreibung', required: true });
+
+			const field = page.getByLabelText('Beschreibung');
+			await expect.element(field).toBeVisible();
+			await expect.element(field).toHaveAttribute('aria-required', 'true');
+			await expect.element(page.getByText('(Pflichtfeld)')).toBeInTheDocument();
+		});
+
+		it('ist gesperrt sichtbar, behält den Inhalt und verknüpft den Hinweis', async () => {
+			await page.viewport(390, 844);
+			await render(FreeTextDisclosure, {
+				...baseProps,
+				value: 'Kita nebenan',
+				disabled: true,
+				hint: 'Erst eine Personengruppe auswählen'
+			});
+
+			const field = page.getByLabelText(LABEL);
+			await expect.element(field).toBeDisabled();
+			await expect.element(field).toHaveValue('Kita nebenan');
+			await expect.element(field).toHaveAttribute('aria-describedby', 'notes-1-hint');
+		});
+
+		it('verknüpft Hinweis und Fehler gemeinsam', async () => {
+			await render(FreeTextDisclosure, {
+				...baseProps,
+				required: true,
+				hint: 'Kurz beschreiben',
+				error: 'Fehlt.'
+			});
+
+			await expect
+				.element(page.getByLabelText(LABEL))
+				.toHaveAttribute('aria-describedby', 'notes-1-hint notes-1-error');
+		});
+
+		it('ist eingebettet auf Mobile offen statt einklappbar', async () => {
+			await page.viewport(390, 844);
+			await render(FreeTextDisclosure, { ...baseProps, embedded: true });
+
+			await expect.element(page.getByLabelText(LABEL)).toBeVisible();
+			expect(document.querySelector('details')).toBeNull();
+		});
+	});
 });

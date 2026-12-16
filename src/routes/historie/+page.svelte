@@ -3,7 +3,7 @@
 	 * Historie der bereits versendeten Anzeigen — alles aus der lokalen IndexedDB, mit Bildansicht
 	 * für die Beweisfotos und Löschfunktion je Eintrag bzw. für die gesamte Liste.
 	 */
-	import { onDestroy, onMount } from 'svelte';
+	import { onDestroy, onMount, tick } from 'svelte';
 	import { resolve } from '$app/paths';
 	import BackupSection from '#lib/components/BackupSection.svelte';
 	import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
@@ -23,6 +23,10 @@
 
 	let entries = $state<HistoryEntry[]>([]);
 	let loaded = $state(false);
+	let loadFailed = $state(false);
+	let retrying = $state(false);
+	/** Zählt die Fehlschläge, damit jeder neue Fehlschlag erneut angesagt wird. */
+	let loadFailureCount = $state(0);
 	let viewerTarget = $state<{ entryId: string; index: number } | null>(null);
 	let viewerOrigin = $state<HTMLElement | null>(null);
 	let entryToDelete = $state<HistoryEntry | null>(null);
@@ -40,10 +44,30 @@
 		objectUrlsByEntry.delete(entryId);
 	};
 
-	/** Lädt die Historie und erzeugt die Object-URLs der Vorschaubilder neu. */
+	/** Zählt die Ladevorgänge; nur das Ergebnis des jüngsten wird übernommen. */
+	let latestLoad = 0;
+
+	/**
+	 * Lädt die Historie und erzeugt die Object-URLs der Vorschaubilder neu. Laufen zwei Ladevorgänge
+	 * gleichzeitig (erneuter Versuch und Import), gilt nur der jüngere.
+	 */
 	const loadEntries = async () => {
+		latestLoad += 1;
+		const loadNumber = latestLoad;
+		let loadedEntries: HistoryEntry[];
+		try {
+			loadedEntries = await listEntries();
+		} catch (error) {
+			if (loadNumber === latestLoad) throw error;
+			// Ein jüngerer Ladevorgang hat das Ergebnis schon ersetzt; dieser Fehler ändert nichts mehr.
+			console.error('Überholter Ladevorgang der Historie gescheitert', error);
+			return;
+		}
+		if (loadNumber !== latestLoad) return;
+		// Erst nach erfolgreichem Laden freigeben, sonst zeigte die alte Liste bei einem Fehler
+		// ungültige Vorschaubilder.
 		for (const entryId of [...objectUrlsByEntry.keys()]) revokeEntryUrls(entryId);
-		entries = await listEntries();
+		entries = loadedEntries;
 		for (const entry of entries) {
 			objectUrlsByEntry.set(
 				entry.id,
@@ -51,9 +75,45 @@
 			);
 		}
 		loaded = true;
+		// Auch ein Import nach einem gescheiterten ersten Laden behebt den Fehlerzustand.
+		loadFailed = false;
 	};
 
-	onMount(loadEntries);
+	/**
+	 * Erstes Laden der Historie. Scheitert es (z. B. IndexedDB im privaten Modus gesperrt), meldet
+	 * die Seite das, statt beim Laden stehen zu bleiben; „Sicherung & Abgleich“ bleibt erreichbar.
+	 */
+	const loadInitialEntries = async () => {
+		try {
+			await loadEntries();
+		} catch (error) {
+			console.error('Historie konnte nicht geladen werden', error);
+			loadFailed = true;
+			loadFailureCount += 1;
+		} finally {
+			loaded = true;
+		}
+	};
+
+	onMount(loadInitialEntries);
+
+	let mainElement = $state<HTMLElement>();
+
+	/**
+	 * Lädt nach einem Fehler erneut. Fehlermeldung, Button und „Sicherung & Abgleich“ bleiben dabei
+	 * stehen, der Button ist gesperrt. Klappt es, verschwindet der Button mit dem Fokus, der Fokus
+	 * landet dann auf der Seite.
+	 */
+	const retryLoad = async () => {
+		if (retrying) return;
+		retrying = true;
+		await loadInitialEntries();
+		retrying = false;
+		if (loadFailed) return;
+		await tick();
+		// Nur wenn der Fokus mit dem Button verloren ging; einen anderswo gesetzten Fokus nicht stehlen.
+		if (document.activeElement === document.body || !document.activeElement) mainElement?.focus();
+	};
 
 	onDestroy(() => {
 		for (const urls of objectUrlsByEntry.values()) {
@@ -120,12 +180,15 @@
 	<title>Historie – Blitz-Knöllchen</title>
 </svelte:head>
 
-<PageHeader linkHref={resolve('/')} linkLabel="Zurück" linkIcon="back" />
+<PageHeader linkHref={resolve('/')} linkLabel="Zurück" linkIcon="back" contentWidth="reading" />
 <main
-	class="mx-auto flex min-h-screen max-w-md flex-col gap-4 p-4 py-4 sm:p-6 md:max-w-3xl md:py-8 lg:max-w-5xl"
+	bind:this={mainElement}
+	id="main"
+	tabindex="-1"
+	class="reading-container flex min-h-screen flex-col gap-4 pt-4 pb-8 outline-none"
 >
 	<div class="flex items-center justify-between gap-2">
-		<h1 class="text-xl font-semibold tracking-tight text-ink md:text-2xl">Historie</h1>
+		<h1 class="pt-2 text-large-title font-bold text-ink">Historie</h1>
 		{#if entries.length > 0}
 			<button
 				type="button"
@@ -139,6 +202,28 @@
 
 	{#if !loaded}
 		<p role="status" class="text-ink-muted">Historie wird geladen…</p>
+	{:else if loadFailed}
+		<div class="flex flex-col items-start gap-2">
+			<!-- Neu eingefügt bei jedem Fehlschlag, damit Bildschirmleser auch einen erneuten ansagen. -->
+			{#key loadFailureCount}
+				<p role="alert" class="font-medium text-error-fg">
+					Die Historie konnte nicht geladen werden.
+				</p>
+			{/key}
+			<button
+				type="button"
+				onclick={retryLoad}
+				aria-disabled={retrying}
+				aria-describedby={retrying ? 'history-retry-status' : undefined}
+				class="{buttonSecondary} aria-disabled:cursor-not-allowed aria-disabled:border-border aria-disabled:font-normal aria-disabled:text-ink-muted aria-disabled:hover:bg-transparent"
+			>
+				Erneut versuchen
+			</button>
+			<!-- Die Statusregion steht schon vor dem Text im DOM, damit er zuverlässig angesagt wird. -->
+			<p id="history-retry-status" role="status" class="text-ink-muted empty:hidden">
+				{retrying ? 'Historie wird geladen…' : ''}
+			</p>
+		</div>
 	{:else if entries.length === 0}
 		<p role="status" class="text-ink-muted">Noch keine Anzeigen versendet.</p>
 	{/if}
@@ -146,7 +231,7 @@
 	<ul class="flex flex-col gap-3">
 		{#each entries as entry (entry.id)}
 			{@const estimate = fineEstimates.get(entry.id)}
-			<li class="rounded-card bg-surface p-3 shadow-card">
+			<li class="group-inset p-4">
 				<div class="flex items-start justify-between gap-2">
 					<h2 class="text-lg font-medium text-ink">{entry.incidentTypeLabels.join(', ')}</h2>
 					<button
@@ -154,7 +239,7 @@
 						onclick={() => openEntryDialog(entry)}
 						aria-label="Eintrag löschen"
 						title="Löschen"
-						class="flex size-11 shrink-0 items-center justify-center rounded-full text-error-fg hover:bg-error-fg/10"
+						class="flex size-11 shrink-0 items-center justify-center rounded-full text-error-fg hover:bg-pressed active:bg-pressed"
 					>
 						<Trash2 class="size-5" aria-hidden="true" />
 					</button>
@@ -218,10 +303,7 @@
 	</ul>
 
 	{#if entries.length > 0}
-		<section
-			aria-labelledby="fine-total-heading"
-			class="rounded-card border-2 border-primary-500 bg-surface p-3"
-		>
+		<section aria-labelledby="fine-total-heading" class="group-inset p-4">
 			<h2 id="fine-total-heading" class="text-lg font-semibold text-ink">Summe aller Meldungen</h2>
 			<p class="text-lg text-ink">
 				{entries.length}
@@ -244,7 +326,10 @@
 		</section>
 	{/if}
 
-	<BackupSection onImported={loadEntries} />
+	<!-- Erst nach dem Laden: Ob der Abschnitt zugeklappt startet, hängt von den Einträgen ab. -->
+	{#if loaded}
+		<BackupSection onImported={loadEntries} collapsible={entries.length > 0} />
+	{/if}
 </main>
 
 <PhotoViewer photo={viewerPhoto} origin={viewerOrigin} onClose={() => (viewerTarget = null)} />

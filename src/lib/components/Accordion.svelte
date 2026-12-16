@@ -32,7 +32,7 @@
 
 <div class="flex flex-col gap-2">
 	{#each items as item (item.id)}
-		<div id={item.id} class="scroll-mt-20 rounded-card bg-surface shadow-card">
+		<div id={item.id} class="scroll-mt-20 group-inset">
 			<h3>
 				<button
 					type="button"
@@ -40,7 +40,7 @@
 					aria-expanded={openId === item.id}
 					aria-controls="{item.id}-panel"
 					id="{item.id}-button"
-					class="flex w-full items-center justify-between gap-3 p-3 text-left font-semibold text-ink"
+					class="flex min-h-12 w-full items-center justify-between gap-3 px-4 py-3 text-left font-semibold text-ink hover:bg-pressed active:bg-pressed"
 				>
 					{item.question}
 					<ChevronDown
@@ -59,7 +59,7 @@
 					aria-labelledby="{item.id}-button"
 					transition:slide={{ duration: transitionDuration(200) }}
 				>
-					<div class="px-3 pb-3 leading-relaxed text-ink">
+					<div class="px-4 pb-4 leading-relaxed text-ink">
 						{@render item.answer()}
 					</div>
 				</div>

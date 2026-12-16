@@ -21,8 +21,8 @@ export const resolveFieldStatus = (input: FieldStatusInput): FieldStatus => {
 
 /** Eingaben für die Bestimmung der angezeigten Fehlermeldung. */
 export interface ShownErrorInput {
-	/** Fehler aus dem letzten Absenden; bleibt bestehen, bis der Aufrufer ihn ersetzt. */
-	submittedError: string | undefined;
+	/** Für das Feld hat ein Absende-Versuch stattgefunden; danach gilt jeder Live-Fehler. */
+	attempted: boolean;
 	/** Ergebnis der Live-Validierung für den aktuellen Wert. */
 	liveError: string | undefined;
 	/** Ein Fehler wurde beim Verlassen des Feldes aufgedeckt und gilt, bis der Wert wieder stimmt. */
@@ -31,12 +31,12 @@ export interface ShownErrorInput {
 
 /**
  * Zeigt einen Fehler nur, solange der aktuelle Wert die Regel verletzt — dann mit dem aktuellen
- * Text der Live-Validierung. Ohne Absende-Fehler oder aufgedeckten Blur-Fehler bleibt das Feld
+ * Text der Live-Validierung. Ohne Absende-Versuch oder aufgedeckten Blur-Fehler bleibt das Feld
  * beim Tippen neutral.
  */
 export const resolveShownError = (input: ShownErrorInput): string | undefined => {
 	if (!input.liveError) return undefined;
-	return input.submittedError || input.revealedOnBlur ? input.liveError : undefined;
+	return input.attempted || input.revealedOnBlur ? input.liveError : undefined;
 };
 
 /** Was ein von `FormField` umhülltes, selbst gerendertes Control für Status und Abschluss braucht. */

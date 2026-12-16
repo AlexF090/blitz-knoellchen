@@ -68,6 +68,24 @@ describe('buildHistoryEntry', () => {
 		expect(entry.endangeredPersonsNote).toBe('Grundschule');
 	});
 
+	it('speichert eine Beschreibung ohne gewählte Personengruppe nicht', () => {
+		const entry = buildHistoryEntry({
+			id: 'entry-3',
+			timestamp: 1700000000000,
+			firstName: 'Max',
+			lastName: 'Mustermann',
+			vehicle: {
+				...createEmptyVehicle('vehicle-1'),
+				endangeredPersonIds: [],
+				endangeredPersonsNote: 'Stehengeblieben'
+			},
+			incidentTypes: [],
+			photos: []
+		});
+
+		expect(entry.endangeredPersonsNote).toBeUndefined();
+	});
+
 	it('speichert das geschätzte Bußgeld der gewählten Verstöße', () => {
 		const entry = buildHistoryEntry({
 			id: 'entry-3',

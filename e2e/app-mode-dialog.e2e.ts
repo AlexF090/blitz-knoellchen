@@ -2,6 +2,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chooseAppMode } from './helpers/appMode';
 import { test, expect } from './fixtures';
+import { expandLocationSection } from './helpers/locationSection';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const FIXTURE = path.join(__dirname, 'fixtures/photo-with-gps.jpg');
@@ -23,6 +24,7 @@ const fillCompleteForm = async (page: import('@playwright/test').Page) => {
 	await page.locator('#email').fill('max@example.com');
 
 	await page.locator('#photo-pool-input').setInputFiles(FIXTURE);
+	await expandLocationSection(page);
 	await expect(page.locator('[id^="locationStreet-"]')).toHaveValue('Domkloster');
 
 	await page.getByLabel('Halten/Parken auf dem Gehweg').check();

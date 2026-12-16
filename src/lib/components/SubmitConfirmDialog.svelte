@@ -5,7 +5,6 @@
 	 */
 	import type { AppMode } from '#lib/appMode.svelte.ts';
 	import type { IncidentType } from '#lib/config/cities.ts';
-	import { getVehicleAccentClass } from '#lib/config/vehicleColors.ts';
 	import { buildSubmitSummaryRows } from '#lib/report/vehicleSummary.ts';
 	import { buttonPrimary, buttonSecondary } from '#lib/ui/buttonStyles.ts';
 	import type { VehicleEntry } from '#lib/validation/formSchema.ts';
@@ -56,7 +55,7 @@
 		{#each vehicles as vehicle, index (vehicle.id)}
 			<section
 				aria-labelledby={vehicles.length > 1 ? `submit-summary-vehicle-${vehicle.id}` : undefined}
-				class="rounded-control border-2 border-l-8 {getVehicleAccentClass(index)} p-3"
+				class="rounded-group border-control border-border p-3"
 			>
 				{#if vehicles.length > 1}
 					<h4 id="submit-summary-vehicle-{vehicle.id}" class="text-lg font-semibold text-ink">

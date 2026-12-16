@@ -6,6 +6,7 @@ import { VEHICLE_TYPES } from '#lib/config/vehicleTypes.ts';
 import { createEmptyVehicle } from '#lib/validation/emptyForm.ts';
 import type { VehicleEntry } from '#lib/validation/formSchema.ts';
 import { validateVehicleFields } from '#lib/validation/formSchema.ts';
+import { submitAttemptContext } from '#lib/validation/submitAttempt.ts';
 import type { PreviousReport } from '#lib/history/previousReport.ts';
 import VehicleDetailsFieldset from './VehicleDetailsFieldset.svelte';
 
@@ -15,6 +16,51 @@ const makeVehicle = (id: string, overrides: Partial<VehicleEntry> = {}): Vehicle
 	const vehicle = $state({ ...createEmptyVehicle(id), ...overrides });
 	return vehicle;
 };
+
+describe('VehicleDetailsFieldset Aufklappen bei Live-Fehlern', () => {
+	const toggle = () => page.getByRole('button', { name: /^Fahrzeug/ });
+	const makeValidVehicle = (id: string) =>
+		makeVehicle(id, {
+			licensePlate: 'K-AB1234',
+			vehicleType: VEHICLE_TYPES[0],
+			make: 'BMW',
+			color: 'Schwarz'
+		});
+
+	it('klappt nach dem Versuch auf, wenn ein Wert von außen ungültig wird, und bleibt nach dem Zuklappen zu', async () => {
+		const vehicle = makeValidVehicle('v-open-1');
+		await render(VehicleDetailsFieldset, {
+			props: { vehicle },
+			context: submitAttemptContext(true)
+		});
+		await userEvent.click(toggle());
+		await expect.element(toggle()).toHaveAttribute('aria-expanded', 'false');
+
+		vehicle.licensePlate = '';
+
+		await expect.element(toggle()).toHaveAttribute('aria-expanded', 'true');
+
+		await userEvent.click(toggle());
+
+		await expect.element(toggle()).toHaveAttribute('aria-expanded', 'false');
+		await expect.element(page.getByLabelText('Farbe')).not.toBeInTheDocument();
+		await expect.element(toggle()).toHaveAttribute('aria-expanded', 'false');
+	});
+
+	it('bleibt vor dem Versuch trotz ungültigem Wert zugeklappt', async () => {
+		const vehicle = makeValidVehicle('v-open-2');
+		await render(VehicleDetailsFieldset, {
+			props: { vehicle },
+			context: submitAttemptContext(false)
+		});
+		await userEvent.click(toggle());
+
+		vehicle.licensePlate = '';
+
+		await expect.element(page.getByLabelText('Farbe')).not.toBeInTheDocument();
+		await expect.element(toggle()).toHaveAttribute('aria-expanded', 'false');
+	});
+});
 
 describe('VehicleDetailsFieldset', () => {
 	it('schreibt das Kennzeichen beim Tippen groß und erhält die Cursorposition', async () => {

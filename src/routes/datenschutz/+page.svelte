@@ -19,11 +19,13 @@
 	<title>Datenschutzerklärung – Blitz-Knöllchen</title>
 </svelte:head>
 
-<PageHeader linkHref={resolve('/')} linkLabel="Zurück" linkIcon="back" />
+<PageHeader linkHref={resolve('/')} linkLabel="Zurück" linkIcon="back" contentWidth="reading" />
 <main
-	class="mx-auto flex min-h-screen max-w-md flex-col gap-4 p-4 py-4 text-lg text-ink sm:p-6 md:max-w-3xl md:py-8 lg:max-w-5xl"
+	id="main"
+	tabindex="-1"
+	class="reading-container flex min-h-screen flex-col gap-4 pt-4 pb-8 text-lg text-ink outline-none"
 >
-	<h1 class="text-xl font-semibold tracking-tight text-ink md:text-2xl">Datenschutzerklärung</h1>
+	<h1 class="pt-2 text-large-title font-bold text-ink">Datenschutzerklärung</h1>
 
 	<!-- max-w-prose begrenzt die Zeilenbreite auf eine lesbare Zeichenzahl (WCAG-AAA SC 1.4.8) —
 		unabhängig von der Breite von <main>, die dem restlichen Seiten-Layout folgt. -->
@@ -37,7 +39,7 @@
 				formlose Anzeige per E-Mail an die Bußgeldstelle der Stadt Köln zu verschicken.
 				Verantwortlicher im Sinne der Datenschutz-Grundverordnung (DSGVO):
 			</p>
-			<address class="mt-1 rounded-card bg-surface p-3 not-italic shadow-card">
+			<address class="mt-1 group-inset p-4 not-italic">
 				{#each addressLines as line (line)}
 					<span class="block">{line}</span>
 				{/each}
@@ -249,7 +251,7 @@
 				Browser-Einstellungen wahrnehmen. Für alle anderen Anliegen wende dich an die oben genannte
 				Kontaktadresse.
 			</p>
-			<p class="mt-2 rounded-card bg-surface p-3 shadow-card">
+			<p class="mt-2 group-inset p-4">
 				<strong>Widerspruchsrecht (Art. 21 DSGVO):</strong> Soweit eine Verarbeitung auf Art. 6 Abs. 1
 				lit. f DSGVO beruht, kannst du ihr aus Gründen, die sich aus deiner besonderen Situation ergeben,
 				jederzeit widersprechen. Eine formlose Nachricht an die oben genannte Kontaktadresse genügt.

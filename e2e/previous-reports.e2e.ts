@@ -4,6 +4,7 @@ import { expect, getBrevoMockRequestsSince, test } from './fixtures';
 import { chooseAppMode } from './helpers/appMode';
 import { createHistoryEntry } from './helpers/historyEntry';
 import { submitReport } from './helpers/submitReport';
+import { expandLocationSection } from './helpers/locationSection';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const FIXTURE = path.join(__dirname, 'fixtures/photo-with-gps.jpg');
@@ -20,6 +21,7 @@ test('Frühere Meldung zum selben Kennzeichen wird angezeigt, erwähnt und mitge
 	await page.goto('/');
 	await chooseAppMode(page);
 	await page.locator('#photo-pool-input').setInputFiles(FIXTURE);
+	await expandLocationSection(page);
 	await expect(page.locator('[id^="locationStreet-"]')).toHaveValue('Domkloster');
 
 	await page.getByLabel('Halten/Parken auf dem Gehweg').check();
@@ -66,6 +68,7 @@ test('Ohne Haken wird die frühere Meldung nicht erwähnt', async ({ page }, tes
 	await page.goto('/');
 	await chooseAppMode(page);
 	await page.locator('#photo-pool-input').setInputFiles(FIXTURE);
+	await expandLocationSection(page);
 	await expect(page.locator('[id^="locationStreet-"]')).toHaveValue('Domkloster');
 	await page.getByLabel('Halten/Parken auf dem Gehweg').check();
 	await page.locator('input[id^="licensePlate-"]').fill(plate);
@@ -95,6 +98,7 @@ test('Eine Demo-Sendung zählt nicht als frühere Meldung', async ({ page }, tes
 	await page.goto('/');
 	await chooseAppMode(page);
 	await page.locator('#photo-pool-input').setInputFiles(FIXTURE);
+	await expandLocationSection(page);
 	await expect(page.locator('[id^="locationStreet-"]')).toHaveValue('Domkloster');
 	await page.locator('input[id^="licensePlate-"]').fill(plate);
 

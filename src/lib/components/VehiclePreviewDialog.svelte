@@ -82,7 +82,9 @@
 	{#if !email}
 		<p class="mt-1 text-lg text-ink-muted">Noch nicht einklappbar, bitte prüfen:</p>
 		<ul class="mt-1 list-disc pl-5 text-lg text-ink-muted">
-			{#each missingFieldMessages as message (message)}
+			<!-- Schlüssel ist die Position: Meldungen können wortgleich sein (z. B. die Längengrenze
+			     beider Freitexte). -->
+			{#each missingFieldMessages as message, index (index)}
 				<li>{message}</li>
 			{/each}
 		</ul>
@@ -105,9 +107,7 @@
 				<p class="text-base font-medium text-ink-muted">Nachricht</p>
 				<!-- Text und Fotos in einem Rahmen mit dem Abstand aus withAttachmentSpacing, so wie
 				     Apple Mail die Anhänge unter dem Text zeigt. -->
-				<div
-					class="mt-1 max-h-[50dvh] overflow-y-auto rounded-control border border-border bg-surface-sunken p-2"
-				>
+				<div class="mt-1.5 max-h-[50dvh] overflow-y-auto rounded-group bg-surface-sunken p-3">
 					<pre class="text-base whitespace-pre-wrap text-ink">{email.body}</pre>
 					{#if photos.length > 0}
 						<ul class="mt-12 grid grid-cols-2 gap-2" aria-label="Anhänge">

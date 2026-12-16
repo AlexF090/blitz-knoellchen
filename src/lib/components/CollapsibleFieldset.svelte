@@ -5,8 +5,9 @@
 	 * ausgewählt bzw. eingetragen ist.
 	 */
 	import type { Snippet } from 'svelte';
+	import { readErrorReveal } from '#lib/validation/errorReveal.ts';
 	import { transitionDuration } from '#lib/motion/reducedMotion.ts';
-	import { requiredMark } from '#lib/ui/inputStyles.ts';
+	import RequiredMark from './RequiredMark.svelte';
 	import { ChevronDown } from '@lucide/svelte';
 
 	interface Props {
@@ -18,6 +19,11 @@
 		/** Ein Fehler im Abschnitt klappt ihn auf, sonst bliebe das fehlerhafte Feld unsichtbar. */
 		hasError?: boolean;
 		open?: boolean;
+		/**
+		 * Inhalt ohne Innenabstand, für Listen aus Gruppenzeilen (`group-row`), die bis an den Rand
+		 * der Gruppe reichen.
+		 */
+		flush?: boolean;
 		/** Die Eingabefelder im aufgeklappten Zustand. */
 		children: Snippet;
 		/** Die schreibgeschützte Zusammenfassung im zugeklappten Zustand. */
@@ -31,13 +37,18 @@
 		describedBy,
 		hasError = false,
 		open = $bindable(true),
+		flush = false,
 		children,
 		summary
 	}: Props = $props();
 
 	const contentId = $props.id();
+	const errorReveal = readErrorReveal();
 
+	// Ein Sprung zu einem Fehler öffnet den Abschnitt auch dann, wenn er nach dem Absende-Versuch
+	// von Hand wieder zugeklappt wurde und sich hasError dabei nicht geändert hat.
 	$effect(() => {
+		void errorReveal?.requestCount;
 		if (hasError) open = true;
 	});
 
@@ -85,26 +96,19 @@
 	});
 </script>
 
-<fieldset
-	{id}
-	tabindex="-1"
-	aria-describedby={describedBy}
-	class="mt-3 rounded-control border border-border p-3"
->
-	<legend class="w-full px-1">
+<!-- Die Gruppe ist das Fieldset selbst, weil die Legende sein erstes Kind sein muss. Die Legende
+     schwebt als volle Zeile, damit sie wie eine Gruppenzeile im Fluss liegt statt im Rahmen. -->
+<fieldset {id} tabindex="-1" aria-describedby={describedBy} class="mt-4 min-w-0 group-inset">
+	<legend class="float-left w-full">
 		<button
 			type="button"
 			onclick={() => (open = !open)}
 			aria-expanded={open}
 			aria-controls={contentId}
-			class="flex min-h-11 w-full items-center justify-between gap-2 text-left text-lg font-medium text-ink"
+			class="flex min-h-12 w-full items-center justify-between gap-3 px-4 py-3 text-left text-lg font-semibold text-ink hover:bg-pressed active:bg-pressed"
 		>
 			<span>
-				{legend}{#if required}&nbsp;<span class={requiredMark} aria-hidden="true">*</span><span
-						class="sr-only"
-					>
-						(Pflichtfeld)
-					</span>{/if}
+				{legend}{#if required}&nbsp;<RequiredMark />{/if}
 			</span>
 			<ChevronDown
 				class="size-5 shrink-0 text-ink-muted transition-transform motion-reduce:transition-none {open
@@ -114,7 +118,11 @@
 			/>
 		</button>
 	</legend>
-	<div id={contentId} bind:this={contentElement}>
+	<div
+		id={contentId}
+		bind:this={contentElement}
+		class={['clear-left', flush ? 'pb-1' : 'px-4 pt-1 pb-4']}
+	>
 		{#if open}
 			{@render children()}
 		{:else}

@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 import { fetchAddressSuggestions } from '#lib/geocode/autocompleteClient.ts';
+import { submitAttemptContext } from '#lib/validation/submitAttempt.ts';
 import { createEmptyVehicle } from '#lib/validation/emptyForm.ts';
 import type { VehicleEntry } from '#lib/validation/formSchema.ts';
 import { validateVehicleFields } from '#lib/validation/formSchema.ts';
@@ -138,18 +139,43 @@ describe('IncidentLocationFieldset', () => {
 		await expect.element(page.getByText('Ort ist erforderlich.')).toBeInTheDocument();
 	});
 
-	it('verknüpft einen Fehler am Zeitmodus mit dem fokussierbaren Fieldset', async () => {
+	const parkingOnlyMessage = /nur als Parkverstoß anzeigbar/;
+
+	it('verknüpft einen Fehler am Zeitmodus nach dem Versuch mit dem fokussierbaren Fieldset', async () => {
 		await render(IncidentLocationFieldset, {
-			vehicle: makeVehicle('v-8'),
-			errors: { timeMode: 'Bitte „Parkverstoß“ wählen.' }
+			props: { vehicle: makeVehicle('v-8', { incidentTypeIds: ['parkverbot'] }) },
+			context: submitAttemptContext(true)
 		});
 
 		const fieldset = document.getElementById('timeMode-v-8');
-		await expect.element(page.getByText('Bitte „Parkverstoß“ wählen.')).toBeInTheDocument();
+		await expect.element(page.getByText(parkingOnlyMessage)).toBeInTheDocument();
 		expect(fieldset?.getAttribute('tabindex')).toBe('-1');
 		expect(fieldset?.getAttribute('aria-describedby')).toBe('timeMode-v-8-error');
 		expect(document.getElementById('timeMode-v-8-error')?.getAttribute('role')).toBe('alert');
 	});
+
+	it('zeigt den Zeitmodus-Fehler vor dem Versuch nicht', async () => {
+		await render(IncidentLocationFieldset, {
+			props: { vehicle: makeVehicle('v-8b', { incidentTypeIds: ['parkverbot'] }) },
+			context: submitAttemptContext(false)
+		});
+
+		await expect.element(page.getByText(parkingOnlyMessage)).not.toBeInTheDocument();
+		expect(document.getElementById('timeMode-v-8b')?.hasAttribute('aria-describedby')).toBe(false);
+	});
+
+	it('nimmt den Zeitmodus-Fehler nach dem Versuch zurück, sobald der Parkverstoß gewählt ist', async () => {
+		await render(IncidentLocationFieldset, {
+			props: { vehicle: makeVehicle('v-8c', { incidentTypeIds: ['parkverbot'] }) },
+			context: submitAttemptContext(true)
+		});
+		await expect.element(page.getByText(parkingOnlyMessage)).toBeInTheDocument();
+
+		await parkverstossOption().click();
+
+		await expect.element(page.getByText(parkingOnlyMessage)).not.toBeInTheDocument();
+	});
+
 	it('schreibt Eingaben in Datum, Uhrzeit und Adresse zurück ins Fahrzeug', async () => {
 		const vehicle = makeVehicle('v-9');
 		await render(IncidentLocationFieldset, { vehicle });
@@ -171,7 +197,7 @@ describe('IncidentLocationFieldset', () => {
 		});
 	});
 
-	it('zeigt zugeklappt Zeitpunkt und Tatort schreibgeschützt', async () => {
+	it('startet vollständig ausgefüllt zugeklappt und zeigt Tatort und Zeitpunkt schreibgeschützt', async () => {
 		const vehicle = makeVehicle('v-10', {
 			date: '2026-03-01',
 			time: '18:15',
@@ -182,10 +208,157 @@ describe('IncidentLocationFieldset', () => {
 		});
 		await render(IncidentLocationFieldset, { vehicle });
 
-		await userEvent.click(page.getByRole('button', { name: /^Tatort/ }));
-
+		await expect
+			.element(page.getByRole('button', { name: /^Tatort/ }))
+			.toHaveAttribute('aria-expanded', 'false');
 		await expect.element(page.getByLabelText('Straße')).not.toBeInTheDocument();
 		await expect.element(page.getByText('Domkloster 4, 50667 Köln')).toBeVisible();
+		await expect.element(page.getByText('aus Foto')).not.toBeInTheDocument();
+
+		await userEvent.click(page.getByRole('button', { name: /^Tatort/ }));
+		await expect.element(page.getByLabelText('Straße')).toHaveValue('Domkloster');
+	});
+
+	it('startet unvollständig aufgeklappt', async () => {
+		await render(IncidentLocationFieldset, { vehicle: makeVehicle('v-11') });
+
+		await expect
+			.element(page.getByRole('button', { name: /^Tatort/ }))
+			.toHaveAttribute('aria-expanded', 'true');
+	});
+
+	it('kennzeichnet Angaben aus dem Foto und verliert die Kennzeichnung nach einer Änderung', async () => {
+		const vehicle = $state(
+			makeVehicle('v-12', {
+				date: '2026-03-01',
+				time: '18:15',
+				locationStreet: 'Domkloster',
+				locationHouseNumber: '4',
+				locationPostcode: '50667',
+				locationCity: 'Köln'
+			})
+		);
+		const photo = {
+			id: 'photo-1',
+			blob: new Blob(),
+			fileName: 'foto.jpg',
+			gps: { lat: 50.94, lon: 6.96 },
+			date: '2026-03-01',
+			time: '18:15',
+			resolvedAddress: { street: 'Domkloster', houseNumber: '4', postcode: '50667', city: 'Köln' }
+		};
+		await render(IncidentLocationFieldset, { vehicle, photo });
+
+		await expect.element(page.getByText('aus Foto')).toBeVisible();
+
+		vehicle.time = '18:20';
+		await expect.element(page.getByText('aus Foto')).not.toBeInTheDocument();
+	});
+
+	it('bleibt offen, wenn das Foto die Angaben vervollständigt, während ein Feld den Fokus hat', async () => {
+		const vehicle = $state(makeVehicle('v-14', { date: '2026-03-01', time: '18:15' }));
+		const photo = {
+			id: 'photo-1',
+			blob: new Blob(),
+			fileName: 'foto.jpg',
+			gps: { lat: 50.94, lon: 6.96 },
+			date: '2026-03-01',
+			time: '18:15',
+			resolvedAddress: { street: 'Domkloster', houseNumber: '4', postcode: '50667', city: 'Köln' }
+		};
+		await render(IncidentLocationFieldset, { vehicle, photo });
+		await userEvent.click(page.getByLabelText('Ort'));
+
+		Object.assign(vehicle, {
+			locationStreet: 'Domkloster',
+			locationHouseNumber: '4',
+			locationPostcode: '50667',
+			locationCity: 'Köln'
+		});
+
+		await expect.element(page.getByLabelText('Ort')).toHaveValue('Köln');
+		await expect
+			.element(page.getByRole('button', { name: /^Tatort/ }))
+			.toHaveAttribute('aria-expanded', 'true');
+	});
+
+	it('klappt zu, wenn das Foto die Angaben vervollständigt, danach aber nicht mehr von selbst', async () => {
+		const vehicle = $state(makeVehicle('v-13', { date: '2026-03-01', time: '18:15' }));
+		const photo = {
+			id: 'photo-1',
+			blob: new Blob(),
+			fileName: 'foto.jpg',
+			gps: { lat: 50.94, lon: 6.96 },
+			date: '2026-03-01',
+			time: '18:15',
+			resolvedAddress: { street: 'Domkloster', houseNumber: '4', postcode: '50667', city: 'Köln' }
+		};
+		await render(IncidentLocationFieldset, { vehicle, photo });
+		const toggle = page.getByRole('button', { name: /^Tatort/ });
+		await expect.element(toggle).toHaveAttribute('aria-expanded', 'true');
+
+		// Geocoding liefert die Adresse nach: Der Block klappt zur Kompaktzeile zu.
+		Object.assign(vehicle, {
+			locationStreet: 'Domkloster',
+			locationHouseNumber: '4',
+			locationPostcode: '50667',
+			locationCity: 'Köln'
+		});
+		await expect.element(toggle).toHaveAttribute('aria-expanded', 'false');
+
+		// Wieder geöffnet und bearbeitet, bleibt er offen, auch wenn die Angaben erneut
+		// vollständig aus dem Foto stammen.
+		await userEvent.click(toggle);
+		await userEvent.fill(page.getByLabelText('PLZ'), '12');
+		await userEvent.fill(page.getByLabelText('PLZ'), '50667');
+		await expect.element(page.getByLabelText('PLZ')).toHaveValue('50667');
+		await expect.element(toggle).toHaveAttribute('aria-expanded', 'true');
+	});
+});
+
+describe('IncidentLocationFieldset Aufklappen bei Live-Fehlern', () => {
+	const completeLocation = {
+		date: '2026-03-01',
+		time: '18:15',
+		locationStreet: 'Domkloster',
+		locationHouseNumber: '4',
+		locationPostcode: '50667',
+		locationCity: 'Köln'
+	};
+	const toggle = () => page.getByRole('button', { name: /^Tatort/ });
+
+	it('klappt nach dem Versuch auf, wenn ein Zeitart-Fehler live entsteht, und bleibt nach dem Zuklappen zu', async () => {
+		const vehicle = makeVehicle('v-15', completeLocation);
+		await render(IncidentLocationFieldset, {
+			props: { vehicle },
+			context: submitAttemptContext(true)
+		});
+		await expect.element(toggle()).toHaveAttribute('aria-expanded', 'false');
+
+		vehicle.incidentTypeIds = ['parkverbot'];
+
+		await expect.element(toggle()).toHaveAttribute('aria-expanded', 'true');
+		await expect.element(page.getByText(/nur als Parkverstoß anzeigbar/)).toBeVisible();
+
+		await userEvent.click(toggle());
+
+		await expect.element(toggle()).toHaveAttribute('aria-expanded', 'false');
+		await expect.element(page.getByLabelText('Straße')).not.toBeInTheDocument();
+		await expect.element(toggle()).toHaveAttribute('aria-expanded', 'false');
+	});
+
+	it('bleibt vor dem Versuch trotz Zeitart-Fehler zugeklappt', async () => {
+		const vehicle = makeVehicle('v-16', completeLocation);
+		await render(IncidentLocationFieldset, {
+			props: { vehicle },
+			context: submitAttemptContext(false)
+		});
+
+		vehicle.incidentTypeIds = ['parkverbot'];
+
+		await expect.element(page.getByRole('button', { name: /^Tatort/ })).toBeVisible();
+		await expect.element(page.getByLabelText('Straße')).not.toBeInTheDocument();
+		await expect.element(toggle()).toHaveAttribute('aria-expanded', 'false');
 	});
 });
 

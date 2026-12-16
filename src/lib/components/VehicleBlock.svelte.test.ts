@@ -102,8 +102,7 @@ const baseProps = () => ({
 	profile,
 	city,
 	recipientEmail: 'buergeramt@koeln.de',
-	onRemove: vi.fn(),
-	onReset: vi.fn()
+	onRemove: vi.fn()
 });
 
 describe('VehicleBlock', () => {
@@ -190,9 +189,29 @@ describe('VehicleBlock', () => {
 		await expect
 			.element(page.getByLabelText('Weitere Angaben zum Vorfall (optional)'))
 			.toBeInTheDocument();
-		await expect
-			.element(page.getByLabelText('Weitere Angaben zu gefährdeten Personen (optional)'))
-			.toBeInTheDocument();
+	});
+
+	it('sperrt die Beschreibung gefährdeter Personen ohne Auswahl und verlangt sie mit Auswahl', async () => {
+		const vehicle = $state(makeCompleteVehicle({ endangeredPersonsNote: 'Kita nebenan' }));
+		await render(VehicleBlock, { ...baseProps(), vehicle });
+		await userEvent.click(page.getByRole('button', { name: 'Gefährdete Personen' }));
+
+		const note = page.getByLabelText('Weitere Angaben zu gefährdeten Personen');
+		await expect.element(note).toBeDisabled();
+		await expect.element(note).toHaveValue('Kita nebenan');
+		await expect.element(page.getByText('Erst eine Personengruppe auswählen')).toBeVisible();
+		const optionalLabel = page.getByText('Weitere Angaben zu gefährdeten Personen (optional)');
+		await expect.element(optionalLabel).toBeVisible();
+
+		await userEvent.click(page.getByRole('checkbox', { name: 'Kinder auf dem Schulweg' }));
+		await expect.element(optionalLabel).not.toBeInTheDocument();
+		await expect.element(note).toBeEnabled();
+		await expect.element(note).toHaveAttribute('aria-required', 'true');
+
+		// Abwählen sperrt wieder, der Text bleibt aber stehen.
+		await userEvent.click(page.getByRole('checkbox', { name: 'Kinder auf dem Schulweg' }));
+		await expect.element(note).toBeDisabled();
+		expect(vehicle.endangeredPersonsNote).toBe('Kita nebenan');
 	});
 
 	it('klappt leere Freitexte ein und öffnet sie per Klick auf die Überschrift', async () => {
@@ -515,13 +534,13 @@ describe('VehicleBlock', () => {
 		const vehicle = $state(makeCompleteVehicle());
 		await render(VehicleBlock, { ...baseProps(), vehicle });
 
+		await userEvent.click(page.getByRole('button', { name: 'Ausmaß der Behinderung' }));
 		await userEvent.click(page.getByRole('checkbox', { name: 'Gehweg stark eingeengt' }));
 		await userEvent.click(page.getByRole('button', { name: 'Gefährdete Personen' }));
 		await userEvent.click(page.getByRole('checkbox', { name: 'Kinder auf dem Schulweg' }));
-		await userEvent.click(page.getByText('Weitere Angaben zu gefährdeten Personen (optional)'));
 		await userEvent.click(page.getByText('Weitere Angaben zum Vorfall (optional)'));
 		await userEvent.fill(
-			page.getByLabelText('Weitere Angaben zu gefährdeten Personen (optional)'),
+			page.getByLabelText('Weitere Angaben zu gefährdeten Personen'),
 			'Schulbeginn'
 		);
 		await userEvent.fill(
@@ -535,15 +554,28 @@ describe('VehicleBlock', () => {
 		expect(vehicle.notes).toBe('Anwohnerparkzone');
 	});
 
-	it('zeigt „Gefährdete Personen“ zugeklappt', async () => {
+	it('zeigt die optionalen Abschnitte und den vollständigen Tatort zugeklappt', async () => {
 		await render(VehicleBlock, { ...baseProps(), vehicle: makeCompleteVehicle() });
 
+		for (const name of ['Gefährdete Personen', 'Ausmaß der Behinderung', /^Tatort/]) {
+			await expect
+				.element(page.getByRole('button', { name }))
+				.toHaveAttribute('aria-expanded', 'false');
+		}
 		await expect
-			.element(page.getByRole('button', { name: 'Gefährdete Personen' }))
-			.toHaveAttribute('aria-expanded', 'false');
-		await expect
-			.element(page.getByRole('button', { name: 'Ausmaß der Behinderung' }))
+			.element(page.getByRole('button', { name: /^Verstöße/ }))
 			.toHaveAttribute('aria-expanded', 'true');
+	});
+
+	it('springt aus der Liste „Noch nicht einklappbar“ zum fehlenden Feld', async () => {
+		await render(VehicleBlock, {
+			...baseProps(),
+			vehicle: makeCompleteVehicle({ color: '' })
+		});
+
+		await userEvent.click(page.getByRole('button', { name: /^Farbe ist erforderlich/ }));
+
+		expect(document.activeElement?.id).toMatch(/^color-/);
 	});
 
 	it('übernimmt das in der Foto-Vorschau gelesene Kennzeichen ins Fahrzeug', async () => {
@@ -621,6 +653,7 @@ describe('VehicleBlock', () => {
 	it('leert endTime beim Wechsel von Parkverstoß zu Halteverstoß', async () => {
 		const vehicle = $state(makeCompleteVehicle({ timeMode: 'parkverstoss', endTime: '10:30' }));
 		await render(VehicleBlock, { ...baseProps(), vehicle });
+		await userEvent.click(page.getByRole('button', { name: /^Tatort/ }));
 
 		const halteverstossOption = page.getByRole('radio', { name: 'Halteverstoß (Einzelzeitpunkt)' });
 		await userEvent.click(halteverstossOption);
@@ -632,6 +665,7 @@ describe('VehicleBlock', () => {
 	it('zeigt bei Parkverstoß zusätzlich das Bis-Feld und den Mindestparkzeit-Hinweis', async () => {
 		const vehicle = $state(makeCompleteVehicle());
 		await render(VehicleBlock, { ...baseProps(), vehicle });
+		await userEvent.click(page.getByRole('button', { name: /^Tatort/ }));
 
 		const parkverstossOption = page.getByRole('radio', {
 			name: 'Parkverstoß (Zeitraum, mind. 4 Min.)'
@@ -652,7 +686,8 @@ describe('VehicleBlock', () => {
 		await render(VehicleBlock, { ...baseProps(), vehicle });
 
 		const previewButton = page.getByRole('button', { name: 'Vorschau' });
-		await expect.element(previewButton).not.toBeDisabled();
+		await expect.element(previewButton).toHaveAttribute('aria-disabled', 'false');
+		await expect.element(previewButton).not.toHaveAttribute('aria-describedby');
 		await userEvent.click(previewButton);
 
 		const expected = city.buildEmailBody(
@@ -670,29 +705,37 @@ describe('VehicleBlock', () => {
 		await expect.element(page.getByRole('dialog')).toContainHTML(expected.body.split('\n')[0]);
 	});
 
-	it('deaktiviert die Vorschau, solange Pflichtfelder fehlen', async () => {
+	it('sperrt die Vorschau fokussierbar und verweist auf die fehlenden Angaben, solange Pflichtfelder fehlen', async () => {
 		const vehicle = $state(createEmptyVehicle('v-incomplete'));
 		await render(VehicleBlock, { ...baseProps(), vehicle, pool: [] });
 
 		const previewButton = page.getByRole('button', { name: 'Vorschau' });
-		await expect.element(previewButton).toBeDisabled();
+		await expect.element(previewButton).toHaveAttribute('aria-disabled', 'true');
+		previewButton.element().focus();
+		await expect.element(previewButton).toHaveFocus();
+		await expect
+			.element(previewButton)
+			.toHaveAccessibleDescription(/Noch nicht einklappbar, bitte prüfen/);
+		// force: Playwright wartet sonst, bis ein aria-disabled-Button „aktiv“ wird.
+		await userEvent.click(previewButton, { force: true });
+		await expect.element(page.getByRole('dialog')).not.toBeInTheDocument();
 	});
 
-	it('setzt das Fahrzeug per Reset-Dialog zurück, wenn es das einzige ist', async () => {
+	it('entfernt auch das einzige Fahrzeug per Rückfrage', async () => {
 		const vehicle = $state(makeCompleteVehicle());
-		const onReset = vi.fn();
-		await render(VehicleBlock, { ...baseProps(), vehicle, total: 1, onReset });
+		const onRemove = vi.fn();
+		await render(VehicleBlock, { ...baseProps(), vehicle, total: 1, onRemove });
 
-		const resetButton = page.getByRole('button', { name: 'Vorfall zurücksetzen' });
-		await userEvent.click(resetButton);
+		await userEvent.click(page.getByRole('button', { name: 'Vorfall entfernen' }));
+		await expect
+			.element(page.getByText('Dieser Datensatz und alle Fotos werden unwiderruflich entfernt.'))
+			.toBeInTheDocument();
+		await userEvent.click(page.getByRole('button', { name: 'Entfernen', exact: true }));
 
-		const confirmButton = page.getByRole('button', { name: 'Entfernen' });
-		await userEvent.click(confirmButton);
-
-		expect(onReset).toHaveBeenCalledTimes(1);
+		expect(onRemove).toHaveBeenCalledTimes(1);
 	});
 
-	it('entfernt das Fahrzeug per Reset-Dialog, wenn weitere Fahrzeuge existieren', async () => {
+	it('entfernt das Fahrzeug per Rückfrage, wenn weitere Fahrzeuge existieren', async () => {
 		const vehicle = $state(makeCompleteVehicle());
 		const onRemove = vi.fn();
 		await render(VehicleBlock, { ...baseProps(), vehicle, total: 2, onRemove });
@@ -706,15 +749,15 @@ describe('VehicleBlock', () => {
 		expect(onRemove).toHaveBeenCalledTimes(1);
 	});
 
-	it('bricht den Reset-Dialog per Abbrechen ohne Callback-Aufruf ab', async () => {
+	it('bricht die Rückfrage per Abbrechen ohne Callback-Aufruf ab', async () => {
 		const vehicle = $state(makeCompleteVehicle());
-		const onReset = vi.fn();
-		await render(VehicleBlock, { ...baseProps(), vehicle, total: 1, onReset });
+		const onRemove = vi.fn();
+		await render(VehicleBlock, { ...baseProps(), vehicle, total: 1, onRemove });
 
-		await userEvent.click(page.getByRole('button', { name: 'Vorfall zurücksetzen' }));
+		await userEvent.click(page.getByRole('button', { name: 'Vorfall entfernen' }));
 		await userEvent.click(page.getByRole('button', { name: 'Abbrechen' }));
 
-		expect(onReset).not.toHaveBeenCalled();
+		expect(onRemove).not.toHaveBeenCalled();
 	});
 
 	it('klappt bei vollständigen Angaben ein und öffnet sich automatisch wieder, wenn Angaben fehlen', async () => {
@@ -751,20 +794,72 @@ describe('VehicleBlock', () => {
 		await render(VehicleBlock, { ...baseProps(), vehicle, pool: [] });
 
 		const finishButton = page.getByRole('button', { name: 'Fertig' });
-		await expect.element(finishButton).toBeDisabled();
+		await expect.element(finishButton).toHaveAttribute('aria-disabled', 'true');
+		finishButton.element().focus();
+		await expect.element(finishButton).toHaveFocus();
+		await expect
+			.element(finishButton)
+			.toHaveAccessibleDescription(/Noch nicht einklappbar, bitte prüfen/);
+		await userEvent.click(finishButton, { force: true });
+		await expect.element(finishButton).toHaveAttribute('aria-expanded', 'true');
 	});
 
-	it('zeigt eine Fehlermeldung „Angaben unvollständig“ im eingeklappten Zustand bei vorhandenen errors', async () => {
-		const vehicle = $state(makeCompleteVehicle());
+	it('zeigt „Angaben unvollständig“ im eingeklappten Zustand nach dem Versuch bei einer Lücke', async () => {
+		const vehicle = $state(makeCompleteVehicle({ licensePlate: '' }));
 		await render(VehicleBlock, {
 			...baseProps(),
 			vehicle,
-			errors: { licensePlate: 'ungültig' }
+			checked: true,
+			open: false,
+			errors: { licensePlate: 'Bitte Kennzeichen angeben.' }
 		});
+
+		await expect.element(page.getByText('Angaben unvollständig')).toBeInTheDocument();
+	});
+
+	it('nimmt „Angaben unvollständig“ nach der Korrektur zurück', async () => {
+		const vehicle = $state(makeCompleteVehicle({ licensePlate: '' }));
+		await render(VehicleBlock, {
+			...baseProps(),
+			vehicle,
+			checked: true,
+			open: false,
+			errors: { licensePlate: 'Bitte Kennzeichen angeben.' }
+		});
+		await expect.element(page.getByText('Angaben unvollständig')).toBeInTheDocument();
+
+		vehicle.licensePlate = 'K-AB1234';
+		await expect.element(page.getByText('Angaben unvollständig')).not.toBeInTheDocument();
+	});
+
+	it('zeigt „Angaben unvollständig“ bei einem nach dem Versuch hinzugekommenen Vorfall nicht', async () => {
+		const vehicle = $state(makeCompleteVehicle({ licensePlate: '' }));
+		await render(VehicleBlock, { ...baseProps(), vehicle, checked: false, open: false });
+
+		await expect.element(page.getByText('Angaben unvollständig')).not.toBeInTheDocument();
+	});
+
+	it('zählt einen unbekannten Behinderungs-Eintrag nicht zu „Angaben unvollständig“', async () => {
+		const vehicle = $state(makeCompleteVehicle({ impairmentIds: ['gibt-es-nicht'] }));
+		await render(VehicleBlock, {
+			...baseProps(),
+			vehicle,
+			checked: true,
+			open: false,
+			errors: { impairmentIds: 'Unbekannte Angabe zur Behinderung.' }
+		});
+
+		await expect.element(page.getByText('Angaben unvollständig')).not.toBeInTheDocument();
+	});
+
+	it('meldet einen vollständigen Vorfall mit leerem Fehlerobjekt nicht als unvollständig', async () => {
+		const vehicle = $state(makeCompleteVehicle());
+		await render(VehicleBlock, { ...baseProps(), vehicle, errors: {} });
 
 		await userEvent.click(page.getByRole('button', { name: 'Fertig' }));
 
-		await expect.element(page.getByText('Angaben unvollständig')).toBeInTheDocument();
+		await expect.element(page.getByRole('button', { name: 'Bearbeiten' })).toBeInTheDocument();
+		await expect.element(page.getByText('Angaben unvollständig')).not.toBeInTheDocument();
 	});
 
 	it('zeigt Feldfehler aus dem errors-Prop an', async () => {
@@ -846,21 +941,47 @@ describe('VehicleBlock', () => {
 	});
 
 	it('begrenzt die Freitexte und zeigt deren Fehler am Feld', async () => {
-		const vehicle = $state(makeCompleteVehicle());
+		const tooLong = 'x'.repeat(2001);
+		const vehicle = $state(
+			makeCompleteVehicle({
+				endangeredPersonIds: ['fussgaenger'],
+				endangeredPersonsNote: tooLong,
+				notes: tooLong
+			})
+		);
 		await render(VehicleBlock, {
 			...baseProps(),
 			vehicle,
-			errors: { notes: 'Höchstens 2000 Zeichen.', endangeredPersonsNote: 'Zu lang.' }
+			checked: true,
+			errors: { notes: 'Höchstens 2000 Zeichen.', endangeredPersonsNote: 'Höchstens 2000 Zeichen.' }
 		});
 
 		for (const field of ['notes', 'endangeredPersonsNote']) {
 			const textarea = document.getElementById(`${field}-${vehicle.id}`);
 			expect(textarea?.getAttribute('maxlength')).toBe('2000');
 			expect(textarea?.getAttribute('aria-invalid')).toBe('true');
-			expect(textarea?.getAttribute('aria-describedby')).toBe(`${field}-${vehicle.id}-error`);
+			expect(textarea?.getAttribute('aria-describedby')).toContain(`${field}-${vehicle.id}-error`);
 		}
-		await expect.element(page.getByText('Höchstens 2000 Zeichen.')).toBeInTheDocument();
-		await expect.element(page.getByText('Zu lang.')).toBeInTheDocument();
+		await expect.element(page.getByText('Höchstens 2000 Zeichen.').nth(1)).toBeInTheDocument();
+	});
+
+	it('nimmt den Pflicht-Fehler der Beschreibung zurück, sobald sie ausgefüllt ist', async () => {
+		const vehicle = $state(makeCompleteVehicle({ endangeredPersonIds: ['fussgaenger'] }));
+		await render(VehicleBlock, {
+			...baseProps(),
+			vehicle,
+			checked: true,
+			errors: { endangeredPersonsNote: 'Bitte beschreibe kurz, wer gefährdet wurde.' }
+		});
+		const fieldError = () => document.getElementById(`endangeredPersonsNote-${vehicle.id}-error`);
+		expect(fieldError()).toMatchTextContent('Bitte beschreibe kurz, wer gefährdet wurde.');
+
+		await userEvent.fill(
+			page.getByLabelText('Weitere Angaben zu gefährdeten Personen'),
+			'Kinder auf dem Schulweg'
+		);
+
+		await expect.poll(fieldError).toBeNull();
 	});
 
 	it('lässt die Karte bei Enter-Taste in einem Feld offen, solange Angaben fehlen', async () => {
@@ -889,36 +1010,99 @@ describe('VehicleBlock', () => {
 	});
 
 	it('zeigt einen Fehler zur Foto-Auswahl aus dem errors-Prop an', async () => {
-		const vehicle = $state(makeCompleteVehicle());
+		const vehicle = $state(makeCompleteVehicle({ photoIds: [] }));
 		await render(VehicleBlock, {
 			...baseProps(),
 			vehicle,
+			checked: true,
 			errors: { photoIds: 'Bitte mindestens ein Foto für dieses Fahrzeug auswählen.' }
 		});
 
 		await expect
-			.element(page.getByText('Bitte mindestens ein Foto für dieses Fahrzeug auswählen.'))
+			.element(
+				page
+					.getByRole('alert')
+					.filter({ hasText: 'Bitte mindestens ein Foto für dieses Fahrzeug auswählen.' })
+			)
 			.toBeInTheDocument();
 	});
 
 	it('zeigt einen Fehler zur Verstoßart aus dem errors-Prop an', async () => {
-		const vehicle = $state(makeCompleteVehicle());
+		const vehicle = $state(makeCompleteVehicle({ incidentTypeIds: [] }));
 		await render(VehicleBlock, {
 			...baseProps(),
 			vehicle,
+			checked: true,
 			errors: { incidentTypeIds: 'Mindestens eine Verstoßart ist erforderlich.' }
 		});
 
 		await expect
-			.element(page.getByText('Mindestens eine Verstoßart ist erforderlich.'))
+			.element(
+				page.getByRole('alert').filter({ hasText: 'Mindestens eine Verstoßart ist erforderlich.' })
+			)
 			.toBeInTheDocument();
 	});
 
-	it('verknüpft Hinweis und Fehler der Verstoßart per aria-describedby mit der Gruppe', async () => {
-		const vehicle = $state(makeCompleteVehicle());
+	it('nimmt den Fehler zur Verstoßart zurück, sobald eine gewählt ist, und zeigt ihn bei erneuter Leerung wieder', async () => {
+		const vehicle = $state(makeCompleteVehicle({ incidentTypeIds: [] }));
 		await render(VehicleBlock, {
 			...baseProps(),
 			vehicle,
+			checked: true,
+			errors: { incidentTypeIds: 'Mindestens eine Verstoßart ist erforderlich.' }
+		});
+		const fieldError = () => document.getElementById(`incidentTypeIds-${vehicle.id}-error`);
+		expect(fieldError()).toMatchTextContent('Mindestens eine Verstoßart ist erforderlich.');
+
+		vehicle.incidentTypeIds = ['halteverbot'];
+		await expect.poll(fieldError).toBeNull();
+
+		vehicle.incidentTypeIds = [];
+		await expect.poll(fieldError).not.toBeNull();
+	});
+
+	it('zeigt nach dem Versuch auch ohne Fehler im Snapshot den Live-Fehler der Verstoßart', async () => {
+		const vehicle = $state(makeCompleteVehicle());
+		await render(VehicleBlock, { ...baseProps(), vehicle, checked: true, errors: {} });
+		const fieldError = () => document.getElementById(`incidentTypeIds-${vehicle.id}-error`);
+		expect(fieldError()).toBeNull();
+
+		vehicle.incidentTypeIds = [];
+
+		await expect.poll(fieldError).not.toBeNull();
+	});
+
+	it('zeigt vor dem Versuch keinen Live-Fehler der Verstoßart', async () => {
+		const vehicle = $state(makeCompleteVehicle({ incidentTypeIds: [] }));
+		await render(VehicleBlock, { ...baseProps(), vehicle });
+
+		expect(document.getElementById(`incidentTypeIds-${vehicle.id}-error`)).toBeNull();
+	});
+
+	it('nimmt den Fehler zur Foto-Auswahl zurück, sobald ein Foto gewählt ist', async () => {
+		const vehicle = $state(makeCompleteVehicle({ photoIds: [] }));
+		await render(VehicleBlock, {
+			...baseProps(),
+			vehicle,
+			checked: true,
+			errors: { photoIds: 'Bitte mindestens ein Foto für dieses Fahrzeug auswählen.' }
+		});
+		const message = page
+			.getByRole('alert')
+			.filter({ hasText: 'Bitte mindestens ein Foto für dieses Fahrzeug auswählen.' });
+		await expect.element(message).toBeInTheDocument();
+
+		vehicle.photoIds = ['photo-1'];
+
+		await expect.element(message).not.toBeInTheDocument();
+	});
+
+	it('verknüpft Hinweis und Fehler der Verstoßart per aria-describedby mit der Gruppe', async () => {
+		const vehicle = $state(makeCompleteVehicle({ incidentTypeIds: [] }));
+		await render(VehicleBlock, {
+			...baseProps(),
+			vehicle,
+			checked: true,
 			errors: { incidentTypeIds: 'Mindestens eine Verstoßart ist erforderlich.' }
 		});
 
@@ -1121,6 +1305,21 @@ describe('VehicleBlock', () => {
 			});
 
 			await expect.poll(readOpen).toBe(true);
+		});
+
+		it('sperrt Fertig nach dem automatischen Aufklappen und verweist auf die fehlenden Angaben', async () => {
+			const vehicle = $state(makeCompleteVehicle({ licensePlate: '' }));
+			await render(VehicleBlock, { ...baseProps(), vehicle, open: false });
+
+			const doneButton = page.getByRole('button', { name: 'Fertig' });
+			await expect.element(doneButton).toHaveAttribute('aria-expanded', 'true');
+			await expect.element(doneButton).toHaveAttribute('aria-disabled', 'true');
+			await expect
+				.element(doneButton)
+				.toHaveAccessibleDescription(/Noch nicht einklappbar, bitte prüfen/);
+			await expect
+				.element(page.getByRole('button', { name: 'Vorschau' }))
+				.toHaveAccessibleDescription(/Noch nicht einklappbar, bitte prüfen/);
 		});
 
 		it('klappt eine zugeklappte Karte ohne Fotos wieder auf', async () => {

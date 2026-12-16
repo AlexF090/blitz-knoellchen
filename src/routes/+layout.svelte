@@ -25,8 +25,9 @@
 	{#each pwaAssetsHead.links as link (link.href)}
 		<link rel={link.rel} href={link.href} sizes={link.sizes} type={link.type} media={link.media} />
 	{/each}
-	<meta name="theme-color" media="(prefers-color-scheme: light)" content="oklch(100% 0 0)" />
-	<meta name="theme-color" media="(prefers-color-scheme: dark)" content="oklch(20% 0.004 173.48)" />
+	<!-- Entspricht --color-bar-solid: Die Statusleiste geht nahtlos in die Kopfleiste über. -->
+	<meta name="theme-color" media="(prefers-color-scheme: light)" content="oklch(96.5% 0.004 260)" />
+	<meta name="theme-color" media="(prefers-color-scheme: dark)" content="oklch(15% 0.004 260)" />
 	<meta name="apple-mobile-web-app-status-bar-style" content="default" />
 	<meta name="description" content={description} />
 	<!-- Link-Vorschau in Messengern und sozialen Netzwerken. Crawler brauchen absolute URLs; sie
@@ -47,6 +48,13 @@
 	{@html structuredDataElement}
 </svelte:head>
 
+<!-- Erstes fokussierbares Element: springt über Kopfleiste und Modus-Schalter zum Inhalt. -->
+<a
+	href="#main"
+	class="sr-only z-50 rounded-group bg-surface px-4 py-3 font-semibold text-primary-600 ring-2 ring-primary-600 focus:not-sr-only focus:fixed focus:top-2 focus:left-4"
+>
+	Zum Inhalt springen
+</a>
 <PullToRefresh>
 	{@render children()}
 </PullToRefresh>

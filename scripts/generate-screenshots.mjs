@@ -137,7 +137,9 @@ const run = async () => {
 
 	const browser = await chromium.launch();
 	children.push({ kill: () => void browser.close() });
-	const context = await browser.newContext({ ...devices['Pixel 7'] });
+	// Wie in den E2E-Tests: page.route() sieht Anfragen des Service Workers nicht, der gemockte
+	// Geocode-Aufruf ginge sonst an den echten Server.
+	const context = await browser.newContext({ ...devices['Pixel 7'], serviceWorkers: 'block' });
 	const page = await context.newPage();
 
 	// Dieselbe feste Adresse wie im E2E-Happy-Path — der Screenshot soll nicht von der
@@ -153,13 +155,14 @@ const run = async () => {
 	/**
 	 * Schreibt einen Screenshot. Ohne `anchor` wird an den Seitenanfang gescrollt; mit `anchor`
 	 * an das passende Element — sonst zeigt das Bild die Stelle, an der das letzte ausgefüllte
-	 * Feld stand, statt den Zustand, um den es geht.
+	 * Feld stand, statt den Zustand, um den es geht. `scale: 'css'` hält Desktop-Bilder in
+	 * CSS-Pixeln, statt sie mit der Pixeldichte des emulierten Telefons zu vervielfachen.
 	 */
-	const shot = async (name, anchor) => {
+	const shot = async (name, anchor, { scale = 'device' } = {}) => {
 		if (anchor) {
-			await anchor.first().scrollIntoViewIfNeeded();
-			// Der Header liegt sticky über dem Inhalt und würde die oberste Zeile verdecken.
-			await page.evaluate(() => window.scrollBy(0, -96));
+			// Oben ausrichten statt „falls nötig“: Das Bild soll beim Anker beginnen. Den Platz unter
+			// der sticky Kopfleiste hält scroll-padding-top (layout.css) frei.
+			await anchor.first().evaluate((element) => element.scrollIntoView({ block: 'start' }));
 		} else {
 			await page.evaluate(() => window.scrollTo(0, 0));
 		}
@@ -168,7 +171,7 @@ const run = async () => {
 		await page.waitForFunction(() =>
 			document.getAnimations().every((animation) => animation.playState !== 'running')
 		);
-		await page.screenshot({ path: path.join(TEMPORARY_OUT_DIR, `${name}.png`) });
+		await page.screenshot({ path: path.join(TEMPORARY_OUT_DIR, `${name}.png`), scale });
 		console.log(`✓ ${name}.png`);
 	};
 
@@ -189,16 +192,23 @@ const run = async () => {
 	await page.getByRole('button', { name: 'Speichern' }).click();
 
 	await page.locator('#photo-pool-input').setInputFiles(FIXTURE);
-	await page.locator('[id^="locationStreet-"]').waitFor();
+	// Tatort und Zeit vollständig aus dem Foto: Der Abschnitt klappt zur Kompaktzeile „aus Foto“ zu.
+	await page.getByText('aus Foto').waitFor();
 	await page.getByLabel('Parken auf dem Gehweg').check();
 	await page.getByLabel('Kennzeichen').fill(DEMO_DATA.licensePlate);
 	await page.getByLabel('Fahrzeugart').selectOption('PKW');
 	await page.getByRole('button', { name: 'BMW', exact: true }).click();
 	await page.getByLabel('Farbe').fill(DEMO_DATA.color);
-	await page.locator('[id^="locationCity-"]').blur();
-	// Kernaussage des Bildes: das Foto liegt im Pool, und Tatort/Datum darunter sind bereits
-	// aus dessen EXIF-Daten befüllt.
-	await shot('02-vorgang-ausgefuellt', page.getByRole('heading', { name: 'Beweisfotos' }));
+	await page.getByLabel('Farbe').blur();
+	// Kernaussage des Bildes: Tatort und Datum des Vorfalls stammen aus den EXIF-Daten des Fotos
+	// (Kompaktzeile „aus Foto“), die Fahrzeugdaten stehen darunter.
+	await shot('02-vorgang-ausgefuellt', page.getByRole('heading', { name: 'Vorfall', exact: true }));
+
+	// Derselbe Stand auf Desktop-Breite: Arbeitsfläche links, Zusammenfassung rechts.
+	await page.setViewportSize({ width: 1440, height: 900 });
+	await page.getByRole('complementary', { name: 'Zusammenfassung' }).waitFor();
+	await shot('04-desktop', undefined, { scale: 'css' });
+	await page.setViewportSize(devices['Pixel 7'].viewport);
 
 	await page.getByRole('button', { name: 'Vorschau' }).first().click();
 	// Der eigentliche Schutz vor dem Adress-Leak: Zeigt die Vorschau nicht die Platzhalter-Adresse,
@@ -208,6 +218,10 @@ const run = async () => {
 	await page.getByRole('button', { name: 'Schließen' }).click();
 
 	await page.getByRole('button', { name: 'Absenden' }).click();
+	const confirmDialog = page.getByRole('dialog', { name: /absenden\?$/ });
+	// Bestätigt nur im Demo-Modus mit der Platzhalter-Adresse; der Versand geht an den Brevo-Mock.
+	await confirmDialog.getByText(PLACEHOLDER_ENV.RECIPIENT_EMAIL_DEMO).waitFor({ timeout: 5000 });
+	await confirmDialog.getByRole('button', { name: 'Jetzt senden' }).click();
 	await page.getByRole('dialog', { name: /erfolgreich versendet/ }).waitFor();
 
 	await page.getByRole('link', { name: 'Zur Historie' }).click();

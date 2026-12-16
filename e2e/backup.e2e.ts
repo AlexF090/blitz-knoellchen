@@ -10,6 +10,7 @@ test('Sicherung wird heruntergeladen und lässt sich in einem neuen Kontext einl
 	await expect(page.getByText('K-AB4711 · Unbekannt · Rot')).toBeVisible();
 
 	// Headless-Chromium bietet kein `navigator.share` für Dateien: Der Download-Fallback greift.
+	await page.getByRole('button', { name: 'Sicherung & Abgleich' }).click();
 	const downloadPromise = page.waitForEvent('download');
 	await page.getByRole('button', { name: 'Sichern', exact: true }).click();
 	const download = await downloadPromise;

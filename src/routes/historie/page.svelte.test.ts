@@ -237,6 +237,151 @@ describe('Historie-Seite', () => {
 		listEntriesMock.mockImplementation(async () => []);
 	});
 
+	it('meldet einen Ladefehler, lässt „Wiederherstellen“ erreichbar und lädt auf Wunsch erneut', async () => {
+		const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+		const { promise: retryResult, resolve: finishRetry } = Promise.withResolvers<HistoryEntry[]>();
+		listEntriesMock.mockRejectedValueOnce(new Error('IndexedDB gesperrt'));
+		listEntriesMock.mockReturnValueOnce(retryResult);
+		const { default: HistoriePage } = await import('./+page.svelte');
+
+		await render(HistoriePage);
+
+		await expect
+			.element(
+				page.getByRole('alert').filter({ hasText: 'Die Historie konnte nicht geladen werden.' })
+			)
+			.toBeInTheDocument();
+		await expect.element(page.getByRole('button', { name: 'Wiederherstellen' })).toBeVisible();
+		expect(consoleError).toHaveBeenCalledWith(
+			'Historie konnte nicht geladen werden',
+			expect.any(Error)
+		);
+
+		const retryButton = page.getByRole('button', { name: 'Erneut versuchen' });
+		await userEvent.click(retryButton);
+
+		await expect.element(retryButton).toHaveAttribute('aria-disabled', 'true');
+		await expect.element(retryButton).toHaveFocus();
+		await expect.element(retryButton).toHaveAccessibleDescription('Historie wird geladen…');
+		await expect.element(page.getByRole('button', { name: 'Wiederherstellen' })).toBeVisible();
+		await expect.element(page.getByText('Noch keine Anzeigen versendet.')).not.toBeInTheDocument();
+
+		finishRetry([makeEntry()]);
+
+		await expect.element(page.getByRole('main')).toHaveFocus();
+		await expect
+			.element(page.getByText('Die Historie konnte nicht geladen werden.'))
+			.not.toBeInTheDocument();
+		await expect.element(page.getByText('K-AB1234 · BMW · Rot')).toBeInTheDocument();
+		consoleError.mockRestore();
+	});
+
+	it('behält Fehlermeldung und Fokus, wenn auch der erneute Versuch scheitert', async () => {
+		const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+		listEntriesMock.mockRejectedValueOnce(new Error('IndexedDB gesperrt'));
+		listEntriesMock.mockRejectedValueOnce(new Error('IndexedDB weiter gesperrt'));
+		const { default: HistoriePage } = await import('./+page.svelte');
+
+		await render(HistoriePage);
+		const failureAlert = page
+			.getByRole('alert')
+			.filter({ hasText: 'Die Historie konnte nicht geladen werden.' });
+		const firstAlertElement = failureAlert.element();
+		const retryButton = page.getByRole('button', { name: 'Erneut versuchen' });
+		await userEvent.click(retryButton);
+
+		await expect.element(retryButton).toHaveAttribute('aria-disabled', 'false');
+		// Neu eingefügt, damit Bildschirmleser den erneuten Fehlschlag ansagen.
+		expect(failureAlert.element()).not.toBe(firstAlertElement);
+		await expect.element(retryButton).toHaveFocus();
+		await expect
+			.element(page.getByText('Die Historie konnte nicht geladen werden.'))
+			.toBeInTheDocument();
+		expect(consoleError).toHaveBeenCalledTimes(2);
+		consoleError.mockRestore();
+	});
+
+	it('nimmt die Fehlermeldung zurück, wenn nach einem Ladefehler ein Import gelingt', async () => {
+		const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+		const imported = makeEntry({ id: 'neu', licensePlate: 'D-EF5678' });
+		listEntriesMock.mockRejectedValueOnce(new Error('IndexedDB gesperrt'));
+		listEntriesMock.mockResolvedValueOnce([]);
+		listEntriesMock.mockResolvedValueOnce([imported]);
+		const { default: HistoriePage } = await import('./+page.svelte');
+		const { serializeBackup } = await import('#lib/backup/backupSchema.ts');
+		const text = await serializeBackup([imported], undefined);
+
+		await render(HistoriePage);
+		await expect
+			.element(page.getByText('Die Historie konnte nicht geladen werden.'))
+			.toBeInTheDocument();
+		await userEvent.upload(
+			page.getByLabelText('Sicherungsdatei auswählen'),
+			new File([text], 'sicherung.json', { type: 'application/json' })
+		);
+
+		await expect.element(page.getByText('D-EF5678 · BMW · Rot')).toBeInTheDocument();
+		await expect
+			.element(page.getByText('Die Historie konnte nicht geladen werden.'))
+			.not.toBeInTheDocument();
+		consoleError.mockRestore();
+	});
+
+	it('übernimmt bei gleichzeitigem erneuten Versuch und Import nur den jüngeren Ladevorgang', async () => {
+		const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+		const imported = makeEntry({ id: 'neu', licensePlate: 'D-EF5678' });
+		const { promise: retryResult, reject: failRetry } = Promise.withResolvers<HistoryEntry[]>();
+		listEntriesMock.mockRejectedValueOnce(new Error('IndexedDB gesperrt'));
+		listEntriesMock.mockReturnValueOnce(retryResult);
+		listEntriesMock.mockResolvedValueOnce([]);
+		listEntriesMock.mockResolvedValueOnce([imported]);
+		const { default: HistoriePage } = await import('./+page.svelte');
+		const { serializeBackup } = await import('#lib/backup/backupSchema.ts');
+		const text = await serializeBackup([imported], undefined);
+
+		await render(HistoriePage);
+		await userEvent.click(page.getByRole('button', { name: 'Erneut versuchen' }));
+		await userEvent.upload(
+			page.getByLabelText('Sicherungsdatei auswählen'),
+			new File([text], 'sicherung.json', { type: 'application/json' })
+		);
+		await expect.element(page.getByText('D-EF5678 · BMW · Rot')).toBeInTheDocument();
+
+		failRetry(new Error('IndexedDB weiter gesperrt'));
+
+		await expect
+			.poll(() => consoleError.mock.calls.map(([message]) => message))
+			.toContain('Überholter Ladevorgang der Historie gescheitert');
+		await expect
+			.element(page.getByText('Die Historie konnte nicht geladen werden.'))
+			.not.toBeInTheDocument();
+		await expect.element(page.getByText('D-EF5678 · BMW · Rot')).toBeInTheDocument();
+		consoleError.mockRestore();
+	});
+
+	it('klappt „Sicherung & Abgleich“ zu, sobald die Historie Einträge hat', async () => {
+		listEntriesMock.mockResolvedValueOnce([makeEntry()]);
+		const { default: HistoriePage } = await import('./+page.svelte');
+
+		await render(HistoriePage);
+
+		await expect
+			.element(page.getByRole('button', { name: 'Sicherung & Abgleich' }))
+			.toHaveAttribute('aria-expanded', 'false');
+		await expect.element(page.getByRole('button', { name: 'Sichern' })).not.toBeInTheDocument();
+	});
+
+	it('zeigt „Sicherung & Abgleich“ ohne Einträge als feste Box ohne Aufklapp-Schalter', async () => {
+		const { default: HistoriePage } = await import('./+page.svelte');
+
+		await render(HistoriePage);
+
+		await expect.element(page.getByRole('button', { name: 'Sichern' })).toBeVisible();
+		await expect
+			.element(page.getByRole('button', { name: 'Sicherung & Abgleich' }))
+			.not.toBeInTheDocument();
+	});
+
 	it('zeigt je Eintrag Bußgeld, Gebühren und Gesamtbetrag und unten die Summe aller Meldungen', async () => {
 		listEntriesMock.mockResolvedValueOnce([
 			makeEntry({ fineEstimate: { min: 70, max: 70 } }),

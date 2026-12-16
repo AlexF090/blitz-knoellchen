@@ -1,31 +1,47 @@
 <script lang="ts">
 	/**
 	 * Der Tatort-Block einer Fahrzeug-Karte: Art der Zeitangabe, Zeitpunkt bzw. Zeitraum und die
-	 * Adresse des Verstoßes.
+	 * Adresse des Verstoßes. Vollständig ausgefüllt startet er zugeklappt als Kompaktzeile; stammen
+	 * Zeitpunkt und Adresse aus dem Foto, steht dort „aus Foto“.
 	 */
+	import { Camera } from '@lucide/svelte';
 	import { applyAddressSuggestion } from '#lib/geocode/applyAddressSuggestion.ts';
 	import { triggerHaptic } from '#lib/haptics/vibrate.ts';
 	import { fieldErrorBase } from '#lib/ui/inputStyles.ts';
-	import type { VehicleEntry, VehicleErrors } from '#lib/validation/formSchema.ts';
+	import type { PhotoEntry, VehicleEntry, VehicleErrors } from '#lib/validation/formSchema.ts';
+	import { decideLocationAutoCollapse, deriveLocationOrigin } from '#lib/report/locationOrigin.ts';
+	import { resolveShownError } from '#lib/validation/fieldStatus.ts';
 	import { validateVehicleFields } from '#lib/validation/formSchema.ts';
-	import { buildLocationSummaryRows } from '#lib/report/vehicleSummary.ts';
+	import { readSubmitAttempt } from '#lib/validation/submitAttempt.ts';
+	import { buildLocationSummary } from '#lib/report/vehicleSummary.ts';
 	import AddressAutocomplete from './AddressAutocomplete.svelte';
 	import CollapsibleFieldset from './CollapsibleFieldset.svelte';
 	import FormField from './FormField.svelte';
 	import SegmentedControl from './SegmentedControl.svelte';
-	import SummaryList from './SummaryList.svelte';
 
 	interface Props {
 		vehicle: VehicleEntry;
 		errors?: VehicleErrors;
 		/** Hinweis, wenn sich der Tatort nicht vollständig aus dem Foto ableiten ließ. */
 		geocodeWarning?: string;
+		/** Erstes zugeordnetes Foto; daraus leitet sich die Herkunft „aus Foto“ ab. */
+		photo?: PhotoEntry;
 	}
 
-	let { vehicle = $bindable(), errors, geocodeWarning }: Props = $props();
+	let { vehicle = $bindable(), errors, geocodeWarning, photo }: Props = $props();
 
 	// Die Regeln stehen nur in `validateVehicleFields`; die Felder lesen daraus ihren Live-Zustand.
 	const liveErrors = $derived(validateVehicleFields(vehicle));
+
+	// Wie bei FormField: Nach dem Absende-Versuch zeigt der Zeitmodus seinen Fehler live.
+	const submitAttempt = readSubmitAttempt();
+	const shownTimeModeError = $derived(
+		resolveShownError({
+			attempted: Boolean(submitAttempt?.attempted),
+			liveError: liveErrors.timeMode,
+			revealedOnBlur: false
+		})
+	);
 
 	const LOCATION_ERROR_FIELDS = [
 		'timeMode',
@@ -36,6 +52,42 @@
 		'locationPostcode',
 		'locationCity'
 	] as const;
+
+	const isLocationComplete = $derived(LOCATION_ERROR_FIELDS.every((field) => !liveErrors[field]));
+	// Nach dem Versuch zeigen alle Felder ihren Live-Fehler; ein zugeklappter Abschnitt öffnet sich
+	// auch dann, wenn der Fehler erst nach dem Versuch entsteht (z. B. Zeitart nach Wechsel der Art).
+	const hasShownLiveError = $derived(Boolean(submitAttempt?.attempted) && !isLocationComplete);
+	const origin = $derived(deriveLocationOrigin(vehicle, photo));
+	const isFromPhoto = $derived(origin.dateTimeFromPhoto && origin.addressFromPhoto);
+	const isCompleteFromPhoto = $derived(isFromPhoto && isLocationComplete && !geocodeWarning);
+
+	// svelte-ignore state_referenced_locally
+	let open = $state(!isLocationComplete);
+	// svelte-ignore state_referenced_locally
+	let wasCompleteFromPhoto = isCompleteFromPhoto;
+	// svelte-ignore state_referenced_locally
+	let mayAutoCollapse = open;
+
+	// Übernimmt das Foto die Angaben erst nach dem Einblenden (EXIF und Geocoding laufen
+	// asynchron), klappt der Block zu — die Kompaktzeile zeigt dann, was übernommen wurde. Nur
+	// einmal: Hat der Nutzer ihn danach geöffnet, klappt er beim Bearbeiten nicht unter der Eingabe
+	// weg, auch wenn die Angaben wieder vollständig sind. Steht der Fokus gerade in einem Feld des
+	// Blocks, bleibt er offen, sonst verschwände das Feld unter der Eingabe.
+	$effect(() => {
+		const now = isCompleteFromPhoto;
+		const decision = decideLocationAutoCollapse({
+			isCompleteFromPhotoNow: now,
+			wasCompleteFromPhoto,
+			mayAutoCollapse,
+			hasFocusInside:
+				document.getElementById(`location-${vehicle.id}`)?.contains(document.activeElement) ?? false
+		});
+		if (decision.collapse) open = false;
+		if (decision.consumeOpportunity) mayAutoCollapse = false;
+		wasCompleteFromPhoto = now;
+	});
+
+	const locationSummary = $derived(buildLocationSummary(vehicle));
 
 	/** Schaltet zwischen Zeitraum (Parkverstoß) und Einzelzeitpunkt (Halteverstoß) um. */
 	const selectTimeMode = (mode: VehicleEntry['timeMode']) => {
@@ -48,15 +100,19 @@
 </script>
 
 <CollapsibleFieldset
+	id="location-{vehicle.id}"
 	legend="Tatort"
 	required
-	hasError={LOCATION_ERROR_FIELDS.some((field) => errors?.[field]) || Boolean(geocodeWarning)}
+	bind:open
+	hasError={LOCATION_ERROR_FIELDS.some((field) => errors?.[field]) ||
+		hasShownLiveError ||
+		Boolean(geocodeWarning)}
 >
 	<!-- Fokussierbar, damit ein Validierungsfehler am Zeitmodus hierher springt. -->
 	<fieldset
 		id="timeMode-{vehicle.id}"
 		tabindex="-1"
-		aria-describedby={errors?.timeMode ? `timeMode-${vehicle.id}-error` : undefined}
+		aria-describedby={shownTimeModeError ? `timeMode-${vehicle.id}-error` : undefined}
 		class="mt-2"
 	>
 		<legend class="text-lg font-medium text-ink">Art der Zeitangabe</legend>
@@ -83,8 +139,8 @@
 				geparkt gewesen sein.
 			</p>
 		{/if}
-		{#if errors?.timeMode}<p id="timeMode-{vehicle.id}-error" role="alert" class={fieldErrorBase}>
-				{errors.timeMode}
+		{#if shownTimeModeError}<p id="timeMode-{vehicle.id}-error" role="alert" class={fieldErrorBase}>
+				{shownTimeModeError}
 			</p>{/if}
 	</fieldset>
 
@@ -127,53 +183,72 @@
 			/>
 		{/if}
 	</div>
-	<div class="mt-2 grid grid-cols-[1fr_7rem] gap-3">
-		<AddressAutocomplete
-			id="locationStreet-{vehicle.id}"
-			label="Straße"
-			required
-			error={errors?.locationStreet}
-			liveError={liveErrors.locationStreet}
-			liveValidation
-			bind:value={vehicle.locationStreet}
-			onSelect={(suggestion) => applyAddressSuggestion(vehicle, suggestion, true)}
-		/>
-		<FormField
-			id="locationHouseNumber-{vehicle.id}"
-			label="Hausnr."
-			liveValidation
-			bind:value={vehicle.locationHouseNumber}
-		/>
-	</div>
-	{#if geocodeWarning}<p role="status" class="mt-1 text-lg text-warning-fg">
-			{geocodeWarning}
-		</p>{/if}
-	<div class="mt-2 grid grid-cols-[7rem_1fr] gap-3">
-		<FormField
-			id="locationPostcode-{vehicle.id}"
-			label="PLZ"
-			required
-			inputmode="numeric"
-			error={errors?.locationPostcode}
-			liveError={liveErrors.locationPostcode}
-			liveValidation
-			bind:value={vehicle.locationPostcode}
-		/>
-		<FormField
-			id="locationCity-{vehicle.id}"
-			label="Ort"
-			required
-			error={errors?.locationCity}
-			liveError={liveErrors.locationCity}
-			liveValidation
-			bind:value={vehicle.locationCity}
-		/>
+	<!-- Ab lg stehen Straße mit Hausnummer und PLZ mit Ort in einer Zeile; der Adress-Hinweis
+	     rückt dann unter beide, mobil steht er wie die Felder dazwischen. -->
+	<div class="lg:grid lg:grid-cols-2 lg:gap-x-4">
+		<div class="mt-2 grid grid-cols-[1fr_7rem] gap-3">
+			<AddressAutocomplete
+				id="locationStreet-{vehicle.id}"
+				label="Straße"
+				required
+				error={errors?.locationStreet}
+				liveError={liveErrors.locationStreet}
+				liveValidation
+				bind:value={vehicle.locationStreet}
+				onSelect={(suggestion) => applyAddressSuggestion(vehicle, suggestion, true)}
+			/>
+			<FormField
+				id="locationHouseNumber-{vehicle.id}"
+				label="Hausnr."
+				liveValidation
+				bind:value={vehicle.locationHouseNumber}
+			/>
+		</div>
+		{#if geocodeWarning}<p
+				role="status"
+				class="mt-1.5 text-base font-medium text-warning-fg lg:order-last lg:col-span-2"
+			>
+				{geocodeWarning}
+			</p>{/if}
+		<div class="mt-2 grid grid-cols-[7rem_1fr] gap-3">
+			<FormField
+				id="locationPostcode-{vehicle.id}"
+				label="PLZ"
+				required
+				inputmode="numeric"
+				error={errors?.locationPostcode}
+				liveError={liveErrors.locationPostcode}
+				liveValidation
+				bind:value={vehicle.locationPostcode}
+			/>
+			<FormField
+				id="locationCity-{vehicle.id}"
+				label="Ort"
+				required
+				error={errors?.locationCity}
+				liveError={liveErrors.locationCity}
+				liveValidation
+				bind:value={vehicle.locationCity}
+			/>
+		</div>
 	</div>
 
 	{#snippet summary()}
-		<SummaryList
-			rows={buildLocationSummaryRows(vehicle)}
-			class="flex flex-col gap-2 py-1 text-lg"
-		/>
+		<div class="flex items-start gap-3">
+			<dl class="min-w-0 flex-1">
+				<dt class="sr-only">{locationSummary.address.label}</dt>
+				<dd class="text-lg text-ink">{locationSummary.address.value}</dd>
+				<dt class="sr-only">{locationSummary.dateTime.label}</dt>
+				<dd class="text-base text-ink-muted">{locationSummary.dateTime.value}</dd>
+			</dl>
+			{#if isFromPhoto}
+				<span
+					class="mt-1 inline-flex shrink-0 items-center gap-1 text-sm font-medium text-ink-muted"
+				>
+					<Camera class="size-3.5 text-primary-600" aria-hidden="true" />
+					aus Foto
+				</span>
+			{/if}
+		</div>
 	{/snippet}
 </CollapsibleFieldset>

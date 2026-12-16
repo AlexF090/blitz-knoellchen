@@ -4,10 +4,12 @@
 	 * Fehlermeldung. Zugeklappt zeigt sie die gewählten Optionen schreibgeschützt. Die Fieldset-Id
 	 * ist fokussierbar, damit nach einem Validierungsfehler dorthin gesprungen wird.
 	 */
+	import type { Snippet } from 'svelte';
 	import type { OptionIconMap } from '#lib/config/optionIcon.ts';
 	import { fieldErrorBase } from '#lib/ui/inputStyles.ts';
 	import { toggleId } from '#lib/validation/toggleId.ts';
 	import Checkbox from './Checkbox.svelte';
+	import FieldError from './FieldError.svelte';
 	import CollapsibleFieldset from './CollapsibleFieldset.svelte';
 	import OptionIcon from './OptionIcon.svelte';
 
@@ -30,10 +32,17 @@
 		error?: string;
 		/** Optionales Orientierungs-Icon je Options-id. */
 		icons?: OptionIconMap;
-		/** Startet zugeklappt, z. B. für selten genutzte Gruppen; aufklappen bleibt möglich. */
+		/**
+		 * Startet zugeklappt, z. B. für selten genutzte Gruppen; aufklappen bleibt möglich. Mit
+		 * bereits gewählten Optionen startet die Gruppe trotzdem offen.
+		 */
 		initiallyCollapsed?: boolean;
 		/** Optionaler Zusatz je Options-id, rechts neben dem Label (z. B. ungefähres Bußgeld). */
 		optionHints?: Record<string, string>;
+		/** Zusätzlicher Inhalt unter den Optionen im selben Abschnitt, z. B. ein Freitextfeld. */
+		footer?: Snippet;
+		/** Fehler im Zusatzinhalt; klappt den Abschnitt ebenso auf wie ein eigener Fehler. */
+		hasFooterError?: boolean;
 	}
 
 	let {
@@ -47,7 +56,9 @@
 		error,
 		icons = {},
 		initiallyCollapsed = false,
-		optionHints = {}
+		optionHints = {},
+		footer,
+		hasFooterError = false
 	}: Props = $props();
 
 	const describedBy = $derived(
@@ -60,6 +71,10 @@
 			.join(' ') || undefined
 	);
 
+	// Eine Gruppe mit Auswahl (z. B. aus einem Entwurf) startet offen, damit ihr Inhalt und ein
+	// zugehöriges Pflichtfeld erreichbar sind.
+	const startsWithSelection = selectedIds.length > 0;
+
 	const selectedOptions = $derived(options.filter((option) => selectedIds.includes(option.id)));
 </script>
 
@@ -68,35 +83,48 @@
 	{required}
 	id={idPrefix}
 	{describedBy}
-	hasError={Boolean(error)}
-	open={!initiallyCollapsed}
+	hasError={Boolean(error) || hasFooterError}
+	open={!initiallyCollapsed || startsWithSelection}
+	flush
 >
-	{#if hint}<p id="{idPrefix}-hint" class="text-base text-ink-muted">{hint}</p>{/if}
-	{#if notice}<p id="{idPrefix}-notice" class="mt-1 text-base text-error-fg">{notice}</p>{/if}
-	<div class="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-2">
+	{#if hint}<p id="{idPrefix}-hint" class="px-4 text-base text-ink-muted">{hint}</p>{/if}
+	{#if notice}<p id="{idPrefix}-notice" class="mt-1 px-4 text-base font-medium text-error-fg">
+			{notice}
+		</p>{/if}
+	<!-- Zeilen wie in iOS-Listen: Icon links, Text und Bußgeld in der Mitte, Markierung rechts. Ab
+	     xl zwei Spalten, zeilenweise gefüllt; die erste Zeile der rechten Spalte braucht dann keine
+	     Haarlinie. -->
+	<div class="mt-2 xl:grid xl:grid-cols-2 xl:[&>:nth-child(2)]:before:hidden">
 		{#each options as option (option.id)}
 			{@const icon = icons[option.id]}
-			<label class="flex cursor-pointer items-center gap-2 py-2.25 text-lg text-ink sm:py-2.5">
-				<Checkbox
-					checked={selectedIds.includes(option.id)}
-					onchange={(event) =>
-						(selectedIds = toggleId(selectedIds, option.id, event.currentTarget.checked))}
-				/>
+			<label
+				class="group-row cursor-pointer py-2.5 text-lg text-ink hover:bg-pressed active:bg-pressed"
+			>
 				{#if icon}<OptionIcon {icon} />{/if}
-				<span class="flex flex-col">
+				<span class="flex min-w-0 flex-1 flex-col">
 					{option.label}
 					{#if optionHints[option.id]}
 						<span class="text-base text-ink-muted">{optionHints[option.id]}</span>
 					{/if}
 				</span>
+				<Checkbox
+					checked={selectedIds.includes(option.id)}
+					onchange={(event) =>
+						(selectedIds = toggleId(selectedIds, option.id, event.currentTarget.checked))}
+				/>
 			</label>
 		{/each}
 	</div>
-	{#if error}<p id="{idPrefix}-error" role="alert" class={fieldErrorBase}>{error}</p>{/if}
+	{#if error}<FieldError
+			id="{idPrefix}-error"
+			message={error}
+			class="px-4 pb-3 {fieldErrorBase}"
+		/>{/if}
+	{@render footer?.()}
 
 	{#snippet summary()}
 		{#if selectedOptions.length > 0}
-			<ul class="flex flex-col gap-2 py-1 text-lg text-ink" aria-label="Ausgewählt">
+			<ul class="flex flex-col gap-2 px-4 pt-1 pb-3 text-lg text-ink" aria-label="Ausgewählt">
 				{#each selectedOptions as option (option.id)}
 					{@const icon = icons[option.id]}
 					<li class="flex items-center gap-2">
@@ -106,7 +134,7 @@
 				{/each}
 			</ul>
 		{:else}
-			<p class="py-1 text-lg text-ink-muted">Keine Auswahl</p>
+			<p class="px-4 pt-1 pb-3 text-lg text-ink-muted">Keine Auswahl</p>
 		{/if}
 	{/snippet}
 </CollapsibleFieldset>

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { prefersReducedMotion, transitionDuration } from './reducedMotion';
+import { prefersReducedMotion, scrollBehavior, transitionDuration } from './reducedMotion';
 
 const originalMatchMedia = window.matchMedia;
 
@@ -32,5 +32,17 @@ describe('transitionDuration', () => {
 	it('gibt 0 zurück, wenn reduzierte Bewegung bevorzugt wird', () => {
 		stubMatchMedia(true);
 		expect(transitionDuration(200)).toBe(0);
+	});
+});
+
+describe('scrollBehavior', () => {
+	it('scrollt weich, wenn Bewegung erlaubt ist', () => {
+		stubMatchMedia(false);
+		expect(scrollBehavior()).toBe('smooth');
+	});
+
+	it('springt sofort, wenn reduzierte Bewegung bevorzugt wird', () => {
+		stubMatchMedia(true);
+		expect(scrollBehavior()).toBe('auto');
 	});
 });

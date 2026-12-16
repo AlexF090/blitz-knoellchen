@@ -42,7 +42,7 @@ const html = `<!doctype html>
 		padding: 0 96px;
 		box-sizing: border-box;
 		background: oklch(100% 0 0);
-		border-bottom: 24px solid oklch(42.99% 0.0572 185.34);
+		border-bottom: 24px solid oklch(41% 0.18 262);
 		font-family: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
 	}
 	.icon svg { display: block; width: 300px; height: 300px; border-radius: 64px; }
@@ -54,13 +54,13 @@ const html = `<!doctype html>
 		letter-spacing: -0.02em;
 	}
 	.wordmark span { display: block; }
-	.ink { color: oklch(25.77% 0.0094 173.48); }
-	.primary { color: oklch(42.99% 0.0572 185.34); }
+	.ink { color: oklch(15% 0 0); }
+	.primary { color: oklch(41% 0.18 262); }
 	.claim {
 		margin: 32px 0 0;
 		font-size: 36px;
 		line-height: 1.3;
-		color: oklch(44% 0.0155 159.5);
+		color: oklch(40% 0.01 260);
 	}
 </style>
 </head>

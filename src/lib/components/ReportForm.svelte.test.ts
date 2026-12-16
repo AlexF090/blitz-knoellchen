@@ -16,6 +16,7 @@ import { fetchAddressSuggestions } from '#lib/geocode/autocompleteClient.ts';
 import { HeicConversionError, createPhotoEntry } from '#lib/photo/createPhotoEntry.ts';
 import { sendVehicleReport } from '#lib/report/sendClient.ts';
 import type { PhotoEntry, VehicleEntry } from '#lib/validation/formSchema.ts';
+import { appMode } from '#lib/appMode.svelte.ts';
 import ReportForm from './ReportForm.svelte';
 
 vi.mock('#lib/history/db.ts', () => ({
@@ -184,7 +185,9 @@ afterEach(async () => {
  * öffnet sie sich nicht; die Prüfung läuft synchron vor `showModal()`.
  */
 const submitForm = async () => {
-	await userEvent.click(page.getByRole('button', { name: 'Absenden' }));
+	// force: Nach einem Absende-Versuch mit fehlenden Angaben trägt „Absenden“ aria-disabled, bleibt
+	// aber bedienbar und löst die Fehlerführung aus; Playwright hielte den Klick sonst zurück.
+	await userEvent.click(page.getByRole('button', { name: 'Absenden' }), { force: true });
 	const confirmDialog = document.getElementById('submit-confirm-dialog-title')?.closest('dialog');
 	if (confirmDialog?.open) {
 		await userEvent.click(page.getByRole('button', { name: 'Jetzt senden' }));
@@ -229,6 +232,9 @@ describe('ReportForm', () => {
 		await expect.element(page.getByRole('button', { name: 'Absenden' })).toBeInTheDocument();
 		uploadPhoto(new File(['x'], 'exif.jpg', { type: 'image/jpeg' }));
 
+		// Vollständig aus dem Foto übernommen, klappt der Tatort zur Kompaktzeile zu.
+		await expect.element(page.getByText('aus Foto')).toBeVisible();
+		await userEvent.click(page.getByRole('button', { name: /^Tatort/ }));
 		await expect.element(page.getByLabelText('Datum')).toHaveValue('2024-05-01');
 		await expect.element(page.getByLabelText('Uhrzeit')).toHaveValue('14:30');
 		await expect
@@ -456,7 +462,7 @@ describe('ReportForm', () => {
 		await expect.element(page.getByLabelText('Kennzeichen')).toHaveValue('K-BB2222');
 	});
 
-	it('setzt das einzige Fahrzeug über den Reset-Dialog zurück', async () => {
+	it('entfernt auch das einzige Fahrzeug und mit ihm die Fotos', async () => {
 		setDefaultMocks();
 		mockDraft({
 			vehicles: [makeVehicle({ id: 'veh-1' })],
@@ -467,10 +473,83 @@ describe('ReportForm', () => {
 		await resumeDraft();
 		await expect.element(page.getByLabelText('Kennzeichen')).toHaveValue('K-AA1111');
 
-		await userEvent.click(page.getByRole('button', { name: 'Vorfall zurücksetzen' }));
+		await userEvent.click(page.getByRole('button', { name: 'Vorfall entfernen' }));
 		await userEvent.click(page.getByRole('button', { name: 'Entfernen', exact: true }));
 
-		await expect.element(page.getByLabelText('Kennzeichen')).toHaveValue('');
+		await expect.element(page.getByLabelText('Kennzeichen')).not.toBeInTheDocument();
+		await expect.element(page.getByRole('heading', { name: 'Vorfall' })).not.toBeInTheDocument();
+		await expect.poll(() => mockedClearDraft.mock.calls.length).toBeGreaterThan(0);
+	});
+
+	it('entfernt mit dem letzten Vorfall auch den Hinweis auf einen fehlgeschlagenen Versand', async () => {
+		setDefaultMocks();
+		mockedGetProfile.mockResolvedValue(validProfile);
+		mockDraft({ vehicles: [makeVehicle({ id: 'veh-1' })], photos: [makePhoto('photo-1')] });
+		mockedSendVehicleReport.mockResolvedValue(false);
+		await renderForm();
+		await resumeDraft();
+		await submitForm();
+		const sendError = page
+			.getByRole('alert')
+			.filter({ hasText: 'Der Versand ist fehlgeschlagen.' });
+		await expect.element(sendError).toBeInTheDocument();
+
+		await userEvent.click(page.getByRole('button', { name: 'Vorfall entfernen' }));
+		await userEvent.click(page.getByRole('button', { name: 'Entfernen', exact: true }));
+
+		await expect.element(sendError).not.toBeInTheDocument();
+	});
+
+	describe('Fokus nach dem Entfernen eines Vorfalls', () => {
+		const removeVehicleAt = async (position: 'first' | 'last') => {
+			const buttons = page.getByRole('button', { name: 'Vorfall entfernen' });
+			await userEvent.click(position === 'first' ? buttons.first() : buttons.last());
+			await userEvent.click(page.getByRole('button', { name: 'Entfernen', exact: true }));
+		};
+		const draftWithTwoIncidents = () =>
+			mockDraft({
+				vehicles: [
+					makeVehicle({ id: 'veh-1' }),
+					makeVehicle({ id: 'veh-2', licensePlate: 'K-BB2222' })
+				],
+				photos: [makePhoto('photo-1')]
+			});
+
+		it('setzt den Fokus nach dem letzten Vorfall auf die Überschrift der Beweisfotos', async () => {
+			setDefaultMocks();
+			mockedGetProfile.mockResolvedValue(validProfile);
+			mockDraft({ vehicles: [makeVehicle({ id: 'veh-1' })], photos: [makePhoto('photo-1')] });
+			await renderForm();
+			await resumeDraft();
+
+			await removeVehicleAt('first');
+
+			await expect.poll(() => document.activeElement?.id).toBe('photo-pool-heading');
+		});
+
+		it('setzt den Fokus nach dem Entfernen eines mittleren Vorfalls auf den nächsten', async () => {
+			setDefaultMocks();
+			mockedGetProfile.mockResolvedValue(validProfile);
+			draftWithTwoIncidents();
+			await renderForm();
+			await resumeDraft();
+
+			await removeVehicleAt('first');
+
+			await expect.poll(() => document.activeElement?.id).toBe('vehicle-block-veh-2');
+		});
+
+		it('setzt den Fokus nach dem Entfernen des letzten Vorfalls der Liste auf den vorherigen', async () => {
+			setDefaultMocks();
+			mockedGetProfile.mockResolvedValue(validProfile);
+			draftWithTwoIncidents();
+			await renderForm();
+			await resumeDraft();
+
+			await removeVehicleAt('last');
+
+			await expect.poll(() => document.activeElement?.id).toBe('vehicle-block-veh-1');
+		});
 	});
 
 	it('sendet ein gültiges Formular ab und zeigt den Erfolgsdialog', async () => {
@@ -752,6 +831,29 @@ describe('ReportForm', () => {
 		expect(mockedClearDraft).toHaveBeenCalled();
 	});
 
+	it('vergisst beim Zurücksetzen den Hinweis zu abgelegten Nicht-Fotos', async () => {
+		setDefaultMocks();
+		mockedGetProfile.mockResolvedValue(validProfile);
+		mockDraft({ vehicles: [makeVehicle({ id: 'veh-1' })], photos: [makePhoto('photo-1')] });
+
+		await renderForm();
+		await resumeDraft();
+		const dataTransfer = new DataTransfer();
+		dataTransfer.items.add(new File(['x'], 'notiz.pdf', { type: 'application/pdf' }));
+		page
+			.getByRole('region', { name: /Beweisfotos/ })
+			.element()
+			.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer }));
+		const notice = page.getByText('Nur Fotos lassen sich hinzufügen.');
+		await expect.element(notice).toBeInTheDocument();
+
+		await userEvent.click(page.getByRole('button', { name: 'Zurücksetzen', exact: true }).first());
+		await userEvent.click(page.getByRole('button', { name: 'Zurücksetzen', exact: true }).last());
+
+		await expect.element(page.getByLabelText('Kennzeichen')).not.toBeInTheDocument();
+		await expect.element(notice).not.toBeInTheDocument();
+	});
+
 	it('BUG-Regressionstest: nach Entfernen eines Fahrzeugs zeigt das verbleibende Fahrzeug weiterhin seinen eigenen Fehler', async () => {
 		setDefaultMocks();
 		mockedGetProfile.mockResolvedValue(validProfile);
@@ -776,7 +878,7 @@ describe('ReportForm', () => {
 		expect(mockedSendVehicleReport).not.toHaveBeenCalled();
 		await expect
 			.poll(() => document.getElementById('licensePlate-veh-b-error')?.textContent)
-			.toBe('Bitte Kennzeichen angeben.');
+			.toContain('Bitte Kennzeichen angeben.');
 
 		// Fahrzeug A entfernen -> Fahrzeug B rückt auf Index 0. Ohne Fix bleibt errors.vehicles
 		// unverändert (index-basiert an der alten Position), Fahrzeug B verliert so fälschlich
@@ -789,7 +891,7 @@ describe('ReportForm', () => {
 		await expect.element(page.getByLabelText('Kennzeichen')).toHaveValue('');
 		await expect
 			.poll(() => document.getElementById('licensePlate-veh-b-error')?.textContent)
-			.toBe('Bitte Kennzeichen angeben.');
+			.toContain('Bitte Kennzeichen angeben.');
 	});
 
 	it('startet trotz Fehler beim Laden von Profil/Entwurf leer statt dauerhaft im Lade-Skeleton', async () => {
@@ -1047,7 +1149,119 @@ describe('ReportForm', () => {
 		expect(Object.keys(snapshot?.ui.geocodeWarnings ?? {})).toEqual([snapshot?.vehicles[0].id]);
 	});
 
-	it('setzt die Fehleranzeige eines zurückgesetzten Fahrzeugs zurück', async () => {
+	it('zeigt einen nach dem Absende-Versuch geleerten Profilpflicht-Wert live und zählt ihn in der Statuszeile', async () => {
+		setDefaultMocks();
+		mockedGetProfile.mockResolvedValue(validProfile);
+		mockDraft({
+			vehicles: [makeVehicle({ id: 'veh-1', licensePlate: '' })],
+			photos: [makePhoto('photo-1')]
+		});
+		const firstNameError = () => document.getElementById('firstName-error');
+		const statusLine = page.getByRole('button', { name: /Zuerst: Vorname ist erforderlich\./ });
+
+		await renderForm();
+		await resumeDraft();
+		await expect.element(page.getByLabelText('Kennzeichen')).toBeInTheDocument();
+		await submitForm();
+		await expect
+			.element(page.getByRole('status').getByText('Bitte Kennzeichen angeben.'))
+			.toBeInTheDocument();
+		await userEvent.click(page.getByRole('button', { name: 'Bearbeiten' }));
+		await expect.element(page.getByLabelText('Vorname')).toHaveValue(validProfile.firstName);
+		expect(firstNameError()).toBeNull();
+
+		await userEvent.fill(page.getByLabelText('Vorname'), '');
+
+		await expect.poll(firstNameError).not.toBeNull();
+		await expect.element(statusLine).toBeInTheDocument();
+
+		await userEvent.fill(page.getByLabelText('Vorname'), 'Erika');
+
+		await expect.poll(firstNameError).toBeNull();
+		await expect.element(statusLine).not.toBeInTheDocument();
+	});
+
+	it('zeigt einen geleerten Profilpflicht-Wert vor dem Absende-Versuch nicht live', async () => {
+		setDefaultMocks();
+		mockedGetProfile.mockResolvedValue(validProfile);
+		mockDraft({ vehicles: [makeVehicle({ id: 'veh-1' })], photos: [makePhoto('photo-1')] });
+
+		await renderForm();
+		await resumeDraft();
+		await userEvent.click(page.getByRole('button', { name: 'Bearbeiten' }));
+		await expect.element(page.getByLabelText('Vorname')).toHaveValue(validProfile.firstName);
+
+		await userEvent.fill(page.getByLabelText('Vorname'), '');
+
+		await expect.poll(() => document.getElementById('firstName-error')).toBeNull();
+	});
+
+	it('kehrt nach dem Entfernen des letzten Vorfalls nach einem Absende-Versuch in den Leerzustand zurück', async () => {
+		setDefaultMocks();
+		mockedGetProfile.mockResolvedValue(validProfile);
+		mockDraft({
+			vehicles: [makeVehicle({ id: 'veh-1', licensePlate: '' })],
+			photos: [makePhoto('photo-1')]
+		});
+
+		await renderForm();
+		await resumeDraft();
+		await expect.element(page.getByLabelText('Kennzeichen')).toBeInTheDocument();
+		await submitForm();
+		await expect
+			.element(page.getByRole('status').getByText('Bitte Kennzeichen angeben.'))
+			.toBeInTheDocument();
+
+		await userEvent.click(page.getByRole('button', { name: 'Vorfall entfernen' }));
+		await userEvent.click(page.getByRole('button', { name: 'Entfernen', exact: true }));
+
+		await expect.element(page.getByLabelText('Kennzeichen')).not.toBeInTheDocument();
+		await expect
+			.element(page.getByRole('status').getByText(/fehlt|fehlen/))
+			.not.toBeInTheDocument();
+		await expect
+			.element(page.getByRole('button', { name: 'Absenden' }))
+			.not.toHaveAttribute('aria-disabled', 'true');
+		await expect.element(page.getByText('Beweisfotos').first()).toBeInTheDocument();
+	});
+
+	it('legt nach dem Entfernen des letzten Vorfalls aus noch verarbeiteten Fotos keinen neuen an', async () => {
+		setDefaultMocks();
+		mockedGetProfile.mockResolvedValue(validProfile);
+		mockDraft({
+			vehicles: [makeVehicle({ id: 'veh-1' })],
+			photos: [makePhoto('photo-1')]
+		});
+		let finishProcessing: (entry: PhotoEntry) => void = () => {};
+		const processing = new Promise<PhotoEntry>((resolve) => {
+			finishProcessing = resolve;
+		});
+		mockedCreatePhotoEntry.mockReturnValue(processing);
+
+		await renderForm();
+		await resumeDraft();
+		await expect.element(page.getByLabelText('Kennzeichen')).toBeInTheDocument();
+		uploadPhoto(new File(['x'], 'slow.jpg', { type: 'image/jpeg' }));
+		await expect.poll(() => mockedCreatePhotoEntry.mock.calls.length).toBe(1);
+
+		await userEvent.click(page.getByRole('button', { name: 'Vorfall entfernen' }));
+		await userEvent.click(page.getByRole('button', { name: 'Entfernen', exact: true }));
+		await expect.element(page.getByLabelText('Kennzeichen')).not.toBeInTheDocument();
+		finishProcessing(makePhoto('late'));
+
+		// Ein zweites Foto läuft erst nach dem verworfenen ersten durch die Warteschlange. Ist sein
+		// Eintrag da, hätte sich ein Eintrag des ersten bereits gezeigt.
+		mockedCreatePhotoEntry.mockResolvedValueOnce(makePhoto('second'));
+		uploadPhoto(new File(['x'], 'second.jpg', { type: 'image/jpeg' }));
+		await expect
+			.element(page.getByRole('button', { name: /Foto second\.jpg vergrößern/ }).first())
+			.toBeInTheDocument();
+		await expect
+			.element(page.getByRole('button', { name: /Foto late\.jpg vergrößern/ }))
+			.not.toBeInTheDocument();
+	});
+
+	it('verwirft die Fehleranzeige eines entfernten Fahrzeugs', async () => {
 		setDefaultMocks();
 		mockedGetProfile.mockResolvedValue(validProfile);
 		mockDraft({
@@ -1062,9 +1276,9 @@ describe('ReportForm', () => {
 		await submitForm();
 		await expect
 			.poll(() => document.getElementById('licensePlate-veh-1-error')?.textContent)
-			.toBe('Bitte Kennzeichen angeben.');
+			.toContain('Bitte Kennzeichen angeben.');
 
-		await userEvent.click(page.getByRole('button', { name: 'Vorfall zurücksetzen' }));
+		await userEvent.click(page.getByRole('button', { name: 'Vorfall entfernen' }));
 		await userEvent.click(page.getByRole('button', { name: 'Entfernen', exact: true }));
 
 		await expect.poll(() => document.getElementById('licensePlate-veh-1-error')).toBeNull();
@@ -1111,6 +1325,272 @@ describe('ReportForm', () => {
 		expect(successDialog.open).toBe(false);
 	});
 
+	it('nennt fehlende Angaben nach einem Absende-Versuch am Feld statt in einer Liste', async () => {
+		setDefaultMocks();
+		mockedGetProfile.mockResolvedValue({ ...validProfile, firstName: '' });
+		mockDraft({ vehicles: [], photos: [] });
+
+		await renderForm();
+		await resumeDraft();
+		await expect.element(page.getByText('Vorname ist erforderlich.')).not.toBeInTheDocument();
+
+		await submitForm();
+
+		const firstNameError = page.getByRole('alert').filter({ hasText: 'Vorname ist erforderlich.' });
+		await expect.element(firstNameError).toHaveAttribute('id', 'firstName-error');
+		await expect.element(firstNameError).toMatchTextContent('erforderlich');
+		await expect
+			.element(page.getByRole('alert', { name: 'Angaben unvollständig' }))
+			.not.toBeInTheDocument();
+	});
+
+	it('verhindert, dass daneben abgelegte Dateien das Formular verlassen, auch beim Entwurfs-Hinweis', async () => {
+		setDefaultMocks();
+		mockedGetProfile.mockResolvedValue(validProfile);
+		mockDraft({ vehicles: [makeVehicle({ id: 'veh-1' })], photos: [makePhoto('photo-1')] });
+
+		await renderForm();
+		await expect.element(page.getByRole('button', { name: 'Fortsetzen' })).toBeInTheDocument();
+		const dataTransfer = new DataTransfer();
+		dataTransfer.items.add(new File(['x'], 'a.jpg', { type: 'image/jpeg' }));
+		const drop = new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer });
+		document.body.dispatchEvent(drop);
+
+		expect(drop.defaultPrevented).toBe(true);
+	});
+
+	it('warnt vor dem ersten Absende-Versuch nicht vor fehlenden Angaben', async () => {
+		setDefaultMocks();
+		mockedGetProfile.mockResolvedValue(validProfile);
+		mockDraft({
+			vehicles: [makeVehicle({ id: 'veh-1', licensePlate: '' })],
+			photos: [makePhoto('photo-1')]
+		});
+
+		await renderForm();
+		await resumeDraft();
+
+		await expect
+			.element(page.getByRole('button', { name: 'Absenden' }))
+			.not.toHaveAttribute('aria-disabled', 'true');
+		await expect
+			.element(page.getByRole('button', { name: /Angabe fehlt/ }))
+			.not.toBeInTheDocument();
+	});
+
+	it('warnt nach abgebrochener Rückfrage sofort vor neuen Lücken', async () => {
+		setDefaultMocks();
+		mockedGetProfile.mockResolvedValue(validProfile);
+		mockDraft({ vehicles: [makeVehicle({ id: 'veh-1' })], photos: [makePhoto('photo-1')] });
+
+		await renderForm();
+		await resumeDraft();
+		await userEvent.click(page.getByRole('button', { name: 'Absenden' }));
+		await userEvent.click(page.getByRole('button', { name: 'Zurück', exact: true }));
+		await userEvent.clear(page.getByLabelText('Kennzeichen'));
+
+		await expect.element(page.getByRole('button', { name: /1 Angabe fehlt/ })).toBeInTheDocument();
+	});
+
+	describe('Feldfehler nach dem Absende-Versuch', () => {
+		const attemptAndCancelConfirmation = async () => {
+			await userEvent.click(page.getByRole('button', { name: 'Absenden' }));
+			await userEvent.click(page.getByRole('button', { name: 'Zurück', exact: true }));
+		};
+		const errorAlert = (message: string) => page.getByRole('alert').filter({ hasText: message });
+
+		it('zeigt eine nach dem Versuch abgewählte Verstoßart als Feldfehler und nimmt ihn zurück', async () => {
+			setDefaultMocks();
+			mockedGetProfile.mockResolvedValue(validProfile);
+			mockDraft({ vehicles: [makeVehicle({ id: 'veh-1' })], photos: [makePhoto('photo-1')] });
+			await renderForm();
+			await resumeDraft();
+			await attemptAndCancelConfirmation();
+			const incidentType = page.getByRole('checkbox', { name: 'Halten/Parken im Halteverbot' });
+			const message = 'Mindestens eine Verstoßart ist erforderlich.';
+
+			await userEvent.click(incidentType);
+			await expect.element(errorAlert(message)).toBeInTheDocument();
+			await expect
+				.element(page.getByRole('button', { name: /1 Angabe fehlt/ }))
+				.toBeInTheDocument();
+
+			await userEvent.click(incidentType);
+			await expect.element(errorAlert(message)).not.toBeInTheDocument();
+		});
+
+		it('zeigt eine nach dem Versuch abgewählte Fotoauswahl als Feldfehler', async () => {
+			setDefaultMocks();
+			mockedGetProfile.mockResolvedValue(validProfile);
+			mockDraft({ vehicles: [makeVehicle({ id: 'veh-1' })], photos: [makePhoto('photo-1')] });
+			await renderForm();
+			await resumeDraft();
+			await attemptAndCancelConfirmation();
+
+			await userEvent.click(page.getByRole('button', { name: 'Foto photo-1.jpg auswählen' }));
+
+			await expect
+				.element(errorAlert('Bitte mindestens ein Foto für dieses Fahrzeug auswählen.'))
+				.toBeInTheDocument();
+		});
+
+		it('zeigt eine nach dem Versuch geleerte Anmerkung zu gefährdeten Personen als Feldfehler', async () => {
+			setDefaultMocks();
+			mockedGetProfile.mockResolvedValue(validProfile);
+			mockDraft({
+				vehicles: [
+					makeVehicle({
+						id: 'veh-1',
+						endangeredPersonIds: ['fussgaenger'],
+						endangeredPersonsNote: 'Kinder mussten ausweichen.'
+					})
+				],
+				photos: [makePhoto('photo-1')]
+			});
+			await renderForm();
+			await resumeDraft();
+			await attemptAndCancelConfirmation();
+
+			await userEvent.clear(page.getByLabelText('Weitere Angaben zu gefährdeten Personen'));
+
+			await expect
+				.element(errorAlert('Bitte beschreibe kurz, wer gefährdet wurde.'))
+				.toBeInTheDocument();
+		});
+
+		it('zeigt bei einem nach dem Versuch hinzugekommenen Vorfall keine Feldfehler', async () => {
+			setDefaultMocks();
+			mockedGetProfile.mockResolvedValue(validProfile);
+			mockDraft({ vehicles: [makeVehicle({ id: 'veh-1' })], photos: [makePhoto('photo-1')] });
+			await renderForm();
+			await resumeDraft();
+			await attemptAndCancelConfirmation();
+
+			await userEvent.click(page.getByRole('button', { name: '+ Weiteres Fahrzeug hinzufügen' }));
+			await expect.element(page.getByRole('heading', { name: 'Vorfall 2' })).toBeInTheDocument();
+
+			await expect
+				.element(errorAlert('Mindestens eine Verstoßart ist erforderlich.'))
+				.not.toBeInTheDocument();
+			await expect
+				.element(errorAlert('Bitte mindestens ein Foto für dieses Fahrzeug auswählen.'))
+				.not.toBeInTheDocument();
+		});
+	});
+
+	it('warnt bei einem nach dem Absende-Versuch hinzugekommenen Vorfall erst beim nächsten Versuch', async () => {
+		await page.viewport(1280, 900);
+		setDefaultMocks();
+		mockedGetProfile.mockResolvedValue(validProfile);
+		mockDraft({
+			vehicles: [makeVehicle({ id: 'veh-1', licensePlate: '' })],
+			photos: [makePhoto('photo-1')]
+		});
+
+		await renderForm();
+		await resumeDraft();
+		await submitForm();
+		await expect.element(page.getByRole('button', { name: /1 Angabe fehlt/ })).toBeInTheDocument();
+
+		await userEvent.click(page.getByRole('button', { name: '+ Weiteres Fahrzeug hinzufügen' }));
+		const overview = page.getByRole('region', { name: 'Vorfälle' });
+		await expect.element(overview.getByRole('button', { name: /Vorfall 2/ })).toBeInTheDocument();
+		await expect.element(page.getByRole('button', { name: /1 Angabe fehlt/ })).toBeInTheDocument();
+		await expect
+			.element(overview.getByRole('button', { name: /Vorfall 2/ }))
+			.not.toMatchTextContent(/fehl/);
+
+		await submitForm();
+		await expect
+			.element(overview.getByRole('button', { name: /Vorfall 2/ }))
+			.toMatchTextContent(/fehl/);
+	});
+
+	it('markiert beim Sprung in einen zugeklappten Abschnitt keinen später hinzugekommenen Vorfall', async () => {
+		setDefaultMocks();
+		mockedGetProfile.mockResolvedValue(validProfile);
+		mockDraft({
+			vehicles: [makeVehicle({ id: 'veh-1', licensePlate: '' })],
+			photos: [makePhoto('photo-1')]
+		});
+
+		await renderForm();
+		await resumeDraft();
+		await submitForm();
+		await userEvent.click(page.getByRole('button', { name: '+ Weiteres Fahrzeug hinzufügen' }));
+		const blocks = () => [...document.querySelectorAll('[id^="vehicle-block-"]')];
+		await expect.poll(() => blocks().length).toBe(2);
+
+		await userEvent.click(
+			page.getByRole('button', { name: /^Fahrzeug\b/, expanded: true }).first()
+		);
+		await userEvent.click(page.getByRole('button', { name: /1 Angabe fehlt/ }));
+		await expect.poll(() => document.activeElement?.id).toBe('licensePlate-veh-1');
+
+		expect(blocks()[1].querySelectorAll('[aria-invalid="true"]')).toHaveLength(0);
+	});
+
+	it('startet nach vollständigem Versand ohne Warnungen', async () => {
+		setDefaultMocks();
+		mockedGetProfile.mockResolvedValue(validProfile);
+		mockDraft({ vehicles: [makeVehicle({ id: 'veh-1' })], photos: [makePhoto('photo-1')] });
+
+		await renderForm();
+		await resumeDraft();
+		await submitForm();
+		await expect
+			.element(page.getByRole('dialog', { name: 'Anzeige erfolgreich versendet' }))
+			.toBeInTheDocument();
+
+		await expect
+			.element(page.getByRole('button', { name: /Angabe fehlt|Angaben fehlen/ }))
+			.not.toBeInTheDocument();
+		await expect
+			.element(page.getByRole('button', { name: 'Absenden' }))
+			.not.toHaveAttribute('aria-disabled', 'true');
+	});
+
+	it('zeigt nach dem Absende-Versuch die Zahl fehlender Angaben und springt zur ersten', async () => {
+		setDefaultMocks();
+		mockedGetProfile.mockResolvedValue(validProfile);
+		mockDraft({
+			vehicles: [makeVehicle({ id: 'veh-1', licensePlate: '' })],
+			photos: [makePhoto('photo-1')]
+		});
+
+		await renderForm();
+		await resumeDraft();
+		await submitForm();
+
+		const status = page.getByRole('button', { name: /1 Angabe fehlt/ });
+		await expect.element(status).toBeInTheDocument();
+		await expect
+			.element(page.getByRole('button', { name: 'Absenden' }))
+			.toHaveAttribute('aria-disabled', 'true');
+		await userEvent.click(status);
+		await expect.poll(() => document.activeElement?.id).toBe('licensePlate-veh-1');
+	});
+
+	it('klappt einen zugeklappten Abschnitt auf, wenn die Aktionsleiste zu seinem Feld springt', async () => {
+		setDefaultMocks();
+		mockedGetProfile.mockResolvedValue(validProfile);
+		mockDraft({
+			vehicles: [makeVehicle({ id: 'veh-1', licensePlate: '' })],
+			photos: [makePhoto('photo-1')]
+		});
+
+		await renderForm();
+		await resumeDraft();
+		await submitForm();
+
+		const vehicleSection = page.getByRole('button', { name: /^Fahrzeug\b/, expanded: true });
+		await userEvent.click(vehicleSection);
+		await expect.element(page.getByLabelText('Kennzeichen')).not.toBeInTheDocument();
+
+		await userEvent.click(page.getByRole('button', { name: /1 Angabe fehlt/ }));
+		await expect.poll(() => document.activeElement?.id).toBe('licensePlate-veh-1');
+	});
+
 	it('scrollt zum Foto-Bereich, wenn beim Absenden kein Foto vorhanden ist', async () => {
 		setDefaultMocks();
 		mockedGetProfile.mockResolvedValue(validProfile);
@@ -1123,7 +1603,11 @@ describe('ReportForm', () => {
 		await submitForm();
 
 		await expect
-			.element(page.getByText('Mindestens ein Foto ist erforderlich.', { exact: true }))
+			.element(
+				page
+					.getByRole('region', { name: /Beweisfotos/ })
+					.getByText('Mindestens ein Foto ist erforderlich.', { exact: true })
+			)
 			.toBeInTheDocument();
 		expect(mockedSendVehicleReport).not.toHaveBeenCalled();
 	});
@@ -1165,7 +1649,11 @@ describe('ReportForm', () => {
 		// Fehlermeldung wird als eigenständiges <p role="alert"> ohne id gerendert (kein
 		// FormField), daher wird hier über die Rolle statt über eine id gesucht.
 		await expect
-			.element(page.getByRole('alert').getByText('Mindestens eine Verstoßart ist erforderlich.'))
+			.element(
+				page
+					.getByRole('group', { name: /Verstöße/ })
+					.getByText('Mindestens eine Verstoßart ist erforderlich.')
+			)
 			.toBeInTheDocument();
 	});
 
@@ -1682,7 +2170,9 @@ describe('ReportForm', () => {
 
 			await renderForm();
 
-			await expect.element(page.getByRole('button', { name: 'Absenden' })).toBeDisabled();
+			await expect
+				.element(page.getByRole('button', { name: 'Absenden' }))
+				.toHaveAttribute('aria-disabled', 'true');
 			await expect
 				.element(page.getByRole('button', { name: 'Zurücksetzen', exact: true }))
 				.toBeDisabled();
@@ -1745,9 +2235,7 @@ describe('ReportForm', () => {
 			await expect
 				.element(page.getByRole('region', { name: 'Entwurf fortsetzen?' }))
 				.not.toBeInTheDocument();
-			await expect
-				.element(page.getByRole('button', { name: '+ Weiteres Fahrzeug hinzufügen' }))
-				.toBeInTheDocument();
+			await expect.element(page.getByRole('region', { name: /Beweisfotos/ })).toBeInTheDocument();
 			await expect.element(page.getByLabelText('Kennzeichen')).not.toBeInTheDocument();
 			expect(mockedClearDraft).toHaveBeenCalled();
 			expect(mockedSaveDraft).not.toHaveBeenCalled();
@@ -1765,9 +2253,7 @@ describe('ReportForm', () => {
 				await userEvent.click(page.getByRole('button', { name: 'Verwerfen' }));
 				await userEvent.click(page.getByRole('button', { name: 'Verwerfen' }).last());
 
-				await expect
-					.element(page.getByRole('button', { name: '+ Weiteres Fahrzeug hinzufügen' }))
-					.toBeInTheDocument();
+				await expect.element(page.getByRole('region', { name: /Beweisfotos/ })).toBeInTheDocument();
 				expect(logError).toHaveBeenCalledWith(
 					'Fehler beim Löschen des Entwurfs:',
 					expect.any(Error)
@@ -1920,5 +2406,106 @@ describe('ReportForm – Verpixeln', () => {
 			[saved.photos[0].id],
 			[saved.photos[0].id]
 		]);
+	});
+
+	describe('auf Desktop', () => {
+		afterEach(async () => {
+			await page.viewport(414, 896);
+			appMode.reset();
+			sessionStorage.clear();
+		});
+
+		const summary = () => page.getByRole('complementary', { name: 'Zusammenfassung' });
+
+		const renderTwoVehicles = async () => {
+			await page.viewport(1280, 900);
+			setDefaultMocks();
+			mockedGetProfile.mockResolvedValue(validProfile);
+			mockDraft({
+				vehicles: [makeVehicle(), makeVehicle({ id: 'veh-2', licensePlate: '' })],
+				photos: [makePhoto('photo-1')]
+			});
+			await renderForm();
+			await resumeDraft();
+		};
+
+		it('zeigt die Vorfälle mit ihrem Stand, fehlende Angaben erst nach dem Absende-Versuch', async () => {
+			await renderTwoVehicles();
+
+			const overview = page.getByRole('region', { name: 'Vorfälle' });
+			const secondVehicle = overview.getByRole('button', { name: /Vorfall 2/ });
+			await expect
+				.element(overview.getByRole('button', { name: /Vorfall 1/ }))
+				.toMatchTextContent(/K-AA1111.*vollständig/);
+			await expect.element(secondVehicle).toMatchTextContent(/ohne Kennzeichen/);
+			await expect.element(secondVehicle).not.toMatchTextContent(/fehlt/);
+
+			await submitForm();
+			await expect.element(secondVehicle).toMatchTextContent(/ohne Kennzeichen.*fehlt/);
+		});
+
+		it('führt aus der Übersicht vor dem Absende-Versuch nur zum Vorfall', async () => {
+			await renderTwoVehicles();
+			const overview = page.getByRole('region', { name: 'Vorfälle' });
+
+			await userEvent.click(overview.getByRole('button', { name: /Vorfall 2/ }));
+			expect(document.activeElement?.id).toBe('vehicle-block-veh-2');
+		});
+
+		it('springt aus der Übersicht zur ersten fehlenden Angabe oder zum Vorfall', async () => {
+			await renderTwoVehicles();
+			await submitForm();
+			const overview = page.getByRole('region', { name: 'Vorfälle' });
+
+			await userEvent.click(overview.getByRole('button', { name: /Vorfall 2/ }));
+			await expect.element(page.getByLabelText('Kennzeichen').nth(1)).toHaveFocus();
+
+			await userEvent.click(overview.getByRole('button', { name: /Vorfall 1/ }));
+			expect(document.activeElement?.id).toBe('vehicle-block-veh-1');
+		});
+
+		it('legt die Aktionen in die Zusammenfassung statt über den Seitenrand', async () => {
+			await renderTwoVehicles();
+
+			const submit = summary().getByRole('button', { name: 'Absenden' });
+			await expect.element(submit).toBeVisible();
+			expect(submit.element().closest('.fixed')).toBeNull();
+			expect(document.documentElement.style.getPropertyValue('--bar-height')).toBe('0px');
+		});
+
+		it('zeigt das gespeicherte Profil in der Zusammenfassung und bearbeitet es in der Arbeitsspalte', async () => {
+			await renderTwoVehicles();
+
+			const editButton = summary().getByRole('button', { name: 'Bearbeiten' });
+			await expect.element(editButton).toBeInTheDocument();
+			await userEvent.click(editButton);
+
+			const firstName = page.getByLabelText('Vorname');
+			await expect.element(firstName).toHaveFocus();
+			expect(firstName.element().closest('aside')).toBeNull();
+
+			await userEvent.click(page.getByRole('button', { name: 'Speichern' }));
+			await expect.element(summary().getByRole('button', { name: 'Bearbeiten' })).toHaveFocus();
+		});
+
+		it('erklärt ohne Vorfälle, woher sie kommen', async () => {
+			await page.viewport(1280, 900);
+			setDefaultMocks();
+			mockedGetProfile.mockResolvedValue(validProfile);
+			await renderForm();
+
+			await expect
+				.element(summary().getByText('Noch keine – sie entstehen aus den Fotos.'))
+				.toBeInTheDocument();
+		});
+
+		it('weist nur im Demo-Modus auf die Test-Adresse hin', async () => {
+			await renderTwoVehicles();
+			const demoNote = summary().getByText(/nur an eine Test-Adresse/);
+			await expect.element(demoNote).not.toBeInTheDocument();
+
+			appMode.set('demo');
+			await expect.element(demoNote).toBeInTheDocument();
+		});
 	});
 });

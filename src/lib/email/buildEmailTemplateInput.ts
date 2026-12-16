@@ -6,7 +6,10 @@ import {
 } from '#lib/config/impactOptions.ts';
 import type { PreviousReport } from '#lib/history/previousReport.ts';
 import { applyTimeModeWording } from '#lib/email/timeModeWording.ts';
-import { normalizeLicensePlate } from '#lib/validation/formSchema.ts';
+import {
+	effectiveEndangeredPersonsNote,
+	normalizeLicensePlate
+} from '#lib/validation/formSchema.ts';
 import type { ProfileFields, VehicleEntry } from '#lib/validation/formSchema.ts';
 
 /** Bausteine einer Anzeige: Melderprofil, Fahrzeug und dessen Position in der Gesamtmeldung. */
@@ -66,7 +69,7 @@ export const buildEmailTemplateInput = (
 		ENDANGERED_PERSON_OPTIONS,
 		opts.vehicle.endangeredPersonIds
 	).map((option) => option.emailText),
-	endangeredPersonsNote: opts.vehicle.endangeredPersonsNote,
+	endangeredPersonsNote: effectiveEndangeredPersonsNote(opts.vehicle),
 	previousReports: opts.previousReports,
 	photoCount: opts.photoCount,
 	vehicleIndex: opts.vehicleIndex,

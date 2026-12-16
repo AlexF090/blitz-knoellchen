@@ -137,9 +137,10 @@ describe('POST /api/send', () => {
 			const fetchMock = vi.fn();
 			vi.stubGlobal('fetch', fetchMock);
 
-			const response = await POST(
-				buildEvent(buildFormData({ [field]: 'a'.repeat(2001) })) as never
-			);
+			const formData = buildFormData({ [field]: 'a'.repeat(2001) });
+			// Die Beschreibung gefährdeter Personen zählt nur mit gewählter Personengruppe.
+			formData.append('endangeredPersonIds', 'fussgaenger');
+			const response = await POST(buildEvent(formData) as never);
 
 			expect(response.status).toBe(400);
 			const body = await response.json();
@@ -147,6 +148,39 @@ describe('POST /api/send', () => {
 			expect(fetchMock).not.toHaveBeenCalled();
 		}
 	);
+
+	it('liefert 400, wenn Personengruppen ohne Beschreibung kommen', async () => {
+		const fetchMock = vi.fn();
+		vi.stubGlobal('fetch', fetchMock);
+		const formData = buildFormData();
+		formData.append('endangeredPersonIds', 'fussgaenger');
+
+		const response = await POST(buildEvent(formData) as never);
+
+		expect(response.status).toBe(400);
+		const body = await response.json();
+		expect(body.errors.vehicles[0].endangeredPersonsNote).toBe(
+			'Bitte beschreibe kurz, wer gefährdet wurde.'
+		);
+		expect(fetchMock).not.toHaveBeenCalled();
+	});
+
+	it('übernimmt eine Beschreibung ohne Personengruppe nicht in den E-Mail-Text', async () => {
+		const fetchMock = vi.fn(async (url: string, init: RequestInit) => {
+			void url;
+			void init;
+			return new Response(null, { status: 201 });
+		});
+		vi.stubGlobal('fetch', fetchMock);
+
+		const response = await POST(
+			buildEvent(buildFormData({ endangeredPersonsNote: 'Stehengebliebener Text' })) as never
+		);
+
+		expect(response.status).toBe(200);
+		const payload = JSON.parse(fetchMock.mock.calls[0][1].body as string);
+		expect(payload.textContent).not.toContain('Stehengebliebener Text');
+	});
 
 	it('übernimmt Behinderung, gefährdete Personen und Notiz in den E-Mail-Text', async () => {
 		const fetchMock = vi.fn(async (url: string, init: RequestInit) => {

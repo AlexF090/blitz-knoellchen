@@ -164,7 +164,7 @@
 						id={listboxId}
 						role="listbox"
 						in:fly={{ y: -4, duration: transitionDuration(150) }}
-						class="absolute z-10 mt-1 w-full rounded-control border border-border bg-surface shadow-card"
+						class="absolute z-10 mt-1 w-full rounded-control border border-border bg-surface shadow-overlay"
 					>
 						{#each suggestions as suggestion, index (suggestion.label + index)}
 							<li
@@ -187,7 +187,7 @@
 		{/snippet}
 		{#snippet after()}
 			{#if searchFailed}
-				<p role="status" class="mt-1 text-lg text-warning-fg">
+				<p role="status" class="mt-1.5 text-base font-medium text-warning-fg">
 					Adressvorschläge aktuell nicht verfügbar — bitte manuell eingeben.
 				</p>
 			{/if}

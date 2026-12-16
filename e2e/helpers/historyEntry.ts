@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { chooseAppMode } from './appMode';
 import { expect } from '../fixtures';
 import { submitReport } from './submitReport';
+import { expandLocationSection } from './locationSection';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const FIXTURE = path.join(__dirname, '../fixtures/photo-with-gps.jpg');
@@ -40,6 +41,7 @@ export const createHistoryEntry = async (
 	}
 
 	await page.locator('#photo-pool-input').setInputFiles(FIXTURE);
+	await expandLocationSection(page);
 	await expect(page.locator('[id^="locationStreet-"]')).toHaveValue('Domkloster');
 
 	await page.getByLabel('Halten/Parken auf dem Gehweg').check();

@@ -2,9 +2,9 @@ import { describe, expect, it } from 'vitest';
 import {
 	fieldErrorBase,
 	inputBase,
+	inputCompact,
 	inputStatus,
 	labelBase,
-	requiredMark,
 	selectBase
 } from './inputStyles';
 
@@ -13,13 +13,15 @@ describe('inputStyles', () => {
 		expect(labelBase).toContain('text-ink');
 	});
 
-	it('requiredMark nutzt die Fehlerfarbe', () => {
-		expect(requiredMark).toBe('text-error-fg');
+	it('inputBase definiert Rahmen, volle Breite und mindestens 48 px Höhe', () => {
+		expect(inputBase).toContain('border-control');
+		expect(inputBase).toContain('w-full');
+		expect(inputBase).toContain('min-h-12');
 	});
 
-	it('inputBase definiert Rahmen und volle Breite', () => {
-		expect(inputBase).toContain('border');
-		expect(inputBase).toContain('w-full');
+	it('inputCompact setzt nur ein schmales horizontales Padding', () => {
+		expect(inputCompact).toContain('px-1.5');
+		expect(inputCompact).not.toMatch(/\b(pl|pr|px)-(3|10)\b/);
 	});
 
 	it('inputBase und selectBase reservieren rechts Platz für den Haken', () => {

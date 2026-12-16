@@ -24,7 +24,8 @@
 	} from '#lib/history/db.ts';
 	import { createPreviousReportFinder } from '#lib/history/findPreviousReports.ts';
 	import { createDraftAutosave, DRAFT_AUTOSAVE_DELAY_MS } from '#lib/history/draftAutosave.ts';
-	import { transitionDuration } from '#lib/motion/reducedMotion.ts';
+	import { scrollBehavior, transitionDuration } from '#lib/motion/reducedMotion.ts';
+	import { INSTALL_BANNER_TRANSITION_MS } from '#lib/pwa/installBannerSpace.ts';
 	import { decideAutoAssignment } from '#lib/photo/autoAssign.ts';
 	import { discardPhotoOriginals, photoIdsToDiscardAfterSend } from '#lib/photo/photoOriginal.ts';
 	import { createPhotoEntry } from '#lib/photo/createPhotoEntry.ts';
@@ -36,12 +37,26 @@
 	import { submitVehicleReports } from '#lib/report/submitVehicleReports.ts';
 	import {
 		buttonDestructive,
-		buttonDestructiveSecondary,
 		buttonPrimary,
-		buttonSecondary
+		buttonSecondary,
+		buttonTextDestructive,
+		rowAction
 	} from '#lib/ui/buttonStyles.ts';
 	import { createEmptyForm, createEmptyVehicle } from '#lib/validation/emptyForm.ts';
-	import { findFirstErrorTarget } from '#lib/validation/fieldOrder.ts';
+	import {
+		findFirstErrorTarget,
+		vehicleBlockElementId,
+		type ErrorTarget
+	} from '#lib/validation/fieldOrder.ts';
+	import {
+		formatMissingCount,
+		keepCheckedVehicleErrors,
+		listFormIssues,
+		listVehicleOverview,
+		selectCheckedIssues,
+		type VehicleOverviewEntry
+	} from '#lib/validation/missingFields.ts';
+	import { ChevronRight, TriangleAlert } from '@lucide/svelte';
 	import {
 		isFormValid,
 		MAX_PHOTOS_PER_VEHICLE,
@@ -53,6 +68,9 @@
 		type VehicleEntry
 	} from '#lib/validation/formSchema.ts';
 	import { tick } from 'svelte';
+	import { provideErrorReveal } from '#lib/validation/errorReveal.ts';
+	import { provideSubmitAttempt } from '#lib/validation/submitAttempt.ts';
+	import { MediaQuery } from 'svelte/reactivity';
 	import { fly } from 'svelte/transition';
 	import ConfirmDialog from './ConfirmDialog.svelte';
 	import FineBreakdown from './FineBreakdown.svelte';
@@ -61,6 +79,7 @@
 	import PhotoPool from './PhotoPool.svelte';
 	import ProfileCard from './ProfileCard.svelte';
 	import VehicleBlock from './VehicleBlock.svelte';
+	import VehicleOverview from './VehicleOverview.svelte';
 
 	interface Props {
 		demoRecipientEmail: string;
@@ -83,6 +102,7 @@
 	const vehicleFineEstimates = $derived(
 		form.vehicles.map((vehicle) => estimateFees(estimateVehicleFine(vehicle, city.incidentTypes)))
 	);
+	const vehicleIds = $derived(form.vehicles.map((vehicle) => vehicle.id));
 	let errors = $state<FormErrors>({});
 	let photosCardElement = $state<HTMLDivElement | undefined>(undefined);
 	let photoProgress = $state<PhotoQueueProgress | null>(null);
@@ -91,10 +111,17 @@
 	/** Bricht die laufende Foto-Verarbeitung ab, sobald das Formular zurückgesetzt wird. */
 	let photoQueueAbort: AbortController | undefined;
 	/**
-	 * Gilt für den aktuellen Formularstand: Zurücksetzen und Verlassen der Seite brechen ihn ab,
-	 * damit eine noch laufende Adresssuche nichts mehr in das Formular schreibt.
+	 * Gilt für die aktuelle Meldung: Eine neue Meldung (`startNewReport`: Zurücksetzen, Entfernen des
+	 * letzten Vorfalls, vollständiger Versand) und das Verlassen der Seite brechen ihn ab, damit eine
+	 * noch laufende Adresssuche nichts mehr in das Formular schreibt.
 	 */
 	let formSessionAbort = new AbortController();
+	/**
+	 * Zählt neu begonnene Meldungen (`startNewReport`: Zurücksetzen, Entfernen des letzten
+	 * Vorfalls, vollständiger Versand). Der Foto-Bereich wird damit neu aufgebaut und vergisst
+	 * Hinweise der vorigen Meldung.
+	 */
+	let formSessionCount = $state(0);
 	/** Fahrzeug-ids mit laufender Adresssuche; verhindert parallele Suchen für dieselbe Karte. */
 	// Bewusst nicht reaktiv: Nur die Suche selbst liest den Wert, keine Anzeige hängt daran.
 	// eslint-disable-next-line svelte/prefer-svelte-reactivity
@@ -129,6 +156,68 @@
 		}
 		if (photoProcessing) return 'Fotos werden noch verarbeitet …';
 		return null;
+	});
+
+	/** Absenden löst gerade nichts aus: Formular lädt, Entwurf offen, Versand oder Fotos laufen. */
+	const isSubmitBlocked = $derived(
+		!formReady || draftStatus === 'pending' || submitting || photoProcessing
+	);
+
+	/** Live-Prüfung des Formulars; Grundlage für Statuszeile und Vorfall-Übersicht. */
+	const liveErrors = $derived(formReady ? validateReportForm(form) : undefined);
+	/** Alle fehlenden Angaben, live; Grundlage für die Statuszeile. */
+	const formIssues = $derived(liveErrors ? listFormIssues(liveErrors, vehicleIds) : []);
+	/**
+	 * Vorfälle, die beim letzten Absende-Versuch schon bestanden; `null`, solange es keinen Versuch
+	 * gab. Erst danach erscheint die Statuszeile.
+	 */
+	let checkedVehicleIds = $state<ReadonlySet<string> | null>(null);
+	/**
+	 * Fehlende Angaben, wie sie Statuszeile und Absende-Knopf zeigen: Vor dem ersten
+	 * Absende-Versuch keine, damit ein frisches Formular nicht schon mit Warnungen startet; danach
+	 * live, außer für Vorfälle, die erst nach dem Versuch entstanden sind.
+	 */
+	const shownIssues = $derived(
+		checkedVehicleIds ? selectCheckedIssues(formIssues, checkedVehicleIds) : []
+	);
+
+	// Profilfelder zeigen ihre Fehler nach dem ersten Absende-Versuch live; Vorfälle überschreiben
+	// das für ihre eigenen Felder mit ihrem Stand.
+	provideSubmitAttempt({
+		get attempted() {
+			return checkedVehicleIds !== null;
+		}
+	});
+
+	let errorRevealCount = $state(0);
+	provideErrorReveal({
+		get requestCount() {
+			return errorRevealCount;
+		}
+	});
+
+	/** Stand je Vorfall für die Übersicht in der Desktop-Zusammenfassung. */
+	const vehicleOverview = $derived(
+		liveErrors ? listVehicleOverview(liveErrors, form.vehicles, checkedVehicleIds ?? new Set()) : []
+	);
+
+	// Entspricht dem Tailwind-Breakpoint `lg`: Ab dort steht neben der Arbeitsspalte eine
+	// Zusammenfassung mit Absender, Übersicht und Aktionen. Es wird immer nur eine Anordnung
+	// gerendert, damit jedes Element einmal im DOM steht und die Tab-Reihenfolge der sichtbaren folgt.
+	const isDesktop = new MediaQuery('min-width: 64rem');
+
+	// Die fixierte Aktionsleiste meldet ihre Höhe an die Seite: body-Padding hält Inhalt und Footer
+	// darüber frei, scroll-padding-bottom hält fokussierte Felder sichtbar (beides layout.css). In
+	// der Zusammenfassung brauchen die Aktionen keinen Platz am Seitenende.
+	let actionBarHeight = $state(0);
+	// In der Zusammenfassung kleben die Aktionen an deren unterem Rand, damit „Absenden“ auch bei
+	// vielen Vorfällen sichtbar bleibt; scroll-padding in gleicher Höhe hält fokussierte Zeilen der
+	// Zusammenfassung darüber sichtbar.
+	let summaryActionsHeight = $state(0);
+	$effect(() => {
+		const height = isDesktop.current ? 0 : actionBarHeight;
+		document.documentElement.style.setProperty('--bar-height', `${height}px`);
+		return () => document.documentElement.style.removeProperty('--bar-height');
 	});
 
 	/** Bisher gesendete Anzeigen, einmal geladen, um frühere Meldungen zum Fahrzeug zu finden. */
@@ -502,24 +591,50 @@
 		form.vehicles = [...form.vehicles, entry];
 		await tick();
 		document
-			.getElementById(`vehicle-block-${entry.id}`)
-			?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+			.getElementById(vehicleBlockElementId(entry.id))
+			?.scrollIntoView({ behavior: scrollBehavior(), block: 'start' });
 	};
 
 	/** Verwirft die Zuklapp-Zustände von Karten, die es nicht mehr gibt. */
 	const pruneCollapsedVehicles = () => {
-		const vehicleIds = new Set(form.vehicles.map((vehicle) => vehicle.id));
 		collapsedVehicles = Object.fromEntries(
-			Object.entries(collapsedVehicles).filter(([vehicleId]) => vehicleIds.has(vehicleId))
+			Object.entries(collapsedVehicles).filter(([vehicleId]) => vehicleIds.includes(vehicleId))
 		);
 	};
 
-	/** Entfernt eine Fahrzeug-Karte; die letzte verbleibende bleibt bestehen. */
-	const removeVehicle = (id: string) => {
-		if (form.vehicles.length <= 1) return;
+	/**
+	 * Beginnt eine neue Meldung: Laufende Foto-Verarbeitung und Adresssuchen enden, Fehler und
+	 * Absende-Versuch sind vergessen und der Foto-Bereich wird neu aufgebaut. Formularfelder, Profil
+	 * und Entwurf bleiben Sache des Aufrufers.
+	 */
+	const startNewReport = () => {
+		photoQueueAbort?.abort();
+		formSessionAbort.abort();
+		formSessionAbort = new AbortController();
+		formSessionCount += 1;
+		vehiclesResolvingAddress.clear();
+		errors = {};
+		checkedVehicleIds = null;
+		photoProcessingError = null;
+		photoProgress = null;
+	};
+
+	/**
+	 * Entfernt eine Fahrzeug-Karte. Mit der letzten verschwinden auch die Fotos und ein
+	 * Versandfehler: Vorfälle entstehen aus Fotos, und ohne Vorfall hätten beide kein Ziel mehr.
+	 * Der Fokus geht danach auf die Fotos (letzter Vorfall) oder auf den Nachbarn der Karte.
+	 */
+	const removeVehicle = async (id: string) => {
 		const removedIndex = form.vehicles.findIndex((vehicle) => vehicle.id === id);
 		form.vehicles = form.vehicles.filter((vehicle) => vehicle.id !== id);
 		vehicleGeocodeWarnings = pruneWarnings(vehicleGeocodeWarnings, form.vehicles);
+		const isLastVehicle = form.vehicles.length === 0;
+		if (isLastVehicle) {
+			startNewReport();
+			form.photos = [];
+			sendError = null;
+			sendResults = [];
+		}
 		pruneCollapsedVehicles();
 		// errors.vehicles hängt an der Fahrzeug-POSITION, nicht an der id (s. VehicleBlock
 		// errors={errors.vehicles?.[index]}) — ohne Neuindizierung verschieben sich die Fehler
@@ -530,23 +645,14 @@
 				vehicles: errors.vehicles.filter((_, index) => index !== removedIndex)
 			};
 		}
-	};
-
-	/** Leert eine Fahrzeug-Karte, ohne sie zu entfernen. */
-	const resetVehicle = (id: string) => {
-		const resetIndex = form.vehicles.findIndex((vehicle) => vehicle.id === id);
-		form.vehicles = form.vehicles.map((vehicle) =>
-			vehicle.id === id ? createEmptyVehicle() : vehicle
-		);
-		vehicleGeocodeWarnings = pruneWarnings(vehicleGeocodeWarnings, form.vehicles);
-		pruneCollapsedVehicles();
-		// Das Fahrzeug an dieser Position ist frisch und noch nicht neu validiert — der alte
-		// Fehler-Eintrag an derselben Position würde sonst fälschlich weiter angezeigt.
-		if (resetIndex !== -1 && errors.vehicles) {
-			const nextVehicleErrors = [...errors.vehicles];
-			nextVehicleErrors[resetIndex] = {};
-			errors = { ...errors, vehicles: nextVehicleErrors };
+		// Der Fokus lag auf dem entfernten Knopf; ohne neues Ziel fiele er auf `body`.
+		if (isLastVehicle) {
+			await focusPhotoHeading();
+			return;
 		}
+		const neighbor = form.vehicles[Math.min(Math.max(removedIndex, 0), form.vehicles.length - 1)];
+		await tick();
+		document.getElementById(vehicleBlockElementId(neighbor.id))?.focus({ preventScroll: true });
 	};
 
 	/**
@@ -554,18 +660,12 @@
 	 * aber unangetastet (bleibt für die nächste Anzeige als Autofill erhalten).
 	 */
 	const resetAll = async () => {
-		photoQueueAbort?.abort();
-		formSessionAbort.abort();
-		formSessionAbort = new AbortController();
-		vehiclesResolvingAddress.clear();
+		startNewReport();
 		form = createEmptyForm();
-		errors = {};
 		vehicleGeocodeWarnings = {};
 		collapsedVehicles = {};
 		sendError = null;
 		sendResults = [];
-		photoProcessingError = null;
-		photoProgress = null;
 		submitting = false;
 		isEditingProfile = true;
 		try {
@@ -598,25 +698,58 @@
 	 */
 	const focusFirstError = async (formErrors: FormErrors) => {
 		await tick();
-		const target = findFirstErrorTarget(
-			formErrors,
-			form.vehicles.map((vehicle) => vehicle.id)
-		);
-		if (!target) return;
+		const target = findFirstErrorTarget(formErrors, vehicleIds);
+		if (target) await focusErrorTarget(target);
+	};
+
+	/** Scrollt zu einem fehlerhaften Feld und fokussiert es, auch aus Statuszeile und Übersicht. */
+	const focusErrorTarget = async (target: ErrorTarget) => {
 		if (target.type === 'photos') {
-			photosCardElement?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+			photosCardElement?.scrollIntoView({ behavior: scrollBehavior(), block: 'center' });
 		} else if (target.type === 'profileField') {
+			// Im Lesemodus gibt es die Profilfelder nicht; erst aufklappen, dann fokussieren.
+			if (!isEditingProfile) {
+				isEditingProfile = true;
+				await tick();
+			}
 			document.getElementById(target.elementId)?.focus();
 		} else {
-			const field = document.getElementById(target.fieldElementId);
+			let field = document.getElementById(target.fieldElementId);
+			// Ein zugeklappter Abschnitt hängt seine Felder aus; die eingeblendeten Fehler und die
+			// Aufklapp-Aufforderung öffnen ihn.
+			if (!field) {
+				errors = keepCheckedVehicleErrors(
+					validateReportForm(form),
+					vehicleIds,
+					checkedVehicleIds ?? new Set()
+				);
+				errorRevealCount += 1;
+				await tick();
+				field = document.getElementById(target.fieldElementId);
+			}
 			if (field) {
 				field.focus();
 			} else {
 				document
 					.getElementById(target.blockElementId)
-					?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+					?.scrollIntoView({ behavior: scrollBehavior(), block: 'center' });
 			}
 		}
+	};
+
+	const preventFileNavigation = (event: DragEvent) => {
+		if (event.dataTransfer?.types.includes('Files')) event.preventDefault();
+	};
+
+	/** Springt aus der Übersicht zur ersten fehlenden Angabe eines Vorfalls oder zum Vorfall selbst. */
+	const jumpToVehicle = (entry: VehicleOverviewEntry) => {
+		// Vor dem Absende-Versuch führt die Übersicht nur zum Vorfall, nicht zu seinen Lücken.
+		if (entry.isChecked && entry.firstIssue) {
+			return focusErrorTarget(entry.firstIssue);
+		}
+		const block = document.getElementById(vehicleBlockElementId(entry.vehicleId));
+		block?.focus({ preventScroll: true });
+		block?.scrollIntoView({ behavior: scrollBehavior(), block: 'start' });
 	};
 
 	/**
@@ -626,7 +759,11 @@
 	 */
 	const onSubmit = async (event: SubmitEvent) => {
 		event.preventDefault();
+		if (isSubmitBlocked) return;
 		errors = validateReportForm(form);
+		// Bleibt auch bei gültigem Formular gesetzt: Wer die Rückfrage abbricht und weiter
+		// bearbeitet, sieht neue Lücken sofort.
+		checkedVehicleIds = new Set(vehicleIds);
 		if (!isFormValid(errors)) {
 			await focusFirstError(errors);
 			return;
@@ -682,6 +819,7 @@
 			form.vehicles = form.vehicles.filter((vehicle) => !succeededIds.has(vehicle.id));
 
 			if (form.vehicles.length === 0) {
+				startNewReport();
 				form = {
 					...form,
 					photos: [],
@@ -700,12 +838,12 @@
 	};
 </script>
 
-<form onsubmit={onSubmit} class="flex flex-col gap-4">
+{#snippet alerts()}
 	{#if sendError}
 		<p
 			role="alert"
 			transition:fly={{ y: -8, duration: transitionDuration(200) }}
-			class="rounded-card bg-error-bg p-3 text-error-fg"
+			class="rounded-group border-control border-error-fg bg-error-bg px-4 py-3 font-medium text-error-fg"
 		>
 			{sendError}
 		</p>
@@ -713,7 +851,7 @@
 		<p
 			role="alert"
 			transition:fly={{ y: -8, duration: transitionDuration(200) }}
-			class="rounded-card bg-warning-bg p-3 text-warning-fg"
+			class="rounded-group bg-warning-bg px-4 py-3 font-medium text-warning-fg"
 		>
 			{sendResults.filter((r) => r.ok).length} von {sendResults.length} Anzeigen erfolgreich versendet.
 			Fehlgeschlagen: {sendResults
@@ -723,9 +861,11 @@
 			erneut zu versuchen.
 		</p>
 	{/if}
+{/snippet}
 
+{#snippet profileSection()}
 	{#if !formReady}
-		<div class="rounded-card bg-surface p-4 shadow-card sm:p-6">
+		<div class="mt-7 group-inset p-4">
 			<p role="status" class="sr-only">Formular wird geladen…</p>
 			<div aria-hidden="true">
 				<div class="h-4 w-32 animate-pulse rounded bg-border motion-reduce:animate-none"></div>
@@ -745,18 +885,21 @@
 			onPersist={saveProfileFields}
 		/>
 	{/if}
+{/snippet}
 
-	{#if pendingDraft}
-		{@const draft = pendingDraft}
-		<DraftResumeBanner
-			savedAt={draft.savedAt}
-			vehicleCount={draft.vehicles.length}
-			photoCount={draft.photos.length}
-			onResume={() => resumeDraft(draft)}
-			onDiscard={openDiscardDialog}
-		/>
-	{:else if formReady}
-		<div bind:this={photosCardElement}>
+{#snippet draftBanner(draft: LoadedDraft)}
+	<DraftResumeBanner
+		savedAt={draft.savedAt}
+		vehicleCount={draft.vehicles.length}
+		photoCount={draft.photos.length}
+		onResume={() => resumeDraft(draft)}
+		onDiscard={openDiscardDialog}
+	/>
+{/snippet}
+
+{#snippet photosSection()}
+	<div bind:this={photosCardElement}>
+		{#key formSessionCount}
 			<PhotoPool
 				photos={form.photos}
 				{usageCounts}
@@ -767,102 +910,216 @@
 				{onAddFiles}
 				onRemove={onRemovePhoto}
 			/>
-		</div>
-
-		<div class="flex flex-col gap-4">
-			<div
-				class={`grid grid-cols-1 gap-4 ${form.vehicles.length > 1 ? 'md:grid-cols-2' : ''} lg:grid-cols-1`}
-			>
-				{#each form.vehicles as vehicle, index (vehicle.id)}
-					<div id="vehicle-block-{vehicle.id}">
-						<VehicleBlock
-							bind:vehicle={form.vehicles[index]}
-							{index}
-							total={form.vehicles.length}
-							errors={errors.vehicles?.[index]}
-							pool={form.photos}
-							incidentTypes={city.incidentTypes}
-							maxPhotos={MAX_PHOTOS_PER_VEHICLE}
-							geocodeWarning={vehicleGeocodeWarnings[vehicle.id]}
-							profile={{
-								firstName: form.firstName,
-								lastName: form.lastName,
-								addressStreet: form.addressStreet,
-								addressPostcode: form.addressPostcode,
-								addressCity: form.addressCity,
-								email: form.email,
-								phone: form.phone
-							}}
-							{city}
-							{recipientEmail}
-							{historyEntries}
-							{previousReportFinder}
-							bind:open={
-								() => !collapsedVehicles[vehicle.id],
-								(isOpen) => (collapsedVehicles[vehicle.id] = !isOpen)
-							}
-							onRemove={() => removeVehicle(vehicle.id)}
-							onReset={() => resetVehicle(vehicle.id)}
-							onPhotoToggled={(photoId, selected) => {
-								if (selected) startPhotoExifApplication(vehicle, photoId);
-							}}
-							onPhotoReplaced={replacePhoto}
-						/>
-					</div>
-				{/each}
-			</div>
-
-			<button type="button" onclick={addVehicle} class={buttonSecondary}>
-				+ Weiteres Fahrzeug hinzufügen
-			</button>
-		</div>
-	{/if}
-
-	<div class="mt-4 border-t border-border pt-4">
-		{#if form.vehicles.length > 1 && vehicleFineEstimates.some(Boolean)}
-			<div class="mx-auto mb-3 max-w-md lg:max-w-5xl">
-				<h2 class="text-lg font-semibold text-ink">Geschätzte Kosten aller Vorfälle</h2>
-				<FineBreakdown
-					estimate={sumFineEstimatesWithFees(vehicleFineEstimates)}
-					fineLabel="Bußgelder"
-				>
-					{#snippet disclaimer()}
-						<a href="{resolve('/faq')}#bussgeld" class="text-base text-ink-muted underline">
-							(ohne Gewähr)
-						</a>
-					{/snippet}
-				</FineBreakdown>
-			</div>
-		{/if}
-		{#if actionsDisabledReason}
-			<p
-				id="form-actions-disabled-reason"
-				class="mx-auto mb-3 max-w-md text-lg text-ink-muted lg:max-w-5xl"
-			>
-				{actionsDisabledReason}
-			</p>
-		{/if}
-		<div class="mx-auto flex max-w-md items-center gap-6 lg:max-w-5xl">
-			<button
-				type="button"
-				onclick={openResetDialog}
-				disabled={!formReady || draftStatus === 'pending' || photoProcessing}
-				aria-describedby={actionsDisabledReason ? 'form-actions-disabled-reason' : undefined}
-				class="flex-1 {buttonDestructiveSecondary} disabled:cursor-not-allowed disabled:opacity-50"
-			>
-				Zurücksetzen
-			</button>
-			<button
-				type="submit"
-				disabled={!formReady || draftStatus === 'pending' || submitting || photoProcessing}
-				aria-describedby={actionsDisabledReason ? 'form-actions-disabled-reason' : undefined}
-				class="flex-1 {buttonPrimary}"
-			>
-				{submitting ? 'Wird gesendet…' : 'Absenden'}
-			</button>
-		</div>
+		{/key}
 	</div>
-</form>
+{/snippet}
+
+{#snippet vehicleList()}
+	<div class="flex flex-col gap-10">
+		{#each form.vehicles as vehicle, index (vehicle.id)}
+			<div
+				id={vehicleBlockElementId(vehicle.id)}
+				tabindex="-1"
+				class="rounded-group outline-none focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary-600"
+			>
+				<VehicleBlock
+					bind:vehicle={form.vehicles[index]}
+					{index}
+					total={form.vehicles.length}
+					errors={errors.vehicles?.[index]}
+					checked={checkedVehicleIds?.has(vehicle.id) ?? false}
+					pool={form.photos}
+					incidentTypes={city.incidentTypes}
+					maxPhotos={MAX_PHOTOS_PER_VEHICLE}
+					geocodeWarning={vehicleGeocodeWarnings[vehicle.id]}
+					profile={{
+						firstName: form.firstName,
+						lastName: form.lastName,
+						addressStreet: form.addressStreet,
+						addressPostcode: form.addressPostcode,
+						addressCity: form.addressCity,
+						email: form.email,
+						phone: form.phone
+					}}
+					{city}
+					{recipientEmail}
+					{historyEntries}
+					{previousReportFinder}
+					bind:open={
+						() => !collapsedVehicles[vehicle.id],
+						(isOpen) => (collapsedVehicles[vehicle.id] = !isOpen)
+					}
+					onRemove={() => removeVehicle(vehicle.id)}
+					onPhotoToggled={(photoId, selected) => {
+						if (selected) startPhotoExifApplication(vehicle, photoId);
+					}}
+					onPhotoReplaced={replacePhoto}
+				/>
+			</div>
+		{/each}
+	</div>
+{/snippet}
+
+{#snippet addVehicleButton()}
+	<div class="group-inset">
+		<button type="button" onclick={addVehicle} class={rowAction}>
+			+ Weiteres Fahrzeug hinzufügen
+		</button>
+	</div>
+{/snippet}
+
+{#snippet totalCost()}
+	{#if form.vehicles.length > 1 && vehicleFineEstimates.some(Boolean)}
+		<section aria-labelledby="total-fine-heading" class="mb-4">
+			<h2 id="total-fine-heading" class="section-header">Geschätzte Kosten aller Vorfälle</h2>
+			<FineBreakdown
+				class="group-inset px-4 py-3"
+				estimate={sumFineEstimatesWithFees(vehicleFineEstimates)}
+				fineLabel="Bußgelder"
+			>
+				{#snippet disclaimer()}
+					<a href="{resolve('/faq')}#bussgeld" class="text-base text-ink-muted underline">
+						(ohne Gewähr)
+					</a>
+				{/snippet}
+			</FineBreakdown>
+		</section>
+	{/if}
+{/snippet}
+
+<!-- Statuszeile (Sperrgrund oder fehlende Angaben) über den Aktionen. -->
+{#snippet actions()}
+	{#if actionsDisabledReason}
+		<p id="form-actions-disabled-reason" class="mb-2 px-1 text-base text-warning-fg">
+			{actionsDisabledReason}
+		</p>
+	{:else if shownIssues.length > 0}
+		<button
+			type="button"
+			id="form-missing-fields"
+			onclick={() => focusErrorTarget(shownIssues[0].target)}
+			class="mb-1 flex min-h-11 w-full items-center gap-2 px-1 text-left text-base font-medium text-warning-fg"
+		>
+			<TriangleAlert class="size-4.5 shrink-0" aria-hidden="true" />
+			<span class="flex-1">{formatMissingCount(shownIssues.length)}</span>
+			<span class="font-semibold">Anzeigen</span>
+			<ChevronRight class="size-4 shrink-0" aria-hidden="true" />
+			<span class="sr-only">. Zuerst: {shownIssues[0].message}</span>
+		</button>
+	{/if}
+	<div class="flex items-center gap-3">
+		<button
+			type="button"
+			onclick={openResetDialog}
+			disabled={!formReady || draftStatus === 'pending' || photoProcessing}
+			aria-describedby={actionsDisabledReason ? 'form-actions-disabled-reason' : undefined}
+			class="flex {buttonTextDestructive} disabled:cursor-not-allowed disabled:opacity-50"
+		>
+			Zurücksetzen
+		</button>
+		<!-- aria-disabled statt disabled: Der Button bleibt fokussierbar und erklärt per
+		     aria-describedby, was fehlt; ein Klick löst die Fehlerführung aus. -->
+		<button
+			type="submit"
+			aria-disabled={isSubmitBlocked || shownIssues.length > 0}
+			aria-describedby={actionsDisabledReason
+				? 'form-actions-disabled-reason'
+				: shownIssues.length > 0
+					? 'form-missing-fields'
+					: undefined}
+			class="flex flex-1 {buttonPrimary}"
+		>
+			{submitting ? 'Wird gesendet…' : 'Absenden'}
+		</button>
+	</div>
+{/snippet}
+
+<!-- Daneben abgelegte Dateien öffnete der Browser sonst selbst und verließe damit das Formular;
+     das gilt auch, solange der Foto-Bereich noch nicht da ist (Entwurfs-Hinweis, Laden). -->
+<svelte:window ondragover={preventFileNavigation} ondrop={preventFileNavigation} />
+
+<!-- novalidate: Die Prüfung übernimmt validateReportForm mit eigenen Meldungen und Sprungzielen;
+     die Browser-Blasen würden sonst vor der eigenen Fehlerführung erscheinen. -->
+{#if isDesktop.current}
+	<form
+		onsubmit={onSubmit}
+		novalidate
+		class="grid grid-cols-[minmax(0,1fr)_18rem] items-start gap-8 xl:grid-cols-[minmax(0,1fr)_21rem] xl:gap-10"
+	>
+		<!-- Arbeitsspalte zuerst im DOM, damit die Tab-Reihenfolge der sichtbaren folgt. -->
+		<div class="flex min-w-0 flex-col gap-9">
+			{@render alerts()}
+			{#if !formReady || isEditingProfile}
+				{@render profileSection()}
+			{/if}
+			{#if pendingDraft}
+				{@render draftBanner(pendingDraft)}
+			{:else if formReady}
+				{@render photosSection()}
+				<!-- Ohne Vorfall führt die Ablagefläche weiter; ein „Weiteres Fahrzeug“ gibt es erst danach. -->
+				{#if form.vehicles.length > 0}
+					{@render vehicleList()}
+					{@render addVehicleButton()}
+				{/if}
+			{/if}
+		</div>
+
+		<!-- Zusammenfassung: bleibt beim Scrollen stehen und scrollt nur in sich, wenn sie höher
+		     als der sichtbare Bereich wird; das Padding hält Fokusringe sichtbar. -->
+		<aside
+			aria-label="Zusammenfassung"
+			style:scroll-padding-bottom="{summaryActionsHeight}px"
+			class="sticky top-header -mx-0.5 flex max-h-[calc(100dvh-var(--spacing-header)-1rem-var(--install-banner-height))] flex-col gap-6 overflow-y-auto px-0.5 pt-0.5 *:shrink-0"
+		>
+			{#if formReady && !isEditingProfile}
+				{@render profileSection()}
+			{/if}
+			{#if formReady && !pendingDraft}
+				<VehicleOverview entries={vehicleOverview} onSelect={jumpToVehicle} />
+			{/if}
+			{@render totalCost()}
+			<div
+				bind:clientHeight={summaryActionsHeight}
+				class="sticky bottom-0 mt-auto bg-grouped-background pt-3 pb-4"
+			>
+				{@render actions()}
+				{#if appMode.current === 'demo'}
+					<p class="mt-3 px-1 text-sm text-ink-muted">
+						Im Demo-Modus geht die Anzeige nur an eine Test-Adresse, nicht an die Bußgeldstelle.
+					</p>
+				{/if}
+			</div>
+		</aside>
+	</form>
+{:else}
+	<form onsubmit={onSubmit} novalidate class="flex flex-col gap-7">
+		{@render alerts()}
+		{@render profileSection()}
+		{#if pendingDraft}
+			{@render draftBanner(pendingDraft)}
+		{:else if formReady}
+			{@render photosSection()}
+			<div class="flex flex-col gap-7">
+				{@render vehicleList()}
+				{@render addVehicleButton()}
+			</div>
+		{/if}
+		{@render totalCost()}
+
+		<!-- Fixierte Aktionsleiste am unteren Rand, bei sichtbarem Installationshinweis direkt darüber.
+		     Sie gleitet so lange wie der Hinweis; Bewegungsreduktion greift per CSS, weil der Wert schon
+		     serverseitig gerendert wird. -->
+		<div
+			bind:clientHeight={actionBarHeight}
+			style:transition-duration="{INSTALL_BANNER_TRANSITION_MS}ms"
+			class="fixed inset-x-0 bottom-(--install-banner-height) z-30 border-t-hairline border-bar-hairline bar-material pt-3 pb-bar-bottom transition-[bottom,padding-bottom] ease-out motion-reduce:transition-none"
+		>
+			<div class="page-container">
+				{@render actions()}
+			</div>
+		</div>
+	</form>
+{/if}
 
 <SubmitConfirmDialog
 	bind:dialog={submitConfirmDialog}
