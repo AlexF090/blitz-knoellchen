@@ -3,8 +3,8 @@
  * voll gerundet, Text zentriert. Die Display-Art legt der Aufrufer fest (`flex`, `block` …), damit
  * sich keine zwei Display-Klassen widersprechen.
  */
-const capsule =
-	'min-h-12.5 items-center justify-center rounded-pill px-5 text-center text-lg font-semibold';
+const capsuleShape = 'min-h-12.5 items-center justify-center rounded-pill text-center text-lg';
+const capsule = `${capsuleShape} px-5 font-semibold`;
 
 /**
  * Klassen für die primäre Aktion eines Bildschirms. Ein Button, der noch nicht auslösen soll,
@@ -37,5 +37,4 @@ export const rowAction =
  * Klassen für eine destruktive Aktion als reiner Text-Button (z. B. „Zurücksetzen“ neben dem
  * primären Button): gleiche Höhe, aber ohne Kontur, damit er optisch zurücktritt.
  */
-export const buttonTextDestructive =
-	'min-h-12.5 items-center justify-center rounded-pill px-3 text-center text-lg font-medium text-error-fg hover:bg-pressed';
+export const buttonTextDestructive = `${capsuleShape} px-3 font-medium text-error-fg hover:bg-pressed`;

@@ -5,7 +5,10 @@
 	 * ersten fehlenden Angabe.
 	 */
 	import { Check, ChevronRight } from '@lucide/svelte';
-	import type { VehicleOverviewEntry } from '#lib/validation/missingFields.ts';
+	import {
+		formatMissingCountShort,
+		type VehicleOverviewEntry
+	} from '#lib/validation/missingFields.ts';
 
 	interface Props {
 		entries: VehicleOverviewEntry[];
@@ -39,7 +42,7 @@
 					</span>
 				{:else}
 					<span class="text-base font-semibold text-warning-fg">
-						{entry.missingCount === 1 ? '1 fehlt' : `${entry.missingCount} fehlen`}
+						{formatMissingCountShort(entry.missingCount)}
 					</span>
 				{/if}
 				<ChevronRight class="size-5 shrink-0 text-ink-faint" aria-hidden="true" />

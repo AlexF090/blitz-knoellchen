@@ -51,6 +51,10 @@ export const listFormIssues = (formErrors: FormErrors, vehicleIds: string[]): Fo
 export const formatMissingCount = (count: number): string =>
 	count === 1 ? '1 Angabe fehlt' : `${count} Angaben fehlen`;
 
+/** Kurzform für eine Zeile der Vorfall-Übersicht, z. B. „2 fehlen“. */
+export const formatMissingCountShort = (count: number): string =>
+	count === 1 ? '1 fehlt' : `${count} fehlen`;
+
 /** Stand eines Vorfalls für die Übersicht in der Desktop-Seitenleiste. */
 export interface VehicleOverviewEntry {
 	vehicleId: string;

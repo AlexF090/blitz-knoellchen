@@ -2,7 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { createEmptyVehicle } from './emptyForm.ts';
 import { findFirstErrorTarget } from './fieldOrder.ts';
 import { validateReportForm, type ReportFormData } from './formSchema.ts';
-import { formatMissingCount, listFormIssues, listVehicleOverview } from './missingFields.ts';
+import {
+	formatMissingCount,
+	formatMissingCountShort,
+	listFormIssues,
+	listVehicleOverview
+} from './missingFields.ts';
 
 describe('listFormIssues', () => {
 	it('ist ohne Fehler leer', () => {
@@ -85,6 +90,13 @@ describe('formatMissingCount', () => {
 	it('unterscheidet Einzahl und Mehrzahl', () => {
 		expect(formatMissingCount(1)).toBe('1 Angabe fehlt');
 		expect(formatMissingCount(4)).toBe('4 Angaben fehlen');
+	});
+});
+
+describe('formatMissingCountShort', () => {
+	it('unterscheidet Einzahl und Mehrzahl', () => {
+		expect(formatMissingCountShort(1)).toBe('1 fehlt');
+		expect(formatMissingCountShort(3)).toBe('3 fehlen');
 	});
 });
 
