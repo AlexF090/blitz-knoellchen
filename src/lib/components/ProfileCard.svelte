@@ -4,7 +4,7 @@
 	 * Bearbeiten- oder im Lese-Modus.
 	 */
 	import { ChevronRight } from '@lucide/svelte';
-	import { buttonPrimary } from '#lib/ui/buttonStyles.ts';
+	import { buttonPrimary, rowAction } from '#lib/ui/buttonStyles.ts';
 	import { onEnterKey } from '#lib/ui/onEnterKey.ts';
 	import type { FormErrors, ReportFormData } from '#lib/validation/formSchema.ts';
 	import { validateProfileFields } from '#lib/validation/formSchema.ts';
@@ -168,7 +168,7 @@
 				</button>
 			</div>
 		{:else}
-			<div class="group-row block text-lg text-ink">
+			<div class="group-row flex-col items-stretch gap-0 text-lg text-ink">
 				<p>{form.firstName} {form.lastName}</p>
 				<p>{form.addressStreet}</p>
 				<p>{form.addressPostcode} {form.addressCity}</p>
@@ -176,11 +176,7 @@
 				{#if form.phone}<p>{form.phone}</p>{/if}
 			</div>
 
-			<button
-				type="button"
-				onclick={() => (isEditing = true)}
-				class="group-row w-full text-left text-lg font-semibold text-primary-600 hover:bg-pressed active:bg-pressed"
-			>
+			<button type="button" onclick={() => (isEditing = true)} class={rowAction}>
 				<span class="flex-1">Bearbeiten</span>
 				<ChevronRight class="size-5 shrink-0 text-ink-faint" aria-hidden="true" />
 			</button>

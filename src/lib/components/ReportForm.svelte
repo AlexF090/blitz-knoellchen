@@ -38,7 +38,8 @@
 		buttonDestructive,
 		buttonPrimary,
 		buttonSecondary,
-		buttonTextDestructive
+		buttonTextDestructive,
+		rowAction
 	} from '#lib/ui/buttonStyles.ts';
 	import { createEmptyForm, createEmptyVehicle } from '#lib/validation/emptyForm.ts';
 	import {
@@ -899,11 +900,7 @@
 
 {#snippet addVehicleButton()}
 	<div class="group-inset">
-		<button
-			type="button"
-			onclick={addVehicle}
-			class="group-row w-full text-left text-lg font-semibold text-primary-600 hover:bg-pressed active:bg-pressed"
-		>
+		<button type="button" onclick={addVehicle} class={rowAction}>
 			+ Weiteres Fahrzeug hinzufügen
 		</button>
 	</div>

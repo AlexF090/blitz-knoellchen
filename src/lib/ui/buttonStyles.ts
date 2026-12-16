@@ -27,6 +27,13 @@ export const buttonDestructive = `${capsule} border-2 border-transparent bg-dest
 export const buttonDestructiveSecondary = `${capsule} border-2 border-error-fg text-error-fg hover:bg-pressed`;
 
 /**
+ * Klassen für eine Aktion als ganze Zeile einer Gruppe („Bearbeiten“, „Vorschau“, „Fertig“ …):
+ * Akzentfarbe statt Kapsel, wie ein Link in einer Liste. Gesperrt tritt sie grau zurück.
+ */
+export const rowAction =
+	'group-row w-full text-left text-lg font-semibold text-primary-600 not-disabled:hover:bg-pressed not-disabled:active:bg-pressed disabled:cursor-not-allowed disabled:text-ink-muted';
+
+/**
  * Klassen für eine destruktive Aktion als reiner Text-Button (z. B. „Zurücksetzen“ neben dem
  * primären Button): gleiche Höhe, aber ohne Kontur, damit er optisch zurücktritt.
  */

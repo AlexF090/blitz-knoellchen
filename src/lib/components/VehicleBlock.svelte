@@ -29,7 +29,7 @@
 	import { restorePhotoOriginal, toPixelatedPhoto } from '#lib/photo/photoOriginal.ts';
 	import { buildVehicleSummaryRows } from '#lib/report/vehicleSummary.ts';
 	import { requiredMark } from '#lib/ui/inputStyles.ts';
-	import { buttonDestructive, buttonSecondary } from '#lib/ui/buttonStyles.ts';
+	import { buttonDestructive, buttonSecondary, rowAction } from '#lib/ui/buttonStyles.ts';
 	import { onEnterKey } from '#lib/ui/onEnterKey.ts';
 	import type {
 		PhotoEntry,
@@ -555,18 +555,13 @@
 					type="button"
 					onclick={() => isComplete && (open = false)}
 					disabled={!isComplete}
-					class="group-row w-full justify-center text-lg font-semibold text-primary-600 not-disabled:hover:bg-pressed not-disabled:active:bg-pressed disabled:cursor-not-allowed disabled:text-ink-muted"
+					class="{rowAction} justify-center"
 					aria-expanded={open}
 				>
 					Fertig
 				</button>
 			{:else}
-				<button
-					type="button"
-					onclick={() => (open = true)}
-					class="group-row w-full text-left text-lg font-semibold text-primary-600 hover:bg-pressed active:bg-pressed"
-					aria-expanded={open}
-				>
+				<button type="button" onclick={() => (open = true)} class={rowAction} aria-expanded={open}>
 					<span class="flex-1">Bearbeiten</span>
 					<ChevronRight class="size-5 shrink-0 text-ink-faint" aria-hidden="true" />
 				</button>
@@ -576,7 +571,7 @@
 				onclick={openPreviewDialog}
 				disabled={!isComplete}
 				title={isComplete ? undefined : 'Erst verfügbar, wenn alle Pflichtfelder ausgefüllt sind.'}
-				class="group-row w-full text-left text-lg font-semibold text-primary-600 not-disabled:hover:bg-pressed not-disabled:active:bg-pressed disabled:cursor-not-allowed disabled:text-ink-muted"
+				class={rowAction}
 			>
 				<Eye class="size-5 shrink-0" aria-hidden="true" />
 				<span class="flex-1">Vorschau</span>

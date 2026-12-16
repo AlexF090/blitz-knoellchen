@@ -28,7 +28,7 @@
 >
 	{#each options as option (option.value)}
 		<label
-			class="relative grid min-h-11 flex-1 cursor-pointer place-items-center rounded-lg border-2
+			class="relative grid min-h-11 flex-1 cursor-pointer place-items-center rounded-[calc(var(--radius-group)-0.25rem)] border-2
 			border-transparent px-3 text-center text-lg font-medium text-ink-muted transition-colors
 			has-checked:border-primary-600 has-checked:bg-surface has-checked:font-bold
 			has-checked:text-primary-600 has-focus-visible:outline-2 has-focus-visible:outline-offset-2
