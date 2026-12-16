@@ -643,6 +643,8 @@ Hinweis: Tokens unverändert. Neu genutzt: Fehlerrot (Zurücksetzen) und Bernste
 			}
 			.row.action.inactive {
 				color: var(--secondary-label);
+				font-weight: 400;
+				cursor: not-allowed;
 			}
 			.choice .box {
 				width: 26px;
@@ -1238,6 +1240,19 @@ Hinweis: Tokens unverändert. Neu genutzt: Fehlerrot (Zurücksetzen) und Bernste
 			.row.action.center .row-label {
 				flex: none;
 			}
+			.row.action.center {
+				gap: 8px;
+			}
+			/* Vorschau und Fertig als zwei Gruppen nebeneinander, ab 14rem je Gruppe; schmaler untereinander */
+			.action-pair {
+				display: flex;
+				flex-wrap: wrap;
+				gap: 16px;
+				margin-top: 16px;
+			}
+			.action-pair > .group {
+				flex: 1 1 14rem;
+			}
 			.chip.ok {
 				color: var(--tint);
 				font-size: 0.9375rem;
@@ -1793,6 +1808,9 @@ Hinweis: Tokens unverändert. Neu genutzt: Fehlerrot (Zurücksetzen) und Bernste
 					'<svg class="chevron" viewBox="0 0 8 14" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m1.5 1 6 6-6 6"/></svg>',
 				down: '<svg class="chev-down" viewBox="0 0 14 8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m1 1 6 6 6-6"/></svg>',
 				up: '<svg class="chev-down" viewBox="0 0 14 8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m1 7 6-6 6 6"/></svg>',
+				eye: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>',
+				pencil:
+					'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3a2.85 2.85 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg>',
 				check:
 					'<svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m2.5 9.5 4 4 9-10"/></svg>',
 				x: '<svg viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><path d="m1.5 1.5 7 7m0-7-7 7"/></svg>',
@@ -2084,7 +2102,7 @@ ${open ? `<div id="${vid}-${key}-body" class="disclosure-body">${bodyHtml}</div>
 				if (!S.profileEditing) {
 					return `<section class="section" aria-labelledby="h-profile"><h2 class="section-header" id="h-profile">Deine Angaben</h2><div class="group">
 <div class="row"><div class="row-label" style="color:var(--label)"><p>${esc(p.firstName)} ${esc(p.lastName)}</p><p>${esc(p.street)}</p><p>${esc(p.postcode)} ${esc(p.city)}</p><p>${esc(p.email)}</p>${p.phone ? `<p>${esc(p.phone)}</p>` : ''}</div></div>
-<button type="button" class="row action" id="profile-edit" data-act="profile-edit"><span class="row-label">Bearbeiten</span>${ICON.chevron}</button></div></section>`;
+<button type="button" class="row action center" id="profile-edit" data-act="profile-edit">${ICON.pencil}<span class="row-label">Bearbeiten</span></button></div></section>`;
 				}
 				const F = (o) => fieldHtml({ scope: 'profile', errs: e, ...o });
 				return `<section class="section" aria-labelledby="h-profile"><h2 class="section-header" id="h-profile">Deine Angaben</h2>
@@ -2244,14 +2262,17 @@ ${checkboxGroup({ legend: 'Verstöße', hint: 'Art des Verstoßes (Mehrfachauswa
 					? `<section class="section" aria-label="Geschätzte Kosten"><div class="group"><dl class="rows fine"><div class="row"><dt>Bußgeld</dt><dd>${esc(b.fine)}</dd></div><div class="row"><dt>Gebühren und Auslagen</dt><dd>${esc(b.fees)}</dd></div>${b.note ? `<div class="row"><dd class="note left">${esc(b.note)}</dd></div>` : ''}<div class="row total"><dt>Insgesamt</dt><dd>${esc(b.total)} <a href="#" class="link" style="font-weight:500;font-size:.9375rem;text-decoration:underline">(ohne Gewähr)</a></dd></div></dl></div>
 <p class="sr-only" aria-live="polite">Geschätzter Gesamtbetrag einschließlich Gebühren ${esc(b.total)}, ohne Gewähr.</p></section>`
 					: '';
+				const locked = v.open && !complete;
+				const describedBy = locked ? `aria-describedby="missing-${v.id}"` : '';
+				const preview = `<button type="button" class="row action center ${locked ? 'inactive' : ''}" data-act="preview" data-v="${v.id}" aria-disabled="${locked}" ${describedBy}>${ICON.eye}<span class="row-label">Vorschau</span></button>`;
 				const btn = v.open
-					? `<button type="button" class="row action center ${complete ? '' : 'inactive'}" data-act="done" data-v="${v.id}" id="done-${v.id}" aria-expanded="true" aria-disabled="${!complete}" ${complete ? '' : `aria-describedby="missing-${v.id}"`}><span class="row-label">Fertig</span></button>`
-					: `<button type="button" class="row action" data-act="edit" data-v="${v.id}" id="edit-${v.id}" aria-expanded="false"><span class="row-label">Bearbeiten</span>${ICON.chevron}</button>`;
+					? `<button type="button" class="row action center ${complete ? '' : 'inactive'}" data-act="done" data-v="${v.id}" id="done-${v.id}" aria-expanded="true" aria-disabled="${!complete}" ${describedBy}>${ICON.check}<span class="row-label">Fertig</span></button>`
+					: `<button type="button" class="row action center" data-act="edit" data-v="${v.id}" id="edit-${v.id}" aria-expanded="false">${ICON.pencil}<span class="row-label">Bearbeiten</span></button>`;
 				const missingBox =
 					v.open && !complete
 						? `<div role="status" class="status-box" id="missing-${v.id}"><p>Noch nicht einklappbar, bitte prüfen:</p><ul>${missing.map((m) => `<li>${esc(m)}</li>`).join('')}</ul></div>`
 						: '';
-				return `${fine}<div class="group" style="margin-top:16px">${btn}</div>${missingBox}`;
+				return `${fine}<div class="action-pair"><div class="group">${preview}</div><div class="group">${btn}</div></div>${missingBox}`;
 			}
 			function renderVehicle(v, i) {
 				const total = S.vehicles.length;
@@ -2790,6 +2811,21 @@ ${v.open ? renderVehicleOpen(v, i) : `<section class="section" style="margin-top
 						v.open = false;
 						render();
 						$(`#edit-${v.id}`)?.focus();
+						break;
+					}
+					case 'preview': {
+						const m = Object.keys(validateVehicle(v));
+						if (m.length) {
+							m.forEach((k) => S.touched.add(`${v.id}:${k}`));
+							paintErrors();
+							$(`#missing-${v.id}`)?.scrollIntoView({ block: 'center' });
+							return;
+						}
+						openDialog({
+							title: 'Vorschau der E-Mail',
+							body: `<p>Die App zeigt hier den fertigen E-Mail-Text dieses Vorfalls.</p>`,
+							actions: [{ id: 'x', label: 'Schließen', cls: 'btn-secondary' }]
+						});
 						break;
 					}
 					case 'edit':
