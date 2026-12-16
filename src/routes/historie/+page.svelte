@@ -25,6 +25,8 @@
 	let loaded = $state(false);
 	let loadFailed = $state(false);
 	let retrying = $state(false);
+	/** Zählt die Fehlschläge, damit jeder neue Fehlschlag erneut angesagt wird. */
+	let loadFailureCount = $state(0);
 	let viewerTarget = $state<{ entryId: string; index: number } | null>(null);
 	let viewerOrigin = $state<HTMLElement | null>(null);
 	let entryToDelete = $state<HistoryEntry | null>(null);
@@ -51,17 +53,17 @@
 	 */
 	const loadEntries = async () => {
 		latestLoad += 1;
-		const load = latestLoad;
+		const loadNumber = latestLoad;
 		let loadedEntries: HistoryEntry[];
 		try {
 			loadedEntries = await listEntries();
 		} catch (error) {
-			if (load === latestLoad) throw error;
+			if (loadNumber === latestLoad) throw error;
 			// Ein jüngerer Ladevorgang hat das Ergebnis schon ersetzt; dieser Fehler ändert nichts mehr.
 			console.error('Überholter Ladevorgang der Historie gescheitert', error);
 			return;
 		}
-		if (load !== latestLoad) return;
+		if (loadNumber !== latestLoad) return;
 		// Erst nach erfolgreichem Laden freigeben, sonst zeigte die alte Liste bei einem Fehler
 		// ungültige Vorschaubilder.
 		for (const entryId of [...objectUrlsByEntry.keys()]) revokeEntryUrls(entryId);
@@ -87,6 +89,7 @@
 		} catch (error) {
 			console.error('Historie konnte nicht geladen werden', error);
 			loadFailed = true;
+			loadFailureCount += 1;
 		} finally {
 			loaded = true;
 		}
@@ -201,9 +204,12 @@
 		<p role="status" class="text-ink-muted">Historie wird geladen…</p>
 	{:else if loadFailed}
 		<div class="flex flex-col items-start gap-2">
-			<p role="alert" class="font-medium text-error-fg">
-				Die Historie konnte nicht geladen werden.
-			</p>
+			<!-- Neu eingefügt bei jedem Fehlschlag, damit Bildschirmleser auch einen erneuten ansagen. -->
+			{#key loadFailureCount}
+				<p role="alert" class="font-medium text-error-fg">
+					Die Historie konnte nicht geladen werden.
+				</p>
+			{/key}
 			<button
 				type="button"
 				onclick={retryLoad}
@@ -213,9 +219,10 @@
 			>
 				Erneut versuchen
 			</button>
-			{#if retrying}
-				<p id="history-retry-status" role="status" class="text-ink-muted">Historie wird geladen…</p>
-			{/if}
+			<!-- Die Statusregion steht schon vor dem Text im DOM, damit er zuverlässig angesagt wird. -->
+			<p id="history-retry-status" role="status" class="text-ink-muted empty:hidden">
+				{retrying ? 'Historie wird geladen…' : ''}
+			</p>
 		</div>
 	{:else if entries.length === 0}
 		<p role="status" class="text-ink-muted">Noch keine Anzeigen versendet.</p>

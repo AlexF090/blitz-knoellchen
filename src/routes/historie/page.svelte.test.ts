@@ -283,10 +283,16 @@ describe('Historie-Seite', () => {
 		const { default: HistoriePage } = await import('./+page.svelte');
 
 		await render(HistoriePage);
+		const failureAlert = page
+			.getByRole('alert')
+			.filter({ hasText: 'Die Historie konnte nicht geladen werden.' });
+		const firstAlertElement = failureAlert.element();
 		const retryButton = page.getByRole('button', { name: 'Erneut versuchen' });
 		await userEvent.click(retryButton);
 
 		await expect.element(retryButton).toHaveAttribute('aria-disabled', 'false');
+		// Neu eingefügt, damit Bildschirmleser den erneuten Fehlschlag ansagen.
+		expect(failureAlert.element()).not.toBe(firstAlertElement);
 		await expect.element(retryButton).toHaveFocus();
 		await expect
 			.element(page.getByText('Die Historie konnte nicht geladen werden.'))
