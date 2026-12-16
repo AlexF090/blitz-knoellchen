@@ -237,6 +237,29 @@ describe('Historie-Seite', () => {
 		listEntriesMock.mockImplementation(async () => []);
 	});
 
+	it('klappt „Sicherung & Abgleich“ zu, sobald die Historie Einträge hat', async () => {
+		listEntriesMock.mockResolvedValueOnce([makeEntry()]);
+		const { default: HistoriePage } = await import('./+page.svelte');
+
+		await render(HistoriePage);
+
+		await expect
+			.element(page.getByRole('button', { name: 'Sicherung & Abgleich' }))
+			.toHaveAttribute('aria-expanded', 'false');
+		await expect.element(page.getByRole('button', { name: 'Sichern' })).not.toBeInTheDocument();
+	});
+
+	it('zeigt „Sicherung & Abgleich“ ohne Einträge als feste Box ohne Aufklapp-Schalter', async () => {
+		const { default: HistoriePage } = await import('./+page.svelte');
+
+		await render(HistoriePage);
+
+		await expect.element(page.getByRole('button', { name: 'Sichern' })).toBeVisible();
+		await expect
+			.element(page.getByRole('button', { name: 'Sicherung & Abgleich' }))
+			.not.toBeInTheDocument();
+	});
+
 	it('zeigt je Eintrag Bußgeld, Gebühren und Gesamtbetrag und unten die Summe aller Meldungen', async () => {
 		listEntriesMock.mockResolvedValueOnce([
 			makeEntry({ fineEstimate: { min: 70, max: 70 } }),

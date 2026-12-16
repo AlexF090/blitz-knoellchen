@@ -171,6 +171,10 @@ Der Anbieter soll keinen Server betreiben, der für Nutzerdaten verantwortlich i
 Profil lassen sich deshalb als eine versionierte JSON-Datei sichern und auf einem anderen Gerät
 wieder einlesen (Abschnitt „Sicherung & Abgleich“ auf `/historie`, `src/lib/backup/`).
 
+- **Darstellung:** Mit Einträgen in der Historie startet der Abschnitt zugeklappt (Disclosure über
+  die Überschrift), damit die Liste im Vordergrund steht. Ohne Einträge ist er eine feste Box, weil
+  Wiederherstellen dann der naheliegende nächste Schritt ist. Ein Import hält ihn offen, auch wenn
+  er dadurch klappbar wird.
 - **Format:** `{ format: 'blitz-knoellchen-backup', version: 1, exportedAt, profile?, history }`.
   Die Vorschaubilder stehen als Base64-Data-URL (mit MIME-Typ) in der Datei. Der Entwurf gehört
   bewusst nicht dazu: Er ist flüchtig (höchstens sieben Tage) und enthält die Originalfotos.

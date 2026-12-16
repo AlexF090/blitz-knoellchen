@@ -243,7 +243,10 @@
 		</section>
 	{/if}
 
-	<BackupSection onImported={loadEntries} />
+	<!-- Erst nach dem Laden: Ob der Abschnitt zugeklappt startet, hängt von den Einträgen ab. -->
+	{#if loaded}
+		<BackupSection onImported={loadEntries} collapsible={entries.length > 0} />
+	{/if}
 </main>
 
 <PhotoViewer photo={viewerPhoto} origin={viewerOrigin} onClose={() => (viewerTarget = null)} />

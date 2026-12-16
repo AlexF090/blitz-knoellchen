@@ -10,6 +10,7 @@
 	 * Abschnitt „Sicherung & Abgleich“: exportiert Historie und Profil als Datei und liest sie
 	 * auf einem anderen Gerät wieder ein. Die Daten verlassen das Gerät nur über diese Datei.
 	 */
+	import { ChevronDown } from '@lucide/svelte';
 	import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
 	import { parseBackup, serializeBackup } from '#lib/backup/backupSchema.ts';
 	import { isSameProfile } from '#lib/backup/isSameProfile.ts';
@@ -27,9 +28,18 @@
 	interface Props {
 		/** Wird nach einem Import mit neuen Einträgen aufgerufen, damit die Liste neu lädt. */
 		onImported: () => void | Promise<void>;
+		/**
+		 * Klappbar und zu Beginn zugeklappt, sobald die Historie Einträge hat; ohne Einträge ist der
+		 * Abschnitt eine feste Box.
+		 */
+		collapsible?: boolean;
 	}
 
-	let { onImported }: Props = $props();
+	let { onImported, collapsible = false }: Props = $props();
+
+	const contentId = $props.id();
+	let open = $state(false);
+	const contentHidden = $derived(collapsible && !open);
 
 	let statusMessage = $state('');
 	let errorMessage = $state('');
@@ -80,6 +90,9 @@
 		// Gleiche Datei erneut wählen können, z.B. nach einer Korrektur.
 		input.value = '';
 		if (!file) return;
+		// Bringt der Import die ersten Einträge, wird der Abschnitt klappbar; er bleibt dabei offen,
+		// damit Ergebnis und Profil-Rückfrage sichtbar bleiben.
+		open = true;
 		resetMessages();
 		if (file.size > MAX_BACKUP_FILE_SIZE_BYTES) {
 			errorMessage = `Die Datei ist zu groß für eine Sicherung (höchstens ${MAX_BACKUP_FILE_SIZE_BYTES / (1024 * 1024)} MB).`;
@@ -176,27 +189,54 @@
 	};
 </script>
 
-<section aria-labelledby="backup-heading" class="flex flex-col gap-3 group-inset p-4">
+<section aria-labelledby="backup-heading" class="group-inset">
 	<h2 id="backup-heading" class="text-xl font-semibold tracking-tight text-ink">
-		Sicherung &amp; Abgleich
+		{#if collapsible}
+			<button
+				type="button"
+				onclick={() => (open = !open)}
+				aria-expanded={open}
+				aria-controls={contentId}
+				class="flex min-h-12 w-full items-center justify-between gap-3 p-4 text-left hover:bg-pressed active:bg-pressed"
+			>
+				Sicherung &amp; Abgleich
+				<ChevronDown
+					class="size-5 shrink-0 text-ink-muted transition-transform motion-reduce:transition-none {open
+						? 'rotate-180'
+						: ''}"
+					aria-hidden="true"
+				/>
+			</button>
+		{:else}
+			<span class="block px-4 pt-4">Sicherung &amp; Abgleich</span>
+		{/if}
 	</h2>
-	<p class="text-base text-ink-muted">
-		Sichere Historie und Profil als Datei, z. B. in iCloud Drive, und lies sie auf einem anderen
-		Gerät wieder ein. Deine Daten verlassen das Gerät nur über diese Datei – es gibt keinen Server,
-		der sie speichert. Die Datei enthält persönliche Daten und Fotos, bewahre sie sicher auf.
-	</p>
-	<div class="flex flex-col gap-2 sm:flex-row">
-		<button type="button" onclick={exportBackup} disabled={busy} class="flex-1 {buttonPrimary}">
-			Sichern
-		</button>
-		<button
-			type="button"
-			onclick={() => fileInput?.click()}
-			disabled={busy}
-			class="flex-1 {buttonSecondary}"
-		>
-			Wiederherstellen
-		</button>
+	<div
+		id={contentId}
+		hidden={contentHidden}
+		class="flex flex-col gap-3 px-4 pb-4 {collapsible ? '' : 'pt-3'}"
+	>
+		<p class="text-base text-ink-muted">
+			Sichere Historie und Profil als Datei, z. B. in iCloud Drive, und lies sie auf einem anderen
+			Gerät wieder ein. Deine Daten verlassen das Gerät nur über diese Datei – es gibt keinen
+			Server, der sie speichert. Die Datei enthält persönliche Daten und Fotos, bewahre sie sicher
+			auf.
+		</p>
+		<div class="flex flex-col gap-2 sm:flex-row">
+			<button type="button" onclick={exportBackup} disabled={busy} class="flex-1 {buttonPrimary}">
+				Sichern
+			</button>
+			<button
+				type="button"
+				onclick={() => fileInput?.click()}
+				disabled={busy}
+				class="flex-1 {buttonSecondary}"
+			>
+				Wiederherstellen
+			</button>
+		</div>
+		<p role="status" aria-live="polite" class="text-base text-ink empty:hidden">{statusMessage}</p>
+		<p role="alert" class="text-base font-medium text-error-fg empty:hidden">{errorMessage}</p>
 	</div>
 	<input
 		bind:this={fileInput}
@@ -207,8 +247,6 @@
 		onchange={importBackup}
 		class="sr-only"
 	/>
-	<p role="status" aria-live="polite" class="text-base text-ink empty:hidden">{statusMessage}</p>
-	<p role="alert" class="text-base font-medium text-error-fg empty:hidden">{errorMessage}</p>
 </section>
 
 <ConfirmDialog
