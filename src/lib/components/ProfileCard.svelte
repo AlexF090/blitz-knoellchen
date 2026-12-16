@@ -3,7 +3,7 @@
 	 * Die Karte „Deine Angaben“ — Name, Anschrift und Kontaktdaten des Anzeigenden, wahlweise im
 	 * Bearbeiten- oder im Lese-Modus.
 	 */
-	import { ChevronRight } from '@lucide/svelte';
+	import { Pencil } from '@lucide/svelte';
 	import { tick } from 'svelte';
 	import { buttonPrimary, rowAction } from '#lib/ui/buttonStyles.ts';
 	import { onEnterKey } from '#lib/ui/onEnterKey.ts';
@@ -199,9 +199,9 @@
 				{#if form.phone}<p>{form.phone}</p>{/if}
 			</div>
 
-			<button type="button" id={EDIT_BUTTON_ID} onclick={onEdit} class={rowAction}>
-				<span class="flex-1">Bearbeiten</span>
-				<ChevronRight class="size-5 shrink-0 text-ink-faint" aria-hidden="true" />
+			<button type="button" id={EDIT_BUTTON_ID} onclick={onEdit} class="{rowAction} justify-center">
+				<Pencil class="size-5 shrink-0" aria-hidden="true" />
+				Bearbeiten
 			</button>
 		{/if}
 	</div>
