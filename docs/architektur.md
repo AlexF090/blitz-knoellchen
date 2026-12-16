@@ -749,7 +749,9 @@ als `liveError` an die Felder.
   sind beim ersten Rendern ohne Animation grün. Das OCR-Kennzeichen wird erst nach Fokus und
   Verlassen grün (`externalChangeCompletes={false}`), weil ein Lesefehler formal gültig sein kann.
 - **Rot** erscheint für einen ungültigen Wert, auch für ein leeres Pflichtfeld, beim Verlassen
-  oder bei Auswahl (`nextErrorRevealed`), nie beim Fokussieren oder Tippen, und für Absende-Fehler. Ein Fehler zeigt immer den
+  oder bei Auswahl (`nextErrorRevealed`), nie beim Fokussieren oder Tippen, und nach einem
+  Absende-Versuch für jeden ungültigen Wert der dabei geprüften Vorfälle und des Profils, live
+  (Context `submitAttempt.ts`; nach dem Versuch hinzugekommene Vorfälle bleiben ohne Fehler). Ein Fehler zeigt immer den
   aktuellen Text der Live-Validierung und verschwindet sofort, sobald der Wert stimmt.
 - Optionale Felder ohne Regel (Telefon, Hausnummer) werden grün, sobald sie Inhalt haben. Land,
   Textareas und Checkbox-Gruppen werden nie grün.
@@ -825,7 +827,7 @@ Tatort, Fahrzeug, Verstöße, Ausmaß der Behinderung und Gefährdete Personen n
 die Eingabefelder sind dann nicht im DOM. Ein Validierungsfehler klappt den Abschnitt auf, damit
 die Fokussierung des ersten Fehlers (`fieldOrder.ts`) ein Ziel hat. Wurde ein fehlerhafter
 Abschnitt von Hand wieder zugeklappt, öffnet ihn ein Sprung aus Statuszeile oder Übersicht
-trotzdem: `ReportForm` stellt per Context (`errorReveal.ts`) einen Zähler bereit, den jeder Sprung
+trotzdem: `ReportForm` stellt per Context (`src/lib/validation/errorReveal.ts`) einen Zähler bereit, den jeder Sprung
 zu einem ausgehängten Feld erhöht. Die Freitextfelder klappen nur
 auf Mobile (`FreeTextDisclosure`); ab `sm` sind sie immer offen.
 
@@ -903,8 +905,9 @@ Snippets und stehen so nur einmal im Code. Eine reine CSS-Umordnung hätte die D
 Aktionen auf Mobile im Fluss, auf Desktop in der Zusammenfassung stehen. Der Preis: Beim Wechsel
 über den Breakpoint (z. B. Tablet drehen) werden die Vorfälle neu gemountet. Verloren geht der
 lokale Zustand der Komponenten: aufgeklappte Abschnitte, der Aufdeckungszustand der Fehler je
-Feld (`visited`, `errorRevealed`; ein bereits angezeigtes „erforderlich“ verschwindet bis zur
-nächsten Berührung oder zum nächsten Absende-Versuch), offene Dialoge in `VehicleBlock` und der
+Feld (`visited`, `errorRevealed`; ein vor dem Absende-Versuch angezeigtes „erforderlich“ verschwindet
+bis zur nächsten Berührung, nach einem Versuch erscheint es sofort wieder, weil der
+Versuchsstand in `ReportForm` liegt), offene Dialoge in `VehicleBlock` und der
 Lightbox sowie der Fokus. Erhalten bleiben Formulardaten und `collapsedVehicles`, weil beide in
 `ReportForm` liegen.
 
@@ -1038,7 +1041,6 @@ und ließ jeden Commit `package.json` berühren. Der Hook führt jetzt nur noch 
 | `src/lib/components/CheckboxGroupFieldset.svelte`    | Mehrfachauswahl als Checkbox-Gruppe (Ausmaß der Behinderung, gefährdete Personen)                                                                                                                    |
 | `src/lib/components/Checkbox.svelte`                 | Eigen gestaltete Checkbox auf Basis eines nativen `<input type="checkbox">`                                                                                                                          |
 | `src/lib/components/CollapsibleFieldset.svelte`      | Auf- und zuklappbarer Formularabschnitt mit schreibgeschützter Zusammenfassung im zugeklappten Zustand                                                                                               |
-| `src/lib/components/errorReveal.ts`                  | Context, über den `ReportForm` zugeklappte Abschnitte bei einem Sprung zu einem Fehler aufklappt                                                                                                     |
 | `src/lib/components/FreeTextDisclosure.svelte`       | Optionales Freitextfeld, auf Mobile auf- und zuklappbar                                                                                                                                              |
 | `src/lib/components/FieldStatusIcon.svelte`          | Dekorativer Haken für ein gültig ausgefülltes Eingabefeld                                                                                                                                            |
 | `src/lib/config/impactOptions.ts`                    | Auswahllisten für „Ausmaß der Behinderung“ und „Gefährdete Personen“ samt E-Mail-Formulierung                                                                                                        |
@@ -1055,6 +1057,7 @@ und ließ jeden Commit `package.json` berühren. Der Hook führt jetzt nur noch 
 | `src/lib/photo/blobSrc.ts`                           | Svelte-Attachment: `blob:`-URL für ein Bild, wird beim Entfernen freigegeben                                                                                                                         |
 | `src/lib/components/PhotoViewer.svelte`              | Einfache Bildansicht (Dialog, X rechts oben, FLIP-Transition), s. ADR „Zwei Bildansichten“ oben                                                                                                      |
 | `src/lib/motion/flipTransform.ts`                    | Reine Funktionen: Ursprungs- und Zielrechteck → translate/scale/Beschnitt für die FLIP-Transition                                                                                                    |
+| `src/lib/motion/reducedMotion.ts`                    | `prefersReducedMotion`, `transitionDuration` und `scrollBehavior`: Übergangsdauer und Scrollverhalten bei reduzierter Bewegung                                                                       |
 | `src/lib/history/draftSchema.ts`                     | Validierung und Zusammenführung des gespeicherten Entwurfs (Metadaten + Foto-Blobs, Höchstalter)                                                                                                     |
 | `src/lib/history/draftAutosave.ts`                   | Entprelltes Speichern des Entwurfs mit sofortigem `flush`, Schreibvorgänge nacheinander                                                                                                              |
 | `src/lib/profile/profileStore.svelte.ts`             | Runen-Store für das Melderprofil, persistiert in der IndexedDB (Store `profile`)                                                                                                                     |
@@ -1065,6 +1068,8 @@ und ließ jeden Commit `package.json` berühren. Der Hook führt jetzt nur noch 
 | `src/lib/validation/missingFields.ts`                | Reine Funktionen: fehlende Angaben des Formulars mit Sprungziel, Zähltext, Stand je Vorfall                                                                                                          |
 | `src/lib/validation/fieldStatus.ts`                  | Reine Funktionen: sichtbarer Feldzustand (neutral, gültig, Fehler) und angezeigte Fehlermeldung                                                                                                      |
 | `src/lib/validation/fieldVisit.ts`                   | Reine Funktionen: wann ein Feld als abgeschlossen gilt und ein Fehler aufgedeckt wird                                                                                                                |
+| `src/lib/validation/errorReveal.ts`                  | Context, über den `ReportForm` zugeklappte Abschnitte bei einem Sprung zu einem Fehler aufklappt                                                                                                     |
+| `src/lib/validation/submitAttempt.ts`                | Context, über den `ReportForm` und `VehicleBlock` melden, ob ihre Felder schon einen Absende-Versuch hinter sich haben                                                                               |
 | `src/routes/datenschutz/+page.svelte`                | Datenschutzerklärung, aus `Footer.svelte` verlinkt                                                                                                                                                   |
 | `src/routes/sitemap.xml/+server.ts`                  | Vorgerenderte Sitemap der öffentlichen Seiten (`src/lib/seo/sitemap.ts`)                                                                                                                             |
 | `src/routes/impressum/+server.ts`                    | 301-Weiterleitung auf `https://appool.de/impressum`                                                                                                                                                  |
