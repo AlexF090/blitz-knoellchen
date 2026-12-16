@@ -26,19 +26,16 @@
 Nutzer entscheidet; eine Live-Region würde ihn nur einmal beim Erscheinen vorlesen. Beim
 Erscheinen bleibt der Fokus unangetastet; nach der Entscheidung setzt ihn der Aufrufer neu, weil
 der Hinweis samt fokussiertem Button verschwindet. -->
-<section
-	aria-labelledby="draft-resume-title"
-	class="rounded-card bg-surface p-4 shadow-card sm:p-6"
->
-	<h2 id="draft-resume-title" class="text-lg font-semibold text-ink md:text-xl">
+<section aria-labelledby="draft-resume-title" class="group-inset p-4">
+	<h2 id="draft-resume-title" class="text-xl font-semibold tracking-tight text-ink">
 		Entwurf fortsetzen?
 	</h2>
-	<p class="mt-1 text-lg text-ink-muted">
+	<p class="mt-1 text-base text-ink-muted">
 		Ungesendeter Entwurf vom
 		<time datetime={new Date(savedAt).toISOString()}>{formatTimestampDE(savedAt)}</time>
 		mit {vehicleLabel} und {photoLabel}
 	</p>
-	<div class="mt-4 flex gap-2">
+	<div class="mt-4 flex gap-3">
 		<button type="button" onclick={onDiscard} class={['flex-1', buttonDestructiveSecondary]}>
 			Verwerfen
 		</button>

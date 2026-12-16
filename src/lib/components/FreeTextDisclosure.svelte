@@ -52,21 +52,21 @@
 		aria-labelledby="{id}-label"
 		{...ariaFieldProps(id, error)}
 		bind:value
-		class="field-sizing-content max-h-80 min-h-32 w-full resize-y rounded-control border border-border p-2 text-lg"
+		class="field-sizing-content max-h-80 min-h-30 w-full resize-y rounded-control border-[1.5px] border-border bg-surface px-3 py-2.5 text-lg"
 	></textarea>
 	{#if error}<p id="{id}-error" role="alert" class={fieldErrorBase}>{error}</p>{/if}
 {/snippet}
 
 {#if isWideViewport.current}
-	<div class="mt-3">
+	<div class="mt-4 group-inset p-4">
 		<label id="{id}-label" for={id} class={labelBase}>{label}</label>
-		<div class="mt-1">{@render field()}</div>
+		<div class="mt-1.5">{@render field()}</div>
 	</div>
 {:else}
-	<details bind:open class="free-text-details group mt-3 rounded-control border border-border">
+	<details bind:open class="free-text-details group mt-4 group-inset">
 		<summary
 			id="{id}-label"
-			class="flex cursor-pointer list-none items-center justify-between gap-2 px-3 py-2.25 text-lg font-medium text-ink [&::-webkit-details-marker]:hidden"
+			class="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 text-lg font-semibold text-ink hover:bg-pressed active:bg-pressed [&::-webkit-details-marker]:hidden"
 		>
 			<span>{label}</span>
 			<ChevronDown
@@ -74,7 +74,7 @@
 				aria-hidden="true"
 			/>
 		</summary>
-		<div class="px-3 pb-3">{@render field()}</div>
+		<div class="px-4 pb-4">{@render field()}</div>
 	</details>
 {/if}
 

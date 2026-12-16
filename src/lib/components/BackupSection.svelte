@@ -176,30 +176,24 @@
 	};
 </script>
 
-<section
-	aria-labelledby="backup-heading"
-	class="flex flex-col gap-3 rounded-card bg-surface p-3 shadow-card"
->
-	<h2 id="backup-heading" class="text-lg font-semibold text-ink">Sicherung &amp; Abgleich</h2>
+<section aria-labelledby="backup-heading" class="flex flex-col gap-3 group-inset p-4">
+	<h2 id="backup-heading" class="text-xl font-semibold tracking-tight text-ink">
+		Sicherung &amp; Abgleich
+	</h2>
 	<p class="text-base text-ink-muted">
 		Sichere Historie und Profil als Datei, z. B. in iCloud Drive, und lies sie auf einem anderen
 		Gerät wieder ein. Deine Daten verlassen das Gerät nur über diese Datei – es gibt keinen Server,
 		der sie speichert. Die Datei enthält persönliche Daten und Fotos, bewahre sie sicher auf.
 	</p>
 	<div class="flex flex-col gap-2 sm:flex-row">
-		<button
-			type="button"
-			onclick={exportBackup}
-			disabled={busy}
-			class="min-h-11 flex-1 {buttonPrimary}"
-		>
+		<button type="button" onclick={exportBackup} disabled={busy} class="flex-1 {buttonPrimary}">
 			Sichern
 		</button>
 		<button
 			type="button"
 			onclick={() => fileInput?.click()}
 			disabled={busy}
-			class="min-h-11 flex-1 {buttonSecondary}"
+			class="flex-1 {buttonSecondary}"
 		>
 			Wiederherstellen
 		</button>

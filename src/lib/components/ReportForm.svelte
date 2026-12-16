@@ -700,12 +700,12 @@
 	};
 </script>
 
-<form onsubmit={onSubmit} class="flex flex-col gap-4">
+<form onsubmit={onSubmit} class="flex flex-col gap-7">
 	{#if sendError}
 		<p
 			role="alert"
 			transition:fly={{ y: -8, duration: transitionDuration(200) }}
-			class="rounded-card bg-error-bg p-3 text-error-fg"
+			class="rounded-group border-[1.5px] border-error-fg bg-error-bg px-4 py-3 font-medium text-error-fg"
 		>
 			{sendError}
 		</p>
@@ -713,7 +713,7 @@
 		<p
 			role="alert"
 			transition:fly={{ y: -8, duration: transitionDuration(200) }}
-			class="rounded-card bg-warning-bg p-3 text-warning-fg"
+			class="rounded-group bg-warning-bg px-4 py-3 font-medium text-warning-fg"
 		>
 			{sendResults.filter((r) => r.ok).length} von {sendResults.length} Anzeigen erfolgreich versendet.
 			Fehlgeschlagen: {sendResults
@@ -725,7 +725,7 @@
 	{/if}
 
 	{#if !formReady}
-		<div class="rounded-card bg-surface p-4 shadow-card sm:p-6">
+		<div class="mt-7 group-inset p-4">
 			<p role="status" class="sr-only">Formular wird geladen…</p>
 			<div aria-hidden="true">
 				<div class="h-4 w-32 animate-pulse rounded bg-border motion-reduce:animate-none"></div>
@@ -769,10 +769,8 @@
 			/>
 		</div>
 
-		<div class="flex flex-col gap-4">
-			<div
-				class={`grid grid-cols-1 gap-4 ${form.vehicles.length > 1 ? 'md:grid-cols-2' : ''} lg:grid-cols-1`}
-			>
+		<div class="flex flex-col gap-7">
+			<div class="flex flex-col gap-10">
 				{#each form.vehicles as vehicle, index (vehicle.id)}
 					<div id="vehicle-block-{vehicle.id}">
 						<VehicleBlock
@@ -812,17 +810,24 @@
 				{/each}
 			</div>
 
-			<button type="button" onclick={addVehicle} class={buttonSecondary}>
-				+ Weiteres Fahrzeug hinzufügen
-			</button>
+			<div class="group-inset">
+				<button
+					type="button"
+					onclick={addVehicle}
+					class="group-row w-full text-left text-lg font-semibold text-primary-600 hover:bg-pressed active:bg-pressed"
+				>
+					+ Weiteres Fahrzeug hinzufügen
+				</button>
+			</div>
 		</div>
 	{/if}
 
-	<div class="mt-4 border-t border-border pt-4">
+	<div>
 		{#if form.vehicles.length > 1 && vehicleFineEstimates.some(Boolean)}
-			<div class="mx-auto mb-3 max-w-md lg:max-w-5xl">
-				<h2 class="text-lg font-semibold text-ink">Geschätzte Kosten aller Vorfälle</h2>
+			<section aria-labelledby="total-fine-heading" class="mb-4">
+				<h2 id="total-fine-heading" class="section-header">Geschätzte Kosten aller Vorfälle</h2>
 				<FineBreakdown
+					class="group-inset px-4 py-3"
 					estimate={sumFineEstimatesWithFees(vehicleFineEstimates)}
 					fineLabel="Bußgelder"
 				>
@@ -832,17 +837,14 @@
 						</a>
 					{/snippet}
 				</FineBreakdown>
-			</div>
+			</section>
 		{/if}
 		{#if actionsDisabledReason}
-			<p
-				id="form-actions-disabled-reason"
-				class="mx-auto mb-3 max-w-md text-lg text-ink-muted lg:max-w-5xl"
-			>
+			<p id="form-actions-disabled-reason" class="mb-3 px-4 text-base text-warning-fg">
 				{actionsDisabledReason}
 			</p>
 		{/if}
-		<div class="mx-auto flex max-w-md items-center gap-6 lg:max-w-5xl">
+		<div class="flex items-center gap-3">
 			<button
 				type="button"
 				onclick={openResetDialog}

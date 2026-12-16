@@ -540,7 +540,7 @@
 	onclick={handleBackdropClick}
 	onkeydown={handleKeydown}
 	aria-label="Foto-Vorschau"
-	class="lightbox m-auto max-h-none max-w-none overflow-hidden rounded-card bg-surface p-0 shadow-card backdrop:bg-viewer-scrim"
+	class="lightbox m-auto max-h-none max-w-none overflow-hidden rounded-group bg-surface p-0 shadow-overlay backdrop:bg-viewer-scrim"
 >
 	{#if photo && objectUrl}
 		<!-- dvh statt vh: Die Höhe folgt der sichtbaren Fläche, auch wenn die Browserleiste einfährt.

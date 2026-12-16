@@ -145,7 +145,7 @@
 			bind:value={vehicle.locationHouseNumber}
 		/>
 	</div>
-	{#if geocodeWarning}<p role="status" class="mt-1 text-lg text-warning-fg">
+	{#if geocodeWarning}<p role="status" class="mt-1.5 text-base font-medium text-warning-fg">
 			{geocodeWarning}
 		</p>{/if}
 	<div class="mt-2 grid grid-cols-[7rem_1fr] gap-3">

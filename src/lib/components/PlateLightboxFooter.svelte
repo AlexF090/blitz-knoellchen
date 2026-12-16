@@ -129,7 +129,7 @@
 			onclick={readPlate}
 			aria-disabled={isBusy}
 			aria-busy={isBusy}
-			class="{buttonSecondary} inline-flex min-h-11 shrink-0 items-center gap-2 aria-disabled:opacity-50"
+			class="{buttonSecondary} inline-flex shrink-0 gap-2 aria-disabled:opacity-50"
 		>
 			<ScanText class="size-5" aria-hidden="true" />
 			{isBusy ? 'Liest …' : 'Aus Foto lesen'}

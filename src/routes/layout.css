@@ -84,21 +84,11 @@
 	/* Abdunkelung hinter Dialogen. */
 	--color-backdrop: oklch(15% 0 0 / 0.4);
 
-	/* Fahrzeug-Akzentfarben — zur visuellen Unterscheidung mehrerer Karten */
-	--color-vehicle-1: oklch(47.22% 0.0874 247.81);
-	--color-vehicle-2: oklch(48.08% 0.1142 301.77);
-	--color-vehicle-3: oklch(56.73% 0.1301 355.3);
-	--color-vehicle-4: oklch(53.54% 0.0967 150.4);
-	--color-vehicle-5: oklch(57.04% 0.1015 65.44);
-	--color-vehicle-6: oklch(58.64% 0.0741 195.32);
-
 	/* Radien: Gruppen 12 px, Bedienelemente 10 px, Kapseln voll gerundet. Gruppen liegen flach
 	   auf dem Seitenhintergrund, nur Overlays (Sheets, Dialoge) werfen einen Schatten. */
 	--radius-group: 0.75rem;
-	--radius-card: var(--radius-group);
 	--radius-control: 0.625rem;
 	--radius-pill: 100rem;
-	--shadow-card: 0 0 0 0 oklch(0% 0 0 / 0);
 	--shadow-overlay: 0 8px 24px oklch(0% 0 0 / 0.12), 0 2px 8px oklch(0% 0 0 / 0.08);
 
 	/* Systemschrift: SF Pro auf Apple-Geräten, sonst die Systemschrift der Plattform. */
@@ -187,13 +177,6 @@
 		--color-primary-button-hover: oklch(84% 0.1 250);
 		--color-on-primary: oklch(15% 0 0);
 		--color-backdrop: oklch(0% 0 0 / 0.6);
-
-		--color-vehicle-1: oklch(70% 0.09 247.81);
-		--color-vehicle-2: oklch(70% 0.11 301.77);
-		--color-vehicle-3: oklch(74% 0.12 355.3);
-		--color-vehicle-4: oklch(72% 0.09 150.4);
-		--color-vehicle-5: oklch(74% 0.09 65.44);
-		--color-vehicle-6: oklch(75% 0.07 195.32);
 
 		--shadow-overlay: 0 8px 24px oklch(0% 0 0 / 0.4), 0 2px 8px oklch(0% 0 0 / 0.3);
 	}

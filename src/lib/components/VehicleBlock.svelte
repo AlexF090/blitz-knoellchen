@@ -11,7 +11,6 @@
 	} from '#lib/config/impactOptions.ts';
 	import { ENDANGERED_PERSON_ICONS, IMPAIRMENT_ICONS } from '#lib/config/impactOptionIcons.ts';
 	import { INCIDENT_TYPE_ICONS } from '#lib/config/incidentTypeIcons.ts';
-	import { getVehicleAccentClass } from '#lib/config/vehicleColors.ts';
 	import { triggerHaptic } from '#lib/haptics/vibrate.ts';
 	import { transitionDuration } from '#lib/motion/reducedMotion.ts';
 	import { estimateVehicleFine } from '#lib/fines/estimateVehicleFine.ts';
@@ -29,7 +28,7 @@
 	import { restorePhotoOriginal, toPixelatedPhoto } from '#lib/photo/photoOriginal.ts';
 	import { buildVehicleSummaryRows } from '#lib/report/vehicleSummary.ts';
 	import { requiredMark } from '#lib/ui/inputStyles.ts';
-	import { buttonDestructive, buttonPrimary, buttonSecondary } from '#lib/ui/buttonStyles.ts';
+	import { buttonDestructive, buttonSecondary } from '#lib/ui/buttonStyles.ts';
 	import { onEnterKey } from '#lib/ui/onEnterKey.ts';
 	import type {
 		PhotoEntry,
@@ -38,7 +37,7 @@
 		VehicleErrors
 	} from '#lib/validation/formSchema.ts';
 	import { MAX_FREE_TEXT_LENGTH, validateVehicle } from '#lib/validation/formSchema.ts';
-	import { Check, Eye, RotateCcw, Trash2 } from '@lucide/svelte';
+	import { Check, ChevronRight, Eye, RotateCcw, Trash2 } from '@lucide/svelte';
 	import { fade } from 'svelte/transition';
 	import CheckboxGroupFieldset from './CheckboxGroupFieldset.svelte';
 	import ConfirmDialog from './ConfirmDialog.svelte';
@@ -284,14 +283,10 @@
 	});
 </script>
 
-<div
-	class="rounded-card border-2 border-l-8 {getVehicleAccentClass(
-		index
-	)} bg-surface p-4 shadow-card sm:p-6"
->
-	<div class="flex items-center justify-between gap-2">
+<div>
+	<div class="flex items-center justify-between gap-2 pl-4">
 		<div>
-			<h3 class="text-lg font-semibold text-ink md:text-xl">
+			<h3 class="text-xl font-semibold tracking-tight text-ink">
 				{total > 1 ? `Vorfall ${index + 1}` : 'Vorfall'}
 			</h3>
 			<p class="text-base text-ink-muted">Betrifft ein Fahrzeug</p>
@@ -301,7 +296,7 @@
 			onclick={openResetDialog}
 			aria-label={total > 1 ? 'Vorfall entfernen' : 'Vorfall zurücksetzen'}
 			title={total > 1 ? 'Entfernen' : 'Zurücksetzen'}
-			class="flex size-11 items-center justify-center rounded-full text-error-fg hover:bg-error-fg/10"
+			class="-mr-1 flex size-11 items-center justify-center rounded-full text-error-fg hover:bg-pressed active:bg-pressed"
 		>
 			{#if total > 1}
 				<Trash2 class="size-5" aria-hidden="true" />
@@ -312,7 +307,7 @@
 	</div>
 
 	{#if !open}
-		<div transition:fade={{ duration: transitionDuration(150) }}>
+		<div transition:fade={{ duration: transitionDuration(150) }} class="mt-3 group-inset px-4 pb-4">
 			<SummaryList rows={buildVehicleSummaryRows(vehicle, incidentTypes, { includeEmpty: true })}>
 				{#snippet leading()}
 					<div>
@@ -348,15 +343,17 @@
 			</SummaryList>
 		</div>
 		{#if errors}
-			<p role="alert" class="mt-1 text-lg text-error-fg">Angaben unvollständig</p>
+			<p role="alert" class="mt-2 px-4 text-base font-medium text-error-fg">
+				Angaben unvollständig
+			</p>
 		{/if}
 	{/if}
 
 	{#if open}
 		<!-- svelte-ignore a11y_no_static_element_interactions -->
 		<div onkeydown={onVehicleFieldKeydown}>
-			<div class="mt-3">
-				<p class="text-lg font-medium text-ink">
+			<div class="mt-4">
+				<p class="section-header">
 					Fotos mit diesem Fahrzeug
 					<span class="whitespace-nowrap">
 						(max. {maxPhotos}) <span class={requiredMark} aria-hidden="true">*</span><span
@@ -366,69 +363,71 @@
 						</span>
 					</span>
 				</p>
-				{#if pool.length === 0}
-					<p class="mt-1 text-lg text-ink-muted">Zuerst oben ein Foto hinzufügen.</p>
-				{:else}
-					<p class="mt-1 text-base text-ink-muted">
-						Haken setzen zum Auswählen, Foto antippen zum Vergrößern.
-					</p>
-					<div class="mt-2 grid grid-cols-3 gap-2 sm:grid-cols-5 sm:gap-3">
-						{#each pool as photo (photo.id)}
-							{@const selected = vehicle.photoIds.includes(photo.id)}
-							{@const blocked = isPhotoSelectionFull && !selected}
-							<div
-								class="relative aspect-square overflow-hidden rounded-control border border-border"
-								class:ring-3={selected}
-								class:ring-success-indicator={selected}
-							>
-								<button
-									type="button"
-									onclick={() => openLightbox(photo.blob, `Foto ${photo.fileName}`)}
-									aria-label="Foto {photo.fileName} vergrößern"
-									class="block size-full focus-visible:outline-offset-[-3px]"
-									class:opacity-40={blocked}
+				<div class="group-inset p-4">
+					{#if pool.length === 0}
+						<p class="text-lg text-ink-muted">Zuerst oben ein Foto hinzufügen.</p>
+					{:else}
+						<p class="text-base text-ink-muted">
+							Haken setzen zum Auswählen, Foto antippen zum Vergrößern.
+						</p>
+						<div class="mt-2 grid grid-cols-3 gap-2 sm:grid-cols-5 sm:gap-3">
+							{#each pool as photo (photo.id)}
+								{@const selected = vehicle.photoIds.includes(photo.id)}
+								{@const blocked = isPhotoSelectionFull && !selected}
+								<div
+									class="relative aspect-square overflow-hidden rounded-control border border-border"
+									class:ring-3={selected}
+									class:ring-primary-600={selected}
 								>
-									<img
-										{@attach blobSrc(photo.blob)}
-										alt=""
-										width="120"
-										height="120"
-										class="size-full object-cover"
-									/>
-								</button>
-								<!-- Eigene 44-px-Trefferfläche in der Ecke: Das Bild selbst öffnet die Vorschau. -->
-								<button
-									type="button"
-									onclick={() => togglePhoto(photo.id)}
-									aria-label="Foto {photo.fileName} auswählen"
-									aria-pressed={selected}
-									aria-disabled={blocked ? 'true' : undefined}
-									aria-describedby={blocked ? photoLimitHintId : undefined}
-									class="absolute top-0 right-0 flex size-11 items-start justify-end p-1.5 focus-visible:outline-offset-[-3px]"
-									class:cursor-not-allowed={blocked}
-								>
-									<span
-										aria-hidden="true"
-										class="flex size-7 items-center justify-center rounded-full border-2 border-on-photo backdrop-blur-sm transition-colors motion-reduce:transition-none {selected
-											? 'bg-success-indicator text-surface'
-											: 'bg-photo-scrim text-transparent'}"
+									<button
+										type="button"
+										onclick={() => openLightbox(photo.blob, `Foto ${photo.fileName}`)}
+										aria-label="Foto {photo.fileName} vergrößern"
+										class="block size-full focus-visible:outline-offset-[-3px]"
 										class:opacity-40={blocked}
 									>
-										<Check class="size-4" strokeWidth={3} />
-									</span>
-								</button>
-							</div>
-						{/each}
-					</div>
-				{/if}
-				{#if hasBlockedPhotos}
-					<p id={photoLimitHintId} class="mt-1 text-lg text-ink-muted">
-						Maximal {maxPhotos} Fotos pro Fahrzeug – zum Tauschen zuerst eins abwählen.
-					</p>
-				{/if}
-				{#if errors?.photoIds}<p role="alert" class="mt-1 text-lg text-error-fg">
-						{errors.photoIds}
-					</p>{/if}
+										<img
+											{@attach blobSrc(photo.blob)}
+											alt=""
+											width="120"
+											height="120"
+											class="size-full object-cover"
+										/>
+									</button>
+									<!-- Eigene 44-px-Trefferfläche in der Ecke: Das Bild selbst öffnet die Vorschau. -->
+									<button
+										type="button"
+										onclick={() => togglePhoto(photo.id)}
+										aria-label="Foto {photo.fileName} auswählen"
+										aria-pressed={selected}
+										aria-disabled={blocked ? 'true' : undefined}
+										aria-describedby={blocked ? photoLimitHintId : undefined}
+										class="absolute top-0 right-0 flex size-11 items-start justify-end p-1.5 focus-visible:outline-offset-[-3px]"
+										class:cursor-not-allowed={blocked}
+									>
+										<span
+											aria-hidden="true"
+											class="flex size-7 items-center justify-center rounded-full border-2 border-on-photo backdrop-blur-sm transition-colors motion-reduce:transition-none {selected
+												? 'bg-primary-button text-on-primary'
+												: 'bg-photo-scrim text-transparent'}"
+											class:opacity-40={blocked}
+										>
+											<Check class="size-4" strokeWidth={3} />
+										</span>
+									</button>
+								</div>
+							{/each}
+						</div>
+					{/if}
+					{#if hasBlockedPhotos}
+						<p id={photoLimitHintId} class="mt-2 text-base text-ink-muted">
+							Maximal {maxPhotos} Fotos pro Fahrzeug – zum Tauschen zuerst eins abwählen.
+						</p>
+					{/if}
+					{#if errors?.photoIds}<p role="alert" class="mt-2 text-base font-medium text-error-fg">
+							{errors.photoIds}
+						</p>{/if}
+				</div>
 			</div>
 
 			<IncidentLocationFieldset bind:vehicle {errors} {geocodeWarning} />
@@ -499,23 +498,14 @@
 	<FineEstimateNote estimate={fineEstimate} />
 
 	<div class="mt-4">
-		<div class="flex items-center gap-6">
-			<button
-				type="button"
-				onclick={openPreviewDialog}
-				disabled={!isComplete}
-				title={isComplete ? undefined : 'Erst verfügbar, wenn alle Pflichtfelder ausgefüllt sind.'}
-				class="flex flex-1 items-center justify-center gap-1 {buttonSecondary} disabled:cursor-not-allowed disabled:opacity-50"
-			>
-				<Eye class="size-4" aria-hidden="true" />
-				Vorschau
-			</button>
+		<!-- Aktionen als Zeilen einer Gruppe: „Fertig“ zentriert wie eine iOS-Abschlussaktion. -->
+		<div class="group-inset">
 			{#if open}
 				<button
 					type="button"
 					onclick={() => isComplete && (open = false)}
 					disabled={!isComplete}
-					class="flex flex-1 items-center justify-center gap-1 {buttonPrimary} disabled:cursor-not-allowed disabled:bg-border disabled:text-ink-muted"
+					class="group-row w-full justify-center text-lg font-semibold text-primary-600 not-disabled:hover:bg-pressed not-disabled:active:bg-pressed disabled:cursor-not-allowed disabled:text-ink-muted"
 					aria-expanded={open}
 				>
 					Fertig
@@ -524,18 +514,29 @@
 				<button
 					type="button"
 					onclick={() => (open = true)}
-					class="flex flex-1 items-center justify-center gap-1 {buttonSecondary}"
+					class="group-row w-full text-left text-lg font-semibold text-primary-600 hover:bg-pressed active:bg-pressed"
 					aria-expanded={open}
 				>
-					Bearbeiten
+					<span class="flex-1">Bearbeiten</span>
+					<ChevronRight class="size-5 shrink-0 text-ink-faint" aria-hidden="true" />
 				</button>
 			{/if}
+			<button
+				type="button"
+				onclick={openPreviewDialog}
+				disabled={!isComplete}
+				title={isComplete ? undefined : 'Erst verfügbar, wenn alle Pflichtfelder ausgefüllt sind.'}
+				class="group-row w-full text-left text-lg font-semibold text-primary-600 not-disabled:hover:bg-pressed not-disabled:active:bg-pressed disabled:cursor-not-allowed disabled:text-ink-muted"
+			>
+				<Eye class="size-5 shrink-0" aria-hidden="true" />
+				<span class="flex-1">Vorschau</span>
+			</button>
 		</div>
 		{#if open && !isComplete}
 			<div
 				role="status"
 				transition:fade={{ duration: transitionDuration(150) }}
-				class="mt-1 text-lg text-ink-muted"
+				class="mt-3 rounded-group bg-warning-bg px-4 py-3 text-base font-medium text-warning-fg"
 			>
 				<p>Noch nicht einklappbar, bitte prüfen:</p>
 				<ul class="mt-1 list-disc pl-5">

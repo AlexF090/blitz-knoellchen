@@ -127,7 +127,7 @@
 	class="mx-auto flex min-h-screen w-full max-w-[42.5rem] flex-col gap-4 px-4 pt-4 pb-8 outline-none"
 >
 	<div class="flex items-center justify-between gap-2">
-		<h1 class="text-xl font-semibold tracking-tight text-ink md:text-2xl">Historie</h1>
+		<h1 class="pt-2 text-large-title font-bold text-ink">Historie</h1>
 		{#if entries.length > 0}
 			<button
 				type="button"
@@ -148,7 +148,7 @@
 	<ul class="flex flex-col gap-3">
 		{#each entries as entry (entry.id)}
 			{@const estimate = fineEstimates.get(entry.id)}
-			<li class="rounded-card bg-surface p-3 shadow-card">
+			<li class="group-inset p-4">
 				<div class="flex items-start justify-between gap-2">
 					<h2 class="text-lg font-medium text-ink">{entry.incidentTypeLabels.join(', ')}</h2>
 					<button
@@ -156,7 +156,7 @@
 						onclick={() => openEntryDialog(entry)}
 						aria-label="Eintrag löschen"
 						title="Löschen"
-						class="flex size-11 shrink-0 items-center justify-center rounded-full text-error-fg hover:bg-error-fg/10"
+						class="flex size-11 shrink-0 items-center justify-center rounded-full text-error-fg hover:bg-pressed active:bg-pressed"
 					>
 						<Trash2 class="size-5" aria-hidden="true" />
 					</button>
@@ -220,10 +220,7 @@
 	</ul>
 
 	{#if entries.length > 0}
-		<section
-			aria-labelledby="fine-total-heading"
-			class="rounded-card border-2 border-primary-500 bg-surface p-3"
-		>
+		<section aria-labelledby="fine-total-heading" class="group-inset p-4">
 			<h2 id="fine-total-heading" class="text-lg font-semibold text-ink">Summe aller Meldungen</h2>
 			<p class="text-lg text-ink">
 				{entries.length}

@@ -47,15 +47,15 @@
 	onclick={onBackdropClick}
 	{onclose}
 	aria-labelledby={titleId}
-	class="fixed inset-x-0 top-auto bottom-0 m-0 flex max-h-[85dvh] w-full max-w-none flex-col
-		rounded-t-card rounded-b-none border-t border-surface/40 bg-surface/70 p-4 pb-sheet-bottom shadow-overlay
-		backdrop-blur-2xl backdrop:bg-ink/40 backdrop:backdrop-blur-sm sm:inset-0 sm:m-auto
-		sm:max-h-[85dvh] sm:w-[90vw] {desktopMaxWidthClass} sm:rounded-card sm:border sm:p-6 sm:pb-6"
+	class="fixed inset-x-0 top-auto bottom-0 mx-auto mb-0 flex max-h-[88dvh] w-full max-w-md flex-col
+		rounded-t-[1.25rem] rounded-b-none bg-surface px-4 pt-5 pb-sheet-bottom text-ink shadow-overlay
+		backdrop:bg-backdrop sm:inset-0 sm:m-auto sm:max-h-[85dvh] sm:w-[90vw] {desktopMaxWidthClass}
+		sm:rounded-[1.25rem] sm:p-6"
 >
 	<!-- overscroll-contain: am Ende der Dialog-Liste scrollt sonst die Seite dahinter weiter. -->
 	<div class="overflow-y-auto overscroll-contain">
-		<h3 id={titleId} class="text-lg font-semibold text-ink md:text-xl">{title}</h3>
+		<h3 id={titleId} class="text-xl font-semibold tracking-tight text-ink">{title}</h3>
 		{@render children()}
 	</div>
-	<div class="mt-4 flex shrink-0 gap-2">{@render actions()}</div>
+	<div class="mt-4 flex shrink-0 gap-3">{@render actions()}</div>
 </dialog>

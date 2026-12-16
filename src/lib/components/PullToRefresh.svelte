@@ -84,7 +84,7 @@
 		style:transition={pulling ? 'none' : 'opacity 200ms ease-out'}
 	>
 		<div
-			class="rounded-full bg-surface p-4 shadow-card"
+			class="rounded-full bg-surface p-4 shadow-overlay"
 			style:transform="scale({refreshing ? 1 : progress})"
 			style:transition={pulling ? 'none' : 'transform 200ms ease-out'}
 		>

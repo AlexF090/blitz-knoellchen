@@ -20,7 +20,7 @@
 	const breakdown = $derived(formatFineBreakdown(estimate));
 </script>
 
-<dl class="flex flex-col gap-1 text-lg text-ink {className}">
+<dl class="flex flex-col gap-2 text-lg text-ink {className}">
 	<div class="flex flex-wrap justify-between gap-x-3">
 		<dt class="text-ink-muted">{fineLabel}</dt>
 		<dd class="ms-auto text-end">{breakdown.fine}</dd>
@@ -32,7 +32,7 @@
 			<dd class="basis-full text-base text-ink-muted">{breakdown.feesNote}</dd>
 		{/if}
 	</div>
-	<div class="flex flex-wrap justify-between gap-x-3 border-t border-border pt-1">
+	<div class="flex flex-wrap justify-between gap-x-3 border-t-[0.5px] border-separator pt-2">
 		<dt class="font-semibold">Insgesamt</dt>
 		<dd class="ms-auto text-end">
 			<strong class="font-semibold">{breakdown.total}</strong>

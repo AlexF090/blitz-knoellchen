@@ -120,15 +120,16 @@
 <div bind:this={containerElement}>
 	<FormField {id} label="Marke" required {error} {value} {liveError} {liveValidation}>
 		{#snippet control(context)}
-			<div role="group" aria-label="Häufige Marken" class="mt-1 flex flex-wrap gap-2">
+			<div role="group" aria-label="Häufige Marken" class="mt-1.5 flex flex-wrap gap-2">
 				{#each CHIP_MAKES as make (make)}
 					<button
 						type="button"
 						aria-pressed={value.trim() === make}
 						onclick={() => selectMake(make, context)}
-						class="min-h-11 rounded-control border px-3 text-lg {value.trim() === make
-							? 'border-primary-button bg-primary-button text-on-primary'
-							: 'border-border bg-surface text-ink'}"
+						class="min-h-11 rounded-pill bg-surface px-3.5 text-lg hover:bg-pressed {value.trim() ===
+						make
+							? 'border-2 border-primary-600 font-semibold text-primary-600'
+							: 'border-[1.5px] border-border font-medium text-ink'}"
 					>
 						{make}
 					</button>
@@ -177,7 +178,7 @@
 						onmousedown={(event) => event.preventDefault()}
 						onpointerdown={() => (pointerInsideList = true)}
 						onpointercancel={() => (pointerInsideList = false)}
-						class="absolute z-10 mt-1 max-h-60 w-full overflow-y-auto overscroll-contain rounded-control border border-border bg-surface shadow-card"
+						class="absolute z-10 mt-1 max-h-60 w-full overflow-y-auto overscroll-contain rounded-control border border-border bg-surface shadow-overlay"
 					>
 						{#each options as make, index (make)}
 							<!-- svelte-ignore a11y_click_events_have_key_events -->

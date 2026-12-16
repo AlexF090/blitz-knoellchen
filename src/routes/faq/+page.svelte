@@ -76,16 +76,16 @@
 	tabindex="-1"
 	class="mx-auto flex min-h-screen w-full max-w-[42.5rem] flex-col gap-4 px-4 pt-4 pb-8 text-lg text-ink outline-none"
 >
-	<h1 class="text-xl font-semibold tracking-tight text-ink md:text-2xl">FAQ</h1>
+	<h1 class="pt-2 text-large-title font-bold text-ink">FAQ</h1>
 
 	<div class="flex flex-col gap-6">
 		<section class="flex flex-col gap-2">
-			<h2 class="font-semibold text-ink">Allgemein</h2>
+			<h2 class="section-header">Allgemein</h2>
 			<Accordion items={generalItems} />
 		</section>
 
 		<section class="flex flex-col gap-2">
-			<h2 class="font-semibold text-ink">Datenschutz</h2>
+			<h2 class="section-header">Datenschutz</h2>
 			<Accordion items={privacyItems} />
 		</section>
 	</div>
@@ -198,7 +198,7 @@
 	<div class="-mx-3 mt-2 overflow-x-auto px-3">
 		<table class="w-full min-w-160 border-collapse text-sm">
 			<thead>
-				<tr class="border-b border-border text-left">
+				<tr class="border-b border-separator text-left">
 					<th scope="col" class="py-2 pr-3 font-semibold">Stelle</th>
 					<th scope="col" class="py-2 pr-3 font-semibold">Welche Daten</th>
 					<th scope="col" class="py-2 pr-3 font-semibold">Speicherort</th>
@@ -207,7 +207,7 @@
 				</tr>
 			</thead>
 			<tbody>
-				<tr class="border-b border-border align-top">
+				<tr class="border-b-[0.5px] border-separator align-top">
 					<td class="py-2 pr-3">Dein Gerät</td>
 					<td class="py-2 pr-3">
 						Profil (Name, Anschrift, E-Mail, ggf. Telefon), Historie, Formularentwurf
@@ -216,14 +216,14 @@
 					<td class="py-2 pr-3">Bis du sie selbst löschst (Entwurf: max. 7 Tage)</td>
 					<td class="py-2">Nur du</td>
 				</tr>
-				<tr class="border-b border-border align-top">
+				<tr class="border-b-[0.5px] border-separator align-top">
 					<td class="py-2 pr-3">Geoapify</td>
 					<td class="py-2 pr-3">GPS-Koordinaten bzw. eingetippter Adresstext</td>
 					<td class="py-2 pr-3">Beim Anbieter, in der EU</td>
 					<td class="py-2 pr-3">Nur zur Beantwortung der Anfrage</td>
 					<td class="py-2">Geoapify als Dienstleister</td>
 				</tr>
-				<tr class="border-b border-border align-top">
+				<tr class="border-b-[0.5px] border-separator align-top">
 					<td class="py-2 pr-3">Brevo</td>
 					<td class="py-2 pr-3">
 						Vollständige Anzeige: Name, Anschrift, E-Mail, Kennzeichen, Tatort, Tatzeit, Verstoßart,
@@ -235,14 +235,14 @@
 					</td>
 					<td class="py-2">Brevo als Versanddienstleister</td>
 				</tr>
-				<tr class="border-b border-border align-top">
+				<tr class="border-b-[0.5px] border-separator align-top">
 					<td class="py-2 pr-3">Bußgeldstelle Köln</td>
 					<td class="py-2 pr-3">Vollständige Anzeige inkl. Foto</td>
 					<td class="py-2 pr-3">Bei der Bußgeldstelle</td>
 					<td class="py-2 pr-3">Nach deren gesetzlichen Aufbewahrungspflichten</td>
 					<td class="py-2">Bußgeldstelle Köln</td>
 				</tr>
-				<tr class="border-b border-border align-top">
+				<tr class="border-b-[0.5px] border-separator align-top">
 					<td class="py-2 pr-3">Postfach des Betreibers</td>
 					<td class="py-2 pr-3">
 						Antworten der Bußgeldstelle an die Absenderadresse der App, v. a. automatische

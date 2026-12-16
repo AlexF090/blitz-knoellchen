@@ -70,33 +70,41 @@
 	{describedBy}
 	hasError={Boolean(error)}
 	open={!initiallyCollapsed}
+	flush
 >
-	{#if hint}<p id="{idPrefix}-hint" class="text-base text-ink-muted">{hint}</p>{/if}
-	{#if notice}<p id="{idPrefix}-notice" class="mt-1 text-base text-error-fg">{notice}</p>{/if}
-	<div class="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-2">
+	{#if hint}<p id="{idPrefix}-hint" class="px-4 text-base text-ink-muted">{hint}</p>{/if}
+	{#if notice}<p id="{idPrefix}-notice" class="mt-1 px-4 text-base font-medium text-error-fg">
+			{notice}
+		</p>{/if}
+	<!-- Zeilen wie in iOS-Listen: Icon links, Text und Bußgeld in der Mitte, Markierung rechts. -->
+	<div class="mt-2">
 		{#each options as option (option.id)}
 			{@const icon = icons[option.id]}
-			<label class="flex cursor-pointer items-center gap-2 py-2.25 text-lg text-ink sm:py-2.5">
-				<Checkbox
-					checked={selectedIds.includes(option.id)}
-					onchange={(event) =>
-						(selectedIds = toggleId(selectedIds, option.id, event.currentTarget.checked))}
-				/>
+			<label
+				class="group-row cursor-pointer py-2.5 text-lg text-ink hover:bg-pressed active:bg-pressed"
+			>
 				{#if icon}<OptionIcon {icon} />{/if}
-				<span class="flex flex-col">
+				<span class="flex min-w-0 flex-1 flex-col">
 					{option.label}
 					{#if optionHints[option.id]}
 						<span class="text-base text-ink-muted">{optionHints[option.id]}</span>
 					{/if}
 				</span>
+				<Checkbox
+					checked={selectedIds.includes(option.id)}
+					onchange={(event) =>
+						(selectedIds = toggleId(selectedIds, option.id, event.currentTarget.checked))}
+				/>
 			</label>
 		{/each}
 	</div>
-	{#if error}<p id="{idPrefix}-error" role="alert" class={fieldErrorBase}>{error}</p>{/if}
+	{#if error}<p id="{idPrefix}-error" role="alert" class="px-4 pb-3 {fieldErrorBase}">
+			{error}
+		</p>{/if}
 
 	{#snippet summary()}
 		{#if selectedOptions.length > 0}
-			<ul class="flex flex-col gap-2 py-1 text-lg text-ink" aria-label="Ausgewählt">
+			<ul class="flex flex-col gap-2 px-4 pt-1 pb-3 text-lg text-ink" aria-label="Ausgewählt">
 				{#each selectedOptions as option (option.id)}
 					{@const icon = icons[option.id]}
 					<li class="flex items-center gap-2">
@@ -106,7 +114,7 @@
 				{/each}
 			</ul>
 		{:else}
-			<p class="py-1 text-lg text-ink-muted">Keine Auswahl</p>
+			<p class="px-4 pt-1 pb-3 text-lg text-ink-muted">Keine Auswahl</p>
 		{/if}
 	{/snippet}
 </CollapsibleFieldset>
