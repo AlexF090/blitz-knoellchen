@@ -36,7 +36,7 @@ export const buttonDestructiveSecondary = `${capsule} border-2 border-error-fg t
 export const rowAction =
 	'group-row w-full text-left text-lg font-semibold text-primary-600 not-disabled:not-aria-disabled:hover:bg-pressed not-disabled:not-aria-disabled:active:bg-pressed disabled:cursor-not-allowed disabled:font-normal disabled:text-ink-muted aria-disabled:cursor-not-allowed aria-disabled:font-normal aria-disabled:text-ink-muted';
 
-/** Zeilenaktion mittig mit vorangestelltem Icon, z. B. „Vorschau“, „Fertig“, „Bearbeiten“. */
+/** Zeilenaktion mit mittigem Inhalt, für Aktionen mit Icon vor dem Text („Vorschau“, „Fertig“ …). */
 export const rowActionCentered = `${rowAction} justify-center`;
 
 /**
