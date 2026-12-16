@@ -847,7 +847,9 @@ Kommentarblock enthält die Tokens mit gemessenen Kontrasten.
 - **Bedienelemente:** Buttons sind Kapseln aus `src/lib/ui/buttonStyles.ts`, Eingabefelder
   kommen aus `src/lib/ui/inputStyles.ts`. Destruktive Nebenaktionen wie „Zurücksetzen“ sind
   Text-Buttons (`buttonTextDestructive`).
-- **Marke:** iOS-Blau überall, auch in App-Icon, PWA-Icons, `theme-color` und Link-Vorschau.
+- **Marke:** iOS-Blau als einzige Akzentfarbe, auch in App-Icon, PWA-Icons und Link-Vorschau.
+  `theme-color` und `theme_color` im Manifest folgen dagegen der Kopfleiste (`bar-solid`, hell
+  und dunkel), damit die Statusleiste des Browsers nahtlos in die Glasleiste übergeht.
 
 ### Desktop-Layout: Seitenleiste ab `lg`
 
