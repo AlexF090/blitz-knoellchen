@@ -19,7 +19,7 @@
 
 <!-- Kopfleiste aus Glas-Material (bar-material). Die Innenbreite entspricht der Inhaltsspalte der
      Seite (page-container bzw. reading-container), damit Wortmarke und Inhalt bündig stehen. -->
-<header class="sticky top-0 z-40 border-b-[0.5px] border-bar-hairline bar-material">
+<header class="sticky top-0 z-40 border-b-hairline border-bar-hairline bar-material">
 	<div
 		class="{contentWidth === 'reading'
 			? 'reading-container'
@@ -40,7 +40,7 @@
 				onclick={() => appMode.requestChange()}
 				disabled={!appMode.isRestored}
 				aria-label="Modus wechseln (aktuell {appMode.current === 'live' ? 'Live' : 'Demo'})"
-				class="relative min-h-9 rounded-pill border-[1.5px] px-3 text-base font-semibold before:absolute before:inset-x-0 before:-inset-y-1 {appMode.current ===
+				class="relative min-h-9 rounded-pill border-control px-3 text-base font-semibold before:absolute before:inset-x-0 before:-inset-y-1 {appMode.current ===
 				'live'
 					? 'border-error-fg bg-error-bg text-error-fg'
 					: 'border-border text-ink-muted'}"

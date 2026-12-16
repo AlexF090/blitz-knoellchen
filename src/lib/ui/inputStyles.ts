@@ -9,7 +9,7 @@ export const labelBase = 'block text-base font-medium text-ink';
  * weil zwei Farbklassen derselben Eigenschaft sich nicht zuverlässig überschreiben.
  */
 const inputShape =
-	'mt-1.5 min-h-12 w-full rounded-control border-[1.5px] bg-surface py-2.5 text-lg transition-[border-color,box-shadow] duration-150 ease-out motion-reduce:transition-none';
+	'mt-1.5 min-h-12 w-full rounded-control border-control bg-surface py-2.5 text-lg transition-[border-color,box-shadow] duration-150 ease-out motion-reduce:transition-none';
 /**
  * Klassen für ein einzeiliges Eingabefeld. Rechts bleibt immer Platz für den Haken eines
  * gültigen Feldes, damit sich der Text beim Umschalten nicht bewegt.

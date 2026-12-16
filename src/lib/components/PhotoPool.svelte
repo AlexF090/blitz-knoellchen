@@ -258,7 +258,7 @@
 
 			{#if progress}
 				<div
-					class="relative flex aspect-square items-center justify-center overflow-hidden rounded-control border-[1.5px] border-border bg-surface-sunken"
+					class="relative flex aspect-square items-center justify-center overflow-hidden rounded-control border-control border-border bg-surface-sunken"
 					aria-hidden="true"
 				>
 					<svg

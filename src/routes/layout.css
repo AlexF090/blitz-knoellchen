@@ -113,6 +113,11 @@
 	--radius-pill: 100rem;
 	/* Obere Ecken eines Bottom-Sheets, ab sm alle Ecken des zentrierten Dialogs. */
 	--radius-sheet: 1.25rem;
+	/* Linienstärken: Rahmen von Bedienelementen und Gruppen (`border-control`) sowie Haarlinien
+	   (`border-t-hairline`, `border-b-hairline`, Höhe der Zeilentrenner über
+	   `h-(--border-width-hairline)`). */
+	--border-width-control: 1.5px;
+	--border-width-hairline: 0.5px;
 	--shadow-overlay: 0 8px 24px oklch(0% 0 0 / 0.12), 0 2px 8px oklch(0% 0 0 / 0.08);
 
 	/* Systemschrift: SF Pro auf Apple-Geräten, sonst die Systemschrift der Plattform. */
@@ -236,7 +241,7 @@
 		top: 0;
 		right: 0;
 		left: 1rem;
-		height: 0.5px;
+		height: var(--border-width-hairline);
 		background-color: var(--color-separator);
 	}
 }

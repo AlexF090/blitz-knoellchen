@@ -84,7 +84,7 @@
 		aria-required={required || undefined}
 		{disabled}
 		bind:value
-		class="field-sizing-content max-h-80 min-h-30 w-full resize-y rounded-control border-[1.5px] border-border bg-surface px-3 py-2.5 text-lg disabled:cursor-not-allowed disabled:resize-none disabled:border-dashed disabled:bg-surface-sunken disabled:text-ink-muted"
+		class="field-sizing-content max-h-80 min-h-30 w-full resize-y rounded-control border-control border-border bg-surface px-3 py-2.5 text-lg disabled:cursor-not-allowed disabled:resize-none disabled:border-dashed disabled:bg-surface-sunken disabled:text-ink-muted"
 	></textarea>
 	{#if error}<FieldError id="{id}-error" message={error} />{/if}
 {/snippet}
@@ -93,7 +93,7 @@
 	<!-- Eingebettet trennt eine Haarlinie das Feld von den Zeilen darüber, wie zwischen Gruppenzeilen. -->
 	<div
 		class={embedded
-			? 'relative px-4 pt-3 pb-4 before:absolute before:top-0 before:right-0 before:left-4 before:h-[0.5px] before:bg-separator'
+			? 'relative px-4 pt-3 pb-4 before:absolute before:top-0 before:right-0 before:left-4 before:h-(--border-width-hairline) before:bg-separator'
 			: 'mt-4 group-inset p-4'}
 	>
 		<label id="{id}-label" for={id} class={labelBase}>

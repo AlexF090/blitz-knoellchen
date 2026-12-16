@@ -842,7 +842,7 @@
 		<p
 			role="alert"
 			transition:fly={{ y: -8, duration: transitionDuration(200) }}
-			class="rounded-group border-[1.5px] border-error-fg bg-error-bg px-4 py-3 font-medium text-error-fg"
+			class="rounded-group border-control border-error-fg bg-error-bg px-4 py-3 font-medium text-error-fg"
 		>
 			{sendError}
 		</p>
@@ -1108,7 +1108,7 @@
 		<!-- Fixierte Aktionsleiste am unteren Rand. -->
 		<div
 			bind:clientHeight={actionBarHeight}
-			class="fixed inset-x-0 bottom-0 z-30 border-t-[0.5px] border-bar-hairline bar-material pt-3 pb-bar-bottom"
+			class="fixed inset-x-0 bottom-0 z-30 border-t-hairline border-bar-hairline bar-material pt-3 pb-bar-bottom"
 		>
 			<div class="page-container">
 				{@render actions()}

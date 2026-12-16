@@ -207,7 +207,7 @@
 				</tr>
 			</thead>
 			<tbody>
-				<tr class="border-b-[0.5px] border-separator align-top">
+				<tr class="border-b-hairline border-separator align-top">
 					<td class="py-2 pr-3">Dein Gerät</td>
 					<td class="py-2 pr-3">
 						Profil (Name, Anschrift, E-Mail, ggf. Telefon), Historie, Formularentwurf
@@ -216,14 +216,14 @@
 					<td class="py-2 pr-3">Bis du sie selbst löschst (Entwurf: max. 7 Tage)</td>
 					<td class="py-2">Nur du</td>
 				</tr>
-				<tr class="border-b-[0.5px] border-separator align-top">
+				<tr class="border-b-hairline border-separator align-top">
 					<td class="py-2 pr-3">Geoapify</td>
 					<td class="py-2 pr-3">GPS-Koordinaten bzw. eingetippter Adresstext</td>
 					<td class="py-2 pr-3">Beim Anbieter, in der EU</td>
 					<td class="py-2 pr-3">Nur zur Beantwortung der Anfrage</td>
 					<td class="py-2">Geoapify als Dienstleister</td>
 				</tr>
-				<tr class="border-b-[0.5px] border-separator align-top">
+				<tr class="border-b-hairline border-separator align-top">
 					<td class="py-2 pr-3">Brevo</td>
 					<td class="py-2 pr-3">
 						Vollständige Anzeige: Name, Anschrift, E-Mail, Kennzeichen, Tatort, Tatzeit, Verstoßart,
@@ -235,14 +235,14 @@
 					</td>
 					<td class="py-2">Brevo als Versanddienstleister</td>
 				</tr>
-				<tr class="border-b-[0.5px] border-separator align-top">
+				<tr class="border-b-hairline border-separator align-top">
 					<td class="py-2 pr-3">Bußgeldstelle Köln</td>
 					<td class="py-2 pr-3">Vollständige Anzeige inkl. Foto</td>
 					<td class="py-2 pr-3">Bei der Bußgeldstelle</td>
 					<td class="py-2 pr-3">Nach deren gesetzlichen Aufbewahrungspflichten</td>
 					<td class="py-2">Bußgeldstelle Köln</td>
 				</tr>
-				<tr class="border-b-[0.5px] border-separator align-top">
+				<tr class="border-b-hairline border-separator align-top">
 					<td class="py-2 pr-3">Postfach des Betreibers</td>
 					<td class="py-2 pr-3">
 						Antworten der Bußgeldstelle an die Absenderadresse der App, v. a. automatische

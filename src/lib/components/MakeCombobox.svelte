@@ -129,7 +129,7 @@
 						class="min-h-11 rounded-pill bg-surface px-3.5 text-lg hover:bg-pressed {value.trim() ===
 						make
 							? 'border-2 border-primary-600 font-semibold text-primary-600'
-							: 'border-[1.5px] border-border font-medium text-ink'}"
+							: 'border-control border-border font-medium text-ink'}"
 					>
 						{make}
 					</button>

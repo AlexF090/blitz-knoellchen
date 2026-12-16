@@ -14,7 +14,7 @@ describe('inputStyles', () => {
 	});
 
 	it('inputBase definiert Rahmen, volle Breite und mindestens 48 px Höhe', () => {
-		expect(inputBase).toContain('border-[1.5px]');
+		expect(inputBase).toContain('border-control');
 		expect(inputBase).toContain('w-full');
 		expect(inputBase).toContain('min-h-12');
 	});

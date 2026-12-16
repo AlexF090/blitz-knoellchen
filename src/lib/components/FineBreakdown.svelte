@@ -32,7 +32,7 @@
 			<dd class="basis-full text-base text-ink-muted">{breakdown.feesNote}</dd>
 		{/if}
 	</div>
-	<div class="flex flex-wrap justify-between gap-x-3 border-t-[0.5px] border-separator pt-2">
+	<div class="flex flex-wrap justify-between gap-x-3 border-t-hairline border-separator pt-2">
 		<dt class="font-semibold">Insgesamt</dt>
 		<dd class="ms-auto text-end">
 			<strong class="font-semibold">{breakdown.total}</strong>

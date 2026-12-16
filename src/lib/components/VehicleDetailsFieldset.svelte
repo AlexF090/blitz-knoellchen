@@ -154,7 +154,7 @@
 						onclick={onReadPlateFromPhoto}
 						aria-label="Aus Foto lesen"
 						title="Kennzeichen aus Foto lesen"
-						class="flex size-12 shrink-0 items-center justify-center rounded-control border-[1.5px] border-border bg-surface text-primary-600 hover:bg-pressed active:bg-pressed"
+						class="flex size-12 shrink-0 items-center justify-center rounded-control border-control border-border bg-surface text-primary-600 hover:bg-pressed active:bg-pressed"
 					>
 						<ScanText class="size-5" aria-hidden="true" />
 					</button>

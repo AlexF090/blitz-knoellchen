@@ -858,6 +858,12 @@ Kommentarblock enthält die Tokens mit gemessenen Kontrasten.
 - **Bedienelemente:** Buttons sind Kapseln aus `src/lib/ui/buttonStyles.ts`, Eingabefelder
   kommen aus `src/lib/ui/inputStyles.ts`. Destruktive Nebenaktionen wie „Zurücksetzen“ sind
   Text-Buttons (`buttonTextDestructive`).
+- **Linienstärken:** Zwei Tokens im `@theme`-Block statt roher Pixelwerte: `--border-width-control`
+  (1,5 px, Rahmen von Bedienelementen und Gruppen, Utility `border-control`) und
+  `--border-width-hairline` (0,5 px, Haarlinien, Utilities `border-t-hairline` und
+  `border-b-hairline`; die Höhe der Zeilentrenner in `group-row` und `before:h-(--border-width-hairline)`
+  lesen die Variable direkt). Tailwind erzeugt die `border-*`-Utilities aus dem Namespace
+  `--border-width-*`.
 - **Marke:** iOS-Blau als einzige Akzentfarbe, auch in App-Icon, PWA-Icons und Link-Vorschau.
   `theme-color` und `theme_color` im Manifest folgen dagegen der Kopfleiste (`bar-solid`, hell
   und dunkel), damit die Statusleiste des Browsers nahtlos in die Glasleiste übergeht.

@@ -24,7 +24,7 @@
 <!-- Die gewählte Option trägt neben Farbe und Fläche eine 2-px-Kontur, damit der Zustand auch ohne
      Farbwahrnehmung erkennbar ist (SC 1.4.1). -->
 <div
-	class="mt-1.5 flex w-full gap-1 rounded-group border-[1.5px] border-border bg-surface-sunken p-1"
+	class="mt-1.5 flex w-full gap-1 rounded-group border-control border-border bg-surface-sunken p-1"
 >
 	{#each options as option (option.value)}
 		<label
