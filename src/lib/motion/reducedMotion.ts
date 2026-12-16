@@ -4,3 +4,6 @@ export const prefersReducedMotion = (): boolean =>
 
 /** Liefert die Übergangsdauer, oder 0 bei aktivierter Bewegungsreduktion. */
 export const transitionDuration = (ms: number): number => (prefersReducedMotion() ? 0 : ms);
+
+/** Liefert das Scrollverhalten für `scrollIntoView`: sofort bei Bewegungsreduktion, sonst weich. */
+export const scrollBehavior = (): ScrollBehavior => (prefersReducedMotion() ? 'auto' : 'smooth');

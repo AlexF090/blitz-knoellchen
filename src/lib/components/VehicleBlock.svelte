@@ -12,7 +12,7 @@
 	import { ENDANGERED_PERSON_ICONS, IMPAIRMENT_ICONS } from '#lib/config/impactOptionIcons.ts';
 	import { INCIDENT_TYPE_ICONS } from '#lib/config/incidentTypeIcons.ts';
 	import { triggerHaptic } from '#lib/haptics/vibrate.ts';
-	import { prefersReducedMotion, transitionDuration } from '#lib/motion/reducedMotion.ts';
+	import { scrollBehavior, transitionDuration } from '#lib/motion/reducedMotion.ts';
 	import { listVehicleFieldIssues, vehicleBlockElementId } from '#lib/validation/fieldOrder.ts';
 	import { estimateVehicleFine } from '#lib/fines/estimateVehicleFine.ts';
 	import { buildFineHints } from '#lib/fines/fineHints.ts';
@@ -190,10 +190,7 @@
 		const target =
 			document.getElementById(elementId) ??
 			document.getElementById(vehicleBlockElementId(vehicle.id));
-		target?.scrollIntoView({
-			behavior: prefersReducedMotion() ? 'auto' : 'smooth',
-			block: 'center'
-		});
+		target?.scrollIntoView({ behavior: scrollBehavior(), block: 'center' });
 		target?.focus({ preventScroll: true });
 	};
 

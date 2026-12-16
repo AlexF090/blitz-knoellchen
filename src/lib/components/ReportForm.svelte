@@ -24,7 +24,7 @@
 	} from '#lib/history/db.ts';
 	import { createPreviousReportFinder } from '#lib/history/findPreviousReports.ts';
 	import { createDraftAutosave, DRAFT_AUTOSAVE_DELAY_MS } from '#lib/history/draftAutosave.ts';
-	import { transitionDuration } from '#lib/motion/reducedMotion.ts';
+	import { scrollBehavior, transitionDuration } from '#lib/motion/reducedMotion.ts';
 	import { decideAutoAssignment } from '#lib/photo/autoAssign.ts';
 	import { discardPhotoOriginals, photoIdsToDiscardAfterSend } from '#lib/photo/photoOriginal.ts';
 	import { createPhotoEntry } from '#lib/photo/createPhotoEntry.ts';
@@ -591,7 +591,7 @@
 		await tick();
 		document
 			.getElementById(vehicleBlockElementId(entry.id))
-			?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+			?.scrollIntoView({ behavior: scrollBehavior(), block: 'start' });
 	};
 
 	/** Verwirft die Zuklapp-Zustände von Karten, die es nicht mehr gibt. */
@@ -704,7 +704,7 @@
 	/** Scrollt zu einem fehlerhaften Feld und fokussiert es, auch aus Statuszeile und Übersicht. */
 	const focusErrorTarget = async (target: ErrorTarget) => {
 		if (target.type === 'photos') {
-			photosCardElement?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+			photosCardElement?.scrollIntoView({ behavior: scrollBehavior(), block: 'center' });
 		} else if (target.type === 'profileField') {
 			// Im Lesemodus gibt es die Profilfelder nicht; erst aufklappen, dann fokussieren.
 			if (!isEditingProfile) {
@@ -731,7 +731,7 @@
 			} else {
 				document
 					.getElementById(target.blockElementId)
-					?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+					?.scrollIntoView({ behavior: scrollBehavior(), block: 'center' });
 			}
 		}
 	};
@@ -748,7 +748,7 @@
 		}
 		const block = document.getElementById(vehicleBlockElementId(entry.vehicleId));
 		block?.focus({ preventScroll: true });
-		block?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+		block?.scrollIntoView({ behavior: scrollBehavior(), block: 'start' });
 	};
 
 	/**
