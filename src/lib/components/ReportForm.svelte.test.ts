@@ -462,7 +462,7 @@ describe('ReportForm', () => {
 		await expect.element(page.getByLabelText('Kennzeichen')).toHaveValue('K-BB2222');
 	});
 
-	it('setzt das einzige Fahrzeug über den Reset-Dialog zurück', async () => {
+	it('entfernt auch das einzige Fahrzeug und mit ihm die Fotos', async () => {
 		setDefaultMocks();
 		mockDraft({
 			vehicles: [makeVehicle({ id: 'veh-1' })],
@@ -473,10 +473,12 @@ describe('ReportForm', () => {
 		await resumeDraft();
 		await expect.element(page.getByLabelText('Kennzeichen')).toHaveValue('K-AA1111');
 
-		await userEvent.click(page.getByRole('button', { name: 'Vorfall zurücksetzen' }));
+		await userEvent.click(page.getByRole('button', { name: 'Vorfall entfernen' }));
 		await userEvent.click(page.getByRole('button', { name: 'Entfernen', exact: true }));
 
-		await expect.element(page.getByLabelText('Kennzeichen')).toHaveValue('');
+		await expect.element(page.getByLabelText('Kennzeichen')).not.toBeInTheDocument();
+		await expect.element(page.getByRole('heading', { name: 'Vorfall' })).not.toBeInTheDocument();
+		await expect.poll(() => mockedClearDraft.mock.calls.length).toBeGreaterThan(0);
 	});
 
 	it('sendet ein gültiges Formular ab und zeigt den Erfolgsdialog', async () => {
@@ -1076,7 +1078,7 @@ describe('ReportForm', () => {
 		expect(Object.keys(snapshot?.ui.geocodeWarnings ?? {})).toEqual([snapshot?.vehicles[0].id]);
 	});
 
-	it('setzt die Fehleranzeige eines zurückgesetzten Fahrzeugs zurück', async () => {
+	it('verwirft die Fehleranzeige eines entfernten Fahrzeugs', async () => {
 		setDefaultMocks();
 		mockedGetProfile.mockResolvedValue(validProfile);
 		mockDraft({
@@ -1093,7 +1095,7 @@ describe('ReportForm', () => {
 			.poll(() => document.getElementById('licensePlate-veh-1-error')?.textContent)
 			.toContain('Bitte Kennzeichen angeben.');
 
-		await userEvent.click(page.getByRole('button', { name: 'Vorfall zurücksetzen' }));
+		await userEvent.click(page.getByRole('button', { name: 'Vorfall entfernen' }));
 		await userEvent.click(page.getByRole('button', { name: 'Entfernen', exact: true }));
 
 		await expect.poll(() => document.getElementById('licensePlate-veh-1-error')).toBeNull();

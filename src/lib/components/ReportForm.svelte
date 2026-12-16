@@ -597,12 +597,18 @@
 		);
 	};
 
-	/** Entfernt eine Fahrzeug-Karte; die letzte verbleibende bleibt bestehen. */
+	/**
+	 * Entfernt eine Fahrzeug-Karte. Mit der letzten verschwinden auch die Fotos: Vorfälle entstehen
+	 * aus Fotos, und ohne Vorfall hätten sie kein Ziel mehr.
+	 */
 	const removeVehicle = (id: string) => {
-		if (form.vehicles.length <= 1) return;
 		const removedIndex = form.vehicles.findIndex((vehicle) => vehicle.id === id);
 		form.vehicles = form.vehicles.filter((vehicle) => vehicle.id !== id);
 		vehicleGeocodeWarnings = pruneWarnings(vehicleGeocodeWarnings, form.vehicles);
+		if (form.vehicles.length === 0) {
+			formSessionCount += 1;
+			form.photos = [];
+		}
 		pruneCollapsedVehicles();
 		// errors.vehicles hängt an der Fahrzeug-POSITION, nicht an der id (s. VehicleBlock
 		// errors={errors.vehicles?.[index]}) — ohne Neuindizierung verschieben sich die Fehler
@@ -612,23 +618,6 @@
 				...errors,
 				vehicles: errors.vehicles.filter((_, index) => index !== removedIndex)
 			};
-		}
-	};
-
-	/** Leert eine Fahrzeug-Karte, ohne sie zu entfernen. */
-	const resetVehicle = (id: string) => {
-		const resetIndex = form.vehicles.findIndex((vehicle) => vehicle.id === id);
-		form.vehicles = form.vehicles.map((vehicle) =>
-			vehicle.id === id ? createEmptyVehicle() : vehicle
-		);
-		vehicleGeocodeWarnings = pruneWarnings(vehicleGeocodeWarnings, form.vehicles);
-		pruneCollapsedVehicles();
-		// Das Fahrzeug an dieser Position ist frisch und noch nicht neu validiert — der alte
-		// Fehler-Eintrag an derselben Position würde sonst fälschlich weiter angezeigt.
-		if (resetIndex !== -1 && errors.vehicles) {
-			const nextVehicleErrors = [...errors.vehicles];
-			nextVehicleErrors[resetIndex] = {};
-			errors = { ...errors, vehicles: nextVehicleErrors };
 		}
 	};
 
@@ -939,7 +928,6 @@
 						(isOpen) => (collapsedVehicles[vehicle.id] = !isOpen)
 					}
 					onRemove={() => removeVehicle(vehicle.id)}
-					onReset={() => resetVehicle(vehicle.id)}
 					onPhotoToggled={(photoId, selected) => {
 						if (selected) startPhotoExifApplication(vehicle, photoId);
 					}}

@@ -97,7 +97,9 @@ test('Tippen auf den Hintergrund schließt die Bildansicht', async ({ page }) =>
 test('Entfernen-Button löst nicht die Bildansicht aus und funktioniert weiterhin', async ({
 	page
 }) => {
-	await page.getByRole('button', { name: /entfernen/ }).click();
+	await photoPool(page)
+		.getByRole('button', { name: /entfernen/ })
+		.click();
 	await page.getByRole('dialog').getByRole('button', { name: 'Entfernen', exact: true }).click();
 
 	await expect(page.locator('dialog[open]')).toHaveCount(0);

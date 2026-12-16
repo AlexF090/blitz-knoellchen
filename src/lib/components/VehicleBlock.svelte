@@ -39,7 +39,7 @@
 	} from '#lib/validation/formSchema.ts';
 	import { MAX_FREE_TEXT_LENGTH, validateVehicle } from '#lib/validation/formSchema.ts';
 	import { resolveShownError } from '#lib/validation/fieldStatus.ts';
-	import { Check, ChevronRight, Eye, RotateCcw, Trash2 } from '@lucide/svelte';
+	import { Check, ChevronRight, Eye, Trash2 } from '@lucide/svelte';
 	import { fade } from 'svelte/transition';
 	import CheckboxGroupFieldset from './CheckboxGroupFieldset.svelte';
 	import ConfirmDialog from './ConfirmDialog.svelte';
@@ -75,7 +75,6 @@
 		historyEntries?: HistoryEntry[];
 		previousReportFinder?: PreviousReportFinder;
 		onRemove: () => void;
-		onReset: () => void;
 		/** Meldet jede Änderung der Fotoauswahl, damit der Aufrufer EXIF-Daten übernehmen kann. */
 		onPhotoToggled?: (photoId: string, selected: boolean) => void;
 		/**
@@ -102,7 +101,6 @@
 		historyEntries = [],
 		previousReportFinder,
 		onRemove,
-		onReset,
 		onPhotoToggled,
 		onPhotoReplaced,
 		open = $bindable(true)
@@ -140,21 +138,20 @@
 		if (isOtherVehicle) vehicle.mentionPreviousReports = false;
 	});
 
-	let resetDialog = $state<HTMLDialogElement | undefined>(undefined);
+	let removeDialog = $state<HTMLDialogElement | undefined>(undefined);
 	let previewDialog = $state<HTMLDialogElement | undefined>(undefined);
 
-	/** Öffnet die Rückfrage vor dem Entfernen bzw. Zurücksetzen dieser Karte. */
-	const openResetDialog = () => resetDialog?.showModal();
+	/** Öffnet die Rückfrage vor dem Entfernen dieser Karte. */
+	const openRemoveDialog = () => removeDialog?.showModal();
 
 	/** Öffnet die E-Mail-Vorschau, sobald alle Pflichtfelder ausgefüllt sind. */
 	const openPreviewDialog = () => isComplete && previewDialog?.showModal();
 
-	/** Entfernt die Karte, solange es weitere gibt — sonst wird die letzte nur geleert. */
-	const confirmReset = () => {
-		resetDialog?.close();
+	/** Entfernt die Karte nach bestätigter Rückfrage. */
+	const confirmRemove = () => {
+		removeDialog?.close();
 		triggerHaptic('warning');
-		if (total > 1) onRemove();
-		else onReset();
+		onRemove();
 	};
 
 	const fineHints = $derived(buildFineHints(incidentTypes));
@@ -329,16 +326,12 @@
 		</div>
 		<button
 			type="button"
-			onclick={openResetDialog}
-			aria-label={total > 1 ? 'Vorfall entfernen' : 'Vorfall zurücksetzen'}
-			title={total > 1 ? 'Entfernen' : 'Zurücksetzen'}
+			onclick={openRemoveDialog}
+			aria-label="Vorfall entfernen"
+			title="Entfernen"
 			class="-mr-1 flex size-11 items-center justify-center rounded-full text-error-fg hover:bg-pressed active:bg-pressed"
 		>
-			{#if total > 1}
-				<Trash2 class="size-5" aria-hidden="true" />
-			{:else}
-				<RotateCcw class="size-5" aria-hidden="true" />
-			{/if}
+			<Trash2 class="size-5" aria-hidden="true" />
 		</button>
 	</div>
 
@@ -615,14 +608,14 @@
 </div>
 
 <ConfirmDialog
-	bind:dialog={resetDialog}
-	titleId="reset-dialog-title-{vehicle.id}"
-	title={total > 1 ? 'Fahrzeug/Vorgang entfernen?' : 'Fahrzeug/Vorgang zurücksetzen?'}
+	bind:dialog={removeDialog}
+	titleId="remove-dialog-title-{vehicle.id}"
+	title="Fahrzeug/Vorgang entfernen?"
 >
 	<p class="mt-1 text-lg text-ink-muted">
 		{total > 1
 			? 'Dieser Datensatz wird unwiderruflich aus der Anzeige entfernt.'
-			: 'Die bereits eingetragenen Daten werden unwiderruflich gelöscht.'}
+			: 'Dieser Datensatz und alle Fotos werden unwiderruflich entfernt.'}
 	</p>
 
 	<SummaryList rows={buildVehicleSummaryRows(vehicle, incidentTypes, { includeEmpty: false })}>
@@ -636,10 +629,10 @@
 		{/snippet}
 	</SummaryList>
 	{#snippet actions()}
-		<button type="button" onclick={() => resetDialog?.close()} class="flex-1 {buttonSecondary}">
+		<button type="button" onclick={() => removeDialog?.close()} class="flex-1 {buttonSecondary}">
 			Abbrechen
 		</button>
-		<button type="button" onclick={confirmReset} class="flex-1 {buttonDestructive}">
+		<button type="button" onclick={confirmRemove} class="flex-1 {buttonDestructive}">
 			Entfernen
 		</button>
 	{/snippet}

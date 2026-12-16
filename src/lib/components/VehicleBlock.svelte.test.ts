@@ -102,8 +102,7 @@ const baseProps = () => ({
 	profile,
 	city,
 	recipientEmail: 'buergeramt@koeln.de',
-	onRemove: vi.fn(),
-	onReset: vi.fn()
+	onRemove: vi.fn()
 });
 
 describe('VehicleBlock', () => {
@@ -713,21 +712,21 @@ describe('VehicleBlock', () => {
 		await expect.element(previewButton).toBeDisabled();
 	});
 
-	it('setzt das Fahrzeug per Reset-Dialog zurück, wenn es das einzige ist', async () => {
+	it('entfernt auch das einzige Fahrzeug per Rückfrage', async () => {
 		const vehicle = $state(makeCompleteVehicle());
-		const onReset = vi.fn();
-		await render(VehicleBlock, { ...baseProps(), vehicle, total: 1, onReset });
+		const onRemove = vi.fn();
+		await render(VehicleBlock, { ...baseProps(), vehicle, total: 1, onRemove });
 
-		const resetButton = page.getByRole('button', { name: 'Vorfall zurücksetzen' });
-		await userEvent.click(resetButton);
+		await userEvent.click(page.getByRole('button', { name: 'Vorfall entfernen' }));
+		await expect
+			.element(page.getByText('Dieser Datensatz und alle Fotos werden unwiderruflich entfernt.'))
+			.toBeInTheDocument();
+		await userEvent.click(page.getByRole('button', { name: 'Entfernen', exact: true }));
 
-		const confirmButton = page.getByRole('button', { name: 'Entfernen' });
-		await userEvent.click(confirmButton);
-
-		expect(onReset).toHaveBeenCalledTimes(1);
+		expect(onRemove).toHaveBeenCalledTimes(1);
 	});
 
-	it('entfernt das Fahrzeug per Reset-Dialog, wenn weitere Fahrzeuge existieren', async () => {
+	it('entfernt das Fahrzeug per Rückfrage, wenn weitere Fahrzeuge existieren', async () => {
 		const vehicle = $state(makeCompleteVehicle());
 		const onRemove = vi.fn();
 		await render(VehicleBlock, { ...baseProps(), vehicle, total: 2, onRemove });
@@ -741,15 +740,15 @@ describe('VehicleBlock', () => {
 		expect(onRemove).toHaveBeenCalledTimes(1);
 	});
 
-	it('bricht den Reset-Dialog per Abbrechen ohne Callback-Aufruf ab', async () => {
+	it('bricht die Rückfrage per Abbrechen ohne Callback-Aufruf ab', async () => {
 		const vehicle = $state(makeCompleteVehicle());
-		const onReset = vi.fn();
-		await render(VehicleBlock, { ...baseProps(), vehicle, total: 1, onReset });
+		const onRemove = vi.fn();
+		await render(VehicleBlock, { ...baseProps(), vehicle, total: 1, onRemove });
 
-		await userEvent.click(page.getByRole('button', { name: 'Vorfall zurücksetzen' }));
+		await userEvent.click(page.getByRole('button', { name: 'Vorfall entfernen' }));
 		await userEvent.click(page.getByRole('button', { name: 'Abbrechen' }));
 
-		expect(onReset).not.toHaveBeenCalled();
+		expect(onRemove).not.toHaveBeenCalled();
 	});
 
 	it('klappt bei vollständigen Angaben ein und öffnet sich automatisch wieder, wenn Angaben fehlen', async () => {
