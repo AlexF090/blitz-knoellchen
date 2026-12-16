@@ -857,7 +857,15 @@ Kommentarblock enthält die Tokens mit gemessenen Kontrasten.
   `backdrop-filter`, bei reduzierter Transparenz oder erhöhtem Kontrast).
 - **Bedienelemente:** Buttons sind Kapseln aus `src/lib/ui/buttonStyles.ts`, Eingabefelder
   kommen aus `src/lib/ui/inputStyles.ts`. Destruktive Nebenaktionen wie „Zurücksetzen“ sind
-  Text-Buttons (`buttonTextDestructive`).
+  Text-Buttons (`buttonTextDestructive`). Aktionen als ganze Zeile einer Gruppe („Vorschau“,
+  „Fertig“, „Bearbeiten“) kommen aus `rowAction`. Am Ende eines Vorfalls stehen „Vorschau“ und
+  „Fertig“ in zwei eigenen Gruppen nebeneinander, solange jede mindestens 14 rem breit sein kann,
+  sonst untereinander.
+- **Gesperrte Aktionen:** Eine Aktion, die noch nicht auslösen darf, trägt `aria-disabled="true"`
+  statt `disabled` und verweist per `aria-describedby` auf den Grund (z. B. die Liste
+  „Noch nicht einklappbar, bitte prüfen“). Sie bleibt fokussierbar, ihr Handler prüft die
+  Bedingung selbst. Gesperrt erscheint sie grau und in normaler Schriftstärke, damit der Zustand
+  nicht allein am Farbton hängt.
 - **Linienstärken:** Zwei Tokens im `@theme`-Block statt roher Pixelwerte: `--border-width-control`
   (1,5 px, Rahmen von Bedienelementen und Gruppen, Utility `border-control`) und
   `--border-width-hairline` (0,5 px, Haarlinien, Utilities `border-t-hairline` und
