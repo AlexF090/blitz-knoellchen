@@ -100,6 +100,7 @@
 	const vehicleFineEstimates = $derived(
 		form.vehicles.map((vehicle) => estimateFees(estimateVehicleFine(vehicle, city.incidentTypes)))
 	);
+	const vehicleIds = $derived(form.vehicles.map((vehicle) => vehicle.id));
 	let errors = $state<FormErrors>({});
 	let photosCardElement = $state<HTMLDivElement | undefined>(undefined);
 	let photoProgress = $state<PhotoQueueProgress | null>(null);
@@ -161,14 +162,7 @@
 	/** Live-Prüfung des Formulars; Grundlage für Statuszeile und Vorfall-Übersicht. */
 	const liveErrors = $derived(formReady ? validateReportForm(form) : undefined);
 	/** Alle fehlenden Angaben, live; Grundlage für die Statuszeile. */
-	const formIssues = $derived(
-		liveErrors
-			? listFormIssues(
-					liveErrors,
-					form.vehicles.map((vehicle) => vehicle.id)
-				)
-			: []
-	);
+	const formIssues = $derived(liveErrors ? listFormIssues(liveErrors, vehicleIds) : []);
 	/**
 	 * Vorfälle, die beim letzten Absende-Versuch schon bestanden; `null`, solange es keinen Versuch
 	 * gab. Erst danach erscheint die Statuszeile.
@@ -591,10 +585,26 @@
 
 	/** Verwirft die Zuklapp-Zustände von Karten, die es nicht mehr gibt. */
 	const pruneCollapsedVehicles = () => {
-		const vehicleIds = new Set(form.vehicles.map((vehicle) => vehicle.id));
 		collapsedVehicles = Object.fromEntries(
-			Object.entries(collapsedVehicles).filter(([vehicleId]) => vehicleIds.has(vehicleId))
+			Object.entries(collapsedVehicles).filter(([vehicleId]) => vehicleIds.includes(vehicleId))
 		);
+	};
+
+	/**
+	 * Beginnt eine neue Meldung: Laufende Foto-Verarbeitung und Adresssuchen enden, Fehler und
+	 * Absende-Versuch sind vergessen und der Foto-Bereich wird neu aufgebaut. Formularfelder, Profil
+	 * und Entwurf bleiben Sache des Aufrufers.
+	 */
+	const startNewReport = () => {
+		photoQueueAbort?.abort();
+		formSessionAbort.abort();
+		formSessionAbort = new AbortController();
+		formSessionCount += 1;
+		vehiclesResolvingAddress.clear();
+		errors = {};
+		checkedVehicleIds = null;
+		photoProcessingError = null;
+		photoProgress = null;
 	};
 
 	/**
@@ -606,7 +616,7 @@
 		form.vehicles = form.vehicles.filter((vehicle) => vehicle.id !== id);
 		vehicleGeocodeWarnings = pruneWarnings(vehicleGeocodeWarnings, form.vehicles);
 		if (form.vehicles.length === 0) {
-			formSessionCount += 1;
+			startNewReport();
 			form.photos = [];
 		}
 		pruneCollapsedVehicles();
@@ -626,21 +636,13 @@
 	 * aber unangetastet (bleibt für die nächste Anzeige als Autofill erhalten).
 	 */
 	const resetAll = async () => {
-		photoQueueAbort?.abort();
-		formSessionAbort.abort();
-		formSessionAbort = new AbortController();
-		formSessionCount += 1;
-		vehiclesResolvingAddress.clear();
+		startNewReport();
 		form = createEmptyForm();
-		errors = {};
 		vehicleGeocodeWarnings = {};
 		collapsedVehicles = {};
 		sendError = null;
 		sendResults = [];
-		photoProcessingError = null;
-		photoProgress = null;
 		submitting = false;
-		checkedVehicleIds = null;
 		isEditingProfile = true;
 		try {
 			// Ein ausstehender Autosave würde den gelöschten Entwurf sonst wieder anlegen.
@@ -672,10 +674,7 @@
 	 */
 	const focusFirstError = async (formErrors: FormErrors) => {
 		await tick();
-		const target = findFirstErrorTarget(
-			formErrors,
-			form.vehicles.map((vehicle) => vehicle.id)
-		);
+		const target = findFirstErrorTarget(formErrors, vehicleIds);
 		if (target) await focusErrorTarget(target);
 	};
 
@@ -697,7 +696,7 @@
 			if (!field) {
 				errors = keepCheckedVehicleErrors(
 					validateReportForm(form),
-					form.vehicles.map((vehicle) => vehicle.id),
+					vehicleIds,
 					checkedVehicleIds ?? new Set()
 				);
 				errorRevealCount += 1;
@@ -740,7 +739,7 @@
 		errors = validateReportForm(form);
 		// Bleibt auch bei gültigem Formular gesetzt: Wer die Rückfrage abbricht und weiter
 		// bearbeitet, sieht neue Lücken sofort.
-		checkedVehicleIds = new Set(form.vehicles.map((vehicle) => vehicle.id));
+		checkedVehicleIds = new Set(vehicleIds);
 		if (!isFormValid(errors)) {
 			await focusFirstError(errors);
 			return;
@@ -796,14 +795,12 @@
 			form.vehicles = form.vehicles.filter((vehicle) => !succeededIds.has(vehicle.id));
 
 			if (form.vehicles.length === 0) {
-				formSessionCount += 1;
+				startNewReport();
 				form = {
 					...form,
 					photos: [],
 					vehicles: []
 				};
-				// Das geleerte Formular ist eine neue Meldung und startet ohne Warnungen.
-				checkedVehicleIds = null;
 			}
 			pruneCollapsedVehicles();
 			vehicleGeocodeWarnings = pruneWarnings(vehicleGeocodeWarnings, form.vehicles);
@@ -1047,7 +1044,7 @@
 		<aside
 			aria-label="Zusammenfassung"
 			style:scroll-padding-bottom="{summaryActionsHeight}px"
-			class="sticky top-18 -mx-0.5 flex max-h-[calc(100dvh-5.5rem)] flex-col gap-6 overflow-y-auto px-0.5 pt-0.5 *:shrink-0"
+			class="sticky top-header -mx-0.5 flex max-h-[calc(100dvh-var(--spacing-header)-1rem)] flex-col gap-6 overflow-y-auto px-0.5 pt-0.5 *:shrink-0"
 		>
 			{#if formReady && !isEditingProfile}
 				{@render profileSection()}

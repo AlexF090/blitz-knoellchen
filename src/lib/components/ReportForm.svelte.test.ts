@@ -1078,6 +1078,64 @@ describe('ReportForm', () => {
 		expect(Object.keys(snapshot?.ui.geocodeWarnings ?? {})).toEqual([snapshot?.vehicles[0].id]);
 	});
 
+	it('kehrt nach dem Entfernen des letzten Vorfalls nach einem Absende-Versuch in den Leerzustand zurück', async () => {
+		setDefaultMocks();
+		mockedGetProfile.mockResolvedValue(validProfile);
+		mockDraft({
+			vehicles: [makeVehicle({ id: 'veh-1', licensePlate: '' })],
+			photos: [makePhoto('photo-1')]
+		});
+
+		await renderForm();
+		await resumeDraft();
+		await expect.element(page.getByLabelText('Kennzeichen')).toBeInTheDocument();
+		await submitForm();
+		await expect
+			.element(page.getByRole('status').getByText('Bitte Kennzeichen angeben.'))
+			.toBeInTheDocument();
+
+		await userEvent.click(page.getByRole('button', { name: 'Vorfall entfernen' }));
+		await userEvent.click(page.getByRole('button', { name: 'Entfernen', exact: true }));
+
+		await expect.element(page.getByLabelText('Kennzeichen')).not.toBeInTheDocument();
+		await expect
+			.element(page.getByRole('status').getByText(/fehlt|fehlen/))
+			.not.toBeInTheDocument();
+		await expect
+			.element(page.getByRole('button', { name: 'Absenden' }))
+			.not.toHaveAttribute('aria-disabled', 'true');
+		await expect.element(page.getByText('Beweisfotos').first()).toBeInTheDocument();
+	});
+
+	it('legt nach dem Entfernen des letzten Vorfalls aus noch verarbeiteten Fotos keinen neuen an', async () => {
+		setDefaultMocks();
+		mockedGetProfile.mockResolvedValue(validProfile);
+		mockDraft({
+			vehicles: [makeVehicle({ id: 'veh-1' })],
+			photos: [makePhoto('photo-1')]
+		});
+		let finishProcessing: (entry: PhotoEntry) => void = () => {};
+		mockedCreatePhotoEntry.mockReturnValue(
+			new Promise<PhotoEntry>((resolve) => {
+				finishProcessing = resolve;
+			})
+		);
+
+		await renderForm();
+		await resumeDraft();
+		await expect.element(page.getByLabelText('Kennzeichen')).toBeInTheDocument();
+		uploadPhoto(new File(['x'], 'slow.jpg', { type: 'image/jpeg' }));
+
+		await userEvent.click(page.getByRole('button', { name: 'Vorfall entfernen' }));
+		await userEvent.click(page.getByRole('button', { name: 'Entfernen', exact: true }));
+		await expect.element(page.getByLabelText('Kennzeichen')).not.toBeInTheDocument();
+		finishProcessing(makePhoto('late'));
+
+		// Gibt der Mock nach dem Abbruch nichts mehr zurück, bleibt der Leerzustand stehen.
+		await new Promise((resolve) => setTimeout(resolve, 300));
+		await expect.element(page.getByLabelText('Kennzeichen')).not.toBeInTheDocument();
+	});
+
 	it('verwirft die Fehleranzeige eines entfernten Fahrzeugs', async () => {
 		setDefaultMocks();
 		mockedGetProfile.mockResolvedValue(validProfile);
