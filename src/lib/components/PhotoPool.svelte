@@ -117,7 +117,7 @@
 							fill="none"
 							stroke="currentColor"
 							stroke-width="2"
-							class="size-6 text-on-primary"
+							class="size-6 text-on-photo"
 							aria-hidden="true"
 						>
 							<path
@@ -152,7 +152,7 @@
 				>
 					<span
 						aria-hidden="true"
-						class="flex size-7 items-center justify-center rounded-full bg-photo-scrim text-on-primary ring-1 ring-on-primary/40 backdrop-blur-sm"
+						class="flex size-7 items-center justify-center rounded-full bg-photo-scrim text-on-photo ring-1 ring-on-photo/40 backdrop-blur-sm"
 					>
 						<X class="size-4" strokeWidth={2.5} />
 					</span>

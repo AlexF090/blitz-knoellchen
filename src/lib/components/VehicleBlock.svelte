@@ -409,7 +409,7 @@
 								>
 									<span
 										aria-hidden="true"
-										class="flex size-7 items-center justify-center rounded-full border-2 border-on-primary backdrop-blur-sm transition-colors motion-reduce:transition-none {selected
+										class="flex size-7 items-center justify-center rounded-full border-2 border-on-photo backdrop-blur-sm transition-colors motion-reduce:transition-none {selected
 											? 'bg-success-indicator text-surface'
 											: 'bg-photo-scrim text-transparent'}"
 										class:opacity-40={blocked}

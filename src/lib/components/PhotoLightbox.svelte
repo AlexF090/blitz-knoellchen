@@ -102,10 +102,10 @@
 
 	/** Gemeinsames Aussehen der Bedienelemente, die direkt auf dem Foto liegen. */
 	const scrimControl =
-		'bg-photo-scrim text-on-primary ring-1 ring-on-primary/40 backdrop-blur-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-on-primary';
+		'bg-photo-scrim text-on-photo ring-1 ring-on-photo/40 backdrop-blur-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-on-photo';
 	/** Buttons in der schwebenden Leiste; die Leiste selbst trägt den abgedunkelten Grund. */
 	const toolbarButton =
-		'text-on-primary hover:bg-on-primary/15 focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-on-primary disabled:opacity-40 disabled:hover:bg-transparent aria-disabled:opacity-40 aria-disabled:hover:bg-transparent';
+		'hover:bg-on-photo/15 focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-on-photo disabled:opacity-40 disabled:hover:bg-transparent aria-disabled:opacity-40 aria-disabled:hover:bg-transparent';
 
 	let dialog: HTMLDialogElement | undefined;
 	let container: HTMLDivElement | undefined = $state();
@@ -574,14 +574,14 @@
 				/>
 				{#if selectionBox}
 					<div
-						class="pointer-events-none absolute border-2 border-dashed border-on-primary bg-on-primary/20 outline-1 outline-photo-scrim"
+						class="pointer-events-none absolute border-2 border-dashed border-on-photo bg-on-photo/20 outline-1 outline-photo-scrim"
 						style="left: {selectionBox.left}px; top: {selectionBox.top}px; width: {selectionBox.width}px; height: {selectionBox.height}px;"
 						data-testid="pixelate-selection"
 					></div>
 				{/if}
 				{#if canNavigate}
 					<span
-						class="pointer-events-none absolute top-viewer-top left-2 flex h-11 items-center rounded-full bg-photo-scrim px-3 text-base font-medium text-on-primary backdrop-blur-sm"
+						class="pointer-events-none absolute top-viewer-top left-2 flex h-11 items-center rounded-full bg-photo-scrim px-3 text-base font-medium text-on-photo backdrop-blur-sm"
 						aria-live="polite"
 					>
 						{photoIndex + 1} / {photos.length}
@@ -629,7 +629,7 @@
 					<p
 						aria-live="polite"
 						data-testid="pixelate-status"
-						class="max-w-full text-center text-base text-on-primary {pixelateStatus
+						class="max-w-full text-center text-base text-on-photo {pixelateStatus
 							? 'rounded-control bg-photo-scrim px-3 py-1.5 backdrop-blur-sm'
 							: 'sr-only'}"
 					>
@@ -639,7 +639,7 @@
 					<div
 						role="group"
 						aria-label="Ansicht und Verpixeln"
-						class="pointer-events-auto flex gap-1 rounded-full bg-photo-scrim p-1 ring-1 ring-on-primary/40 backdrop-blur-sm"
+						class="pointer-events-auto flex gap-1 rounded-full bg-photo-scrim p-1 ring-1 ring-on-photo/40 backdrop-blur-sm"
 						onpointerdown={(event) => event.stopPropagation()}
 						ondblclick={(event) => event.stopPropagation()}
 					>
@@ -648,7 +648,7 @@
 							onclick={() => zoomByStep(1 / ZOOM_STEP)}
 							disabled={scale <= MIN_SCALE}
 							aria-label="Verkleinern"
-							class="flex size-11 items-center justify-center rounded-full {toolbarButton}"
+							class="flex size-11 items-center justify-center rounded-full text-on-photo {toolbarButton}"
 						>
 							<Minus class="size-5" aria-hidden="true" />
 						</button>
@@ -657,7 +657,7 @@
 							onclick={() => zoomByStep(ZOOM_STEP)}
 							disabled={scale >= MAX_SCALE}
 							aria-label="Vergrößern"
-							class="flex size-11 items-center justify-center rounded-full {toolbarButton}"
+							class="flex size-11 items-center justify-center rounded-full text-on-photo {toolbarButton}"
 						>
 							<Plus class="size-5" aria-hidden="true" />
 						</button>
@@ -669,8 +669,8 @@
 								aria-label="Verpixeln"
 								title="Personen verpixeln"
 								class="flex h-11 min-w-11 items-center justify-center gap-2 rounded-full px-3 {toolbarButton} {isPixelateMode
-									? 'bg-primary-button hover:bg-primary-button'
-									: ''}"
+									? 'bg-on-photo text-viewer-stage hover:bg-on-photo'
+									: 'text-on-photo'}"
 							>
 								<Grid3x3 class="size-5" aria-hidden="true" />
 								<span class="hidden text-base font-medium sm:inline" aria-hidden="true">
@@ -685,7 +685,7 @@
 									aria-disabled={isPixelating || undefined}
 									aria-label="Rückgängig"
 									title="Letzten Schritt rückgängig machen"
-									class="flex size-11 items-center justify-center rounded-full {toolbarButton}"
+									class="flex size-11 items-center justify-center rounded-full text-on-photo {toolbarButton}"
 								>
 									<Undo2 class="size-5" aria-hidden="true" />
 								</button>
@@ -697,7 +697,7 @@
 									aria-disabled={isPixelating || undefined}
 									aria-label="Verpixelung entfernen"
 									title="Verpixelung entfernen und Original wiederherstellen"
-									class="flex h-11 min-w-11 items-center justify-center gap-2 rounded-full px-3 {toolbarButton}"
+									class="flex h-11 min-w-11 items-center justify-center gap-2 rounded-full px-3 text-on-photo {toolbarButton}"
 								>
 									<Eraser class="size-5" aria-hidden="true" />
 									<span class="hidden text-base font-medium sm:inline" aria-hidden="true">
