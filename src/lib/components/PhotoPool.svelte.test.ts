@@ -60,6 +60,27 @@ describe('PhotoPool', () => {
 		await expect.element(notice).not.toBeInTheDocument();
 	});
 
+	it('fügt den Hinweis bei erneuter Ablage neu ein und verwirft ihn, wenn der Pool geleert wird', async () => {
+		const { rerender } = await render(PhotoPool, {
+			photos: [makePhoto()],
+			maxPhotosPerVehicle: 3,
+			onAddFiles: vi.fn(),
+			onRemove: vi.fn()
+		});
+		const region = page.getByRole('region', { name: /Beweisfotos/ });
+		const notice = page.getByRole('alert').filter({ hasText: 'Nur Fotos lassen sich hinzufügen.' });
+		const pdf = () => new File(['x'], 'notiz.pdf', { type: 'application/pdf' });
+
+		dropFiles(region.element(), [pdf()]);
+		await expect.element(notice).toBeInTheDocument();
+		const first = notice.element();
+		dropFiles(region.element(), [pdf()]);
+		await expect.poll(() => notice.element() !== first).toBe(true);
+
+		await rerender({ photos: [] });
+		await expect.element(notice).not.toBeInTheDocument();
+	});
+
 	it('hebt den Abschnitt beim Darüberziehen hervor, bis die Dateien ihn verlassen', async () => {
 		await render(PhotoPool, {
 			photos: [],

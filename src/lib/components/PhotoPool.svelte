@@ -123,6 +123,13 @@
 
 	/** Waren unter den zuletzt abgelegten Dateien welche, die keine Fotos sind? */
 	let hasRejectedDrop = $state(false);
+	/** Zählt solche Ablagen; ein neuer Wert fügt den Hinweis neu ein, damit er erneut vorgelesen wird. */
+	let rejectedDropCount = $state(0);
+
+	// Ein geleerter Pool (Zurücksetzen, Versand) beginnt ohne den Hinweis der letzten Ablage.
+	$effect(() => {
+		if (photos.length === 0 && !isDropBlocked) hasRejectedDrop = false;
+	});
 
 	/**
 	 * Übernimmt abgelegte Fotos wie eine Auswahl im Dateidialog. Andere Dateien fallen weg; ein
@@ -137,6 +144,7 @@
 		const dropped = event.dataTransfer?.files ?? [];
 		const files = pickImageFiles(dropped);
 		hasRejectedDrop = files.length < dropped.length;
+		if (hasRejectedDrop) rejectedDropCount += 1;
 		if (files.length === 0) return;
 		await onAddFiles(files);
 	};
@@ -337,9 +345,13 @@
 		{#if processingError}<p role="alert" class="mt-2 text-base font-medium text-error-fg">
 				{processingError}
 			</p>{/if}
-		{#if hasRejectedDrop}<p role="alert" class="mt-2 text-base font-medium text-error-fg">
-				Nur Fotos lassen sich hinzufügen.
-			</p>{/if}
+		{#if hasRejectedDrop}
+			{#key rejectedDropCount}
+				<p role="alert" class="mt-2 text-base font-medium text-error-fg">
+					Nur Fotos lassen sich hinzufügen.
+				</p>
+			{/key}
+		{/if}
 		{#if error}<p role="alert" class="mt-2 text-base font-medium text-error-fg">{error}</p>{/if}
 	</div>
 </section>
