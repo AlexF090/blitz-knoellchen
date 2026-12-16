@@ -23,6 +23,7 @@
 
 	let entries = $state<HistoryEntry[]>([]);
 	let loaded = $state(false);
+	let loadFailed = $state(false);
 	let viewerTarget = $state<{ entryId: string; index: number } | null>(null);
 	let viewerOrigin = $state<HTMLElement | null>(null);
 	let entryToDelete = $state<HistoryEntry | null>(null);
@@ -53,7 +54,23 @@
 		loaded = true;
 	};
 
-	onMount(loadEntries);
+	/**
+	 * Erstes Laden der Historie. Scheitert es (z. B. IndexedDB im privaten Modus gesperrt), meldet
+	 * die Seite das, statt beim Laden stehen zu bleiben; „Sicherung & Abgleich“ bleibt erreichbar.
+	 */
+	const loadInitialEntries = async () => {
+		loadFailed = false;
+		try {
+			await loadEntries();
+		} catch (error) {
+			console.error('Historie konnte nicht geladen werden', error);
+			loadFailed = true;
+		} finally {
+			loaded = true;
+		}
+	};
+
+	onMount(loadInitialEntries);
 
 	onDestroy(() => {
 		for (const urls of objectUrlsByEntry.values()) {
@@ -141,6 +158,13 @@
 
 	{#if !loaded}
 		<p role="status" class="text-ink-muted">Historie wird geladen…</p>
+	{:else if loadFailed}
+		<div role="alert" class="flex flex-col items-start gap-2">
+			<p class="font-medium text-error-fg">Die Historie konnte nicht geladen werden.</p>
+			<button type="button" onclick={loadInitialEntries} class={buttonSecondary}>
+				Erneut versuchen
+			</button>
+		</div>
 	{:else if entries.length === 0}
 		<p role="status" class="text-ink-muted">Noch keine Anzeigen versendet.</p>
 	{/if}

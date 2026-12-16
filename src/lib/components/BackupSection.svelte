@@ -190,7 +190,10 @@
 </script>
 
 <section aria-labelledby="backup-heading" class="group-inset">
-	<h2 id="backup-heading" class="text-xl font-semibold tracking-tight text-ink">
+	<h2
+		id="backup-heading"
+		class="text-xl font-semibold tracking-tight text-ink {collapsible ? '' : 'px-4 pt-4'}"
+	>
 		{#if collapsible}
 			<button
 				type="button"
@@ -208,7 +211,7 @@
 				/>
 			</button>
 		{:else}
-			<span class="block px-4 pt-4">Sicherung &amp; Abgleich</span>
+			Sicherung &amp; Abgleich
 		{/if}
 	</h2>
 	<div
@@ -235,9 +238,15 @@
 				Wiederherstellen
 			</button>
 		</div>
-		<p role="status" aria-live="polite" class="text-base text-ink empty:hidden">{statusMessage}</p>
-		<p role="alert" class="text-base font-medium text-error-fg empty:hidden">{errorMessage}</p>
 	</div>
+	<!-- Außerhalb des klappbaren Inhalts: Ein Ergebnis bleibt sichtbar und wird angesagt, auch wenn
+	     der Abschnitt während des Sicherns zugeklappt wird. -->
+	<p role="status" aria-live="polite" class="mx-4 mb-4 text-base text-ink empty:hidden">
+		{statusMessage}
+	</p>
+	<p role="alert" class="mx-4 mb-4 text-base font-medium text-error-fg empty:hidden">
+		{errorMessage}
+	</p>
 	<input
 		bind:this={fileInput}
 		type="file"

@@ -237,6 +237,34 @@ describe('Historie-Seite', () => {
 		listEntriesMock.mockImplementation(async () => []);
 	});
 
+	it('meldet einen Ladefehler, lässt „Wiederherstellen“ erreichbar und lädt auf Wunsch erneut', async () => {
+		const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+		listEntriesMock.mockRejectedValueOnce(new Error('IndexedDB gesperrt'));
+		listEntriesMock.mockResolvedValueOnce([makeEntry()]);
+		const { default: HistoriePage } = await import('./+page.svelte');
+
+		await render(HistoriePage);
+
+		await expect
+			.element(
+				page.getByRole('alert').filter({ hasText: 'Die Historie konnte nicht geladen werden.' })
+			)
+			.toBeInTheDocument();
+		await expect.element(page.getByRole('button', { name: 'Wiederherstellen' })).toBeVisible();
+		expect(consoleError).toHaveBeenCalledWith(
+			'Historie konnte nicht geladen werden',
+			expect.any(Error)
+		);
+
+		await userEvent.click(page.getByRole('button', { name: 'Erneut versuchen' }));
+
+		await expect
+			.element(page.getByText('Die Historie konnte nicht geladen werden.'))
+			.not.toBeInTheDocument();
+		await expect.element(page.getByText('K-AB1234 · BMW · Rot')).toBeInTheDocument();
+		consoleError.mockRestore();
+	});
+
 	it('klappt „Sicherung & Abgleich“ zu, sobald die Historie Einträge hat', async () => {
 		listEntriesMock.mockResolvedValueOnce([makeEntry()]);
 		const { default: HistoriePage } = await import('./+page.svelte');
