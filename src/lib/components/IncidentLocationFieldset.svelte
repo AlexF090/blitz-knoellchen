@@ -164,7 +164,8 @@
 			/>
 		{/if}
 	</div>
-	<!-- Ab lg stehen Straße mit Hausnummer und PLZ mit Ort in einer Zeile. -->
+	<!-- Ab lg stehen Straße mit Hausnummer und PLZ mit Ort in einer Zeile; der Adress-Hinweis
+	     rückt dann unter beide, mobil steht er wie die Felder dazwischen. -->
 	<div class="lg:grid lg:grid-cols-2 lg:gap-x-4">
 		<div class="mt-2 grid grid-cols-[1fr_7rem] gap-3">
 			<AddressAutocomplete
@@ -184,6 +185,12 @@
 				bind:value={vehicle.locationHouseNumber}
 			/>
 		</div>
+		{#if geocodeWarning}<p
+				role="status"
+				class="mt-1.5 text-base font-medium text-warning-fg lg:order-last lg:col-span-2"
+			>
+				{geocodeWarning}
+			</p>{/if}
 		<div class="mt-2 grid grid-cols-[7rem_1fr] gap-3">
 			<FormField
 				id="locationPostcode-{vehicle.id}"
@@ -206,9 +213,6 @@
 			/>
 		</div>
 	</div>
-	{#if geocodeWarning}<p role="status" class="mt-1.5 text-base font-medium text-warning-fg">
-			{geocodeWarning}
-		</p>{/if}
 
 	{#snippet summary()}
 		<div class="flex items-start gap-3">
