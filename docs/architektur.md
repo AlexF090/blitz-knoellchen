@@ -751,8 +751,11 @@ als `liveError` an die Felder.
 - **Rot** erscheint für einen ungültigen Wert, auch für ein leeres Pflichtfeld, beim Verlassen
   oder bei Auswahl (`nextErrorRevealed`), nie beim Fokussieren oder Tippen, und nach einem
   Absende-Versuch für jeden ungültigen Wert der dabei geprüften Vorfälle und des Profils, live
-  (Context `submitAttempt.ts`; nach dem Versuch hinzugekommene Vorfälle bleiben ohne Fehler). Ein Fehler zeigt immer den
-  aktuellen Text der Live-Validierung und verschwindet sofort, sobald der Wert stimmt.
+  (Context `submitAttempt.ts`; nach dem Versuch hinzugekommene Vorfälle bleiben ohne Fehler). Ein
+  Fehler zeigt immer den aktuellen Text der Live-Validierung und verschwindet sofort, sobald der
+  Wert stimmt. Ausgenommen sind die Auswahlen aus festen Listen „Ausmaß der Behinderung“ und
+  „Gefährdete Personen“: Sie melden nur unbekannte Einträge, bleiben beim Stand des Versuchs und
+  zählen nicht für „Angaben unvollständig“.
 - Optionale Felder ohne Regel (Telefon, Hausnummer) werden grün, sobald sie Inhalt haben. Land,
   Textareas und Checkbox-Gruppen werden nie grün.
 - Der Haken ist `aria-hidden`, es gibt keine Live-Ansage, `aria-invalid` gilt nur für Fehler.
@@ -825,11 +828,14 @@ Tatort, Fahrzeug, Verstöße, Ausmaß der Behinderung und Gefährdete Personen n
 `CollapsibleFieldset` (Disclosure-Muster nach WAI-ARIA APG: Button in der Legende mit
 `aria-expanded`/`aria-controls`). Zugeklappt zeigt ein Abschnitt seine Angaben schreibgeschützt,
 die Eingabefelder sind dann nicht im DOM. Ein Validierungsfehler klappt den Abschnitt auf, damit
-die Fokussierung des ersten Fehlers (`fieldOrder.ts`) ein Ziel hat. Wurde ein fehlerhafter
+die Fokussierung des ersten Fehlers (`fieldOrder.ts`) ein Ziel hat. Nach dem Absende-Versuch
+öffnet auch ein erst danach live entstandener Fehler (z. B. Zeitart nach einem Wechsel der
+Verstoßart, gelesenes Kennzeichen) den Abschnitt; klappt der Nutzer ihn danach von Hand zu, bleibt
+er zu, bis sich der Fehlerzustand ändert oder ein Sprung ihn anfordert. Wurde ein fehlerhafter
 Abschnitt von Hand wieder zugeklappt, öffnet ihn ein Sprung aus Statuszeile oder Übersicht
-trotzdem: `ReportForm` stellt per Context (`src/lib/validation/errorReveal.ts`) einen Zähler bereit, den jeder Sprung
-zu einem ausgehängten Feld erhöht. Die Freitextfelder klappen nur
-auf Mobile (`FreeTextDisclosure`); ab `sm` sind sie immer offen.
+trotzdem: `ReportForm` stellt per Context (`src/lib/validation/errorReveal.ts`) einen Zähler
+bereit, den jeder Sprung zu einem ausgehängten Feld erhöht. Die Freitextfelder klappen nur auf
+Mobile (`FreeTextDisclosure`); ab `sm` sind sie immer offen.
 
 ### Design-System „Inset Grouped“
 
