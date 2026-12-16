@@ -4,11 +4,13 @@
 	 * Die Zuordnung einzelner Fotos zu Fahrzeugen passiert nicht hier, sondern in VehicleBlock.
 	 */
 	import { blobSrc } from '#lib/photo/blobSrc.ts';
+	import { pickImageFiles } from '#lib/photo/pickImageFiles.ts';
 	import type { PhotoQueueProgress } from '#lib/photo/processPhotoQueue.ts';
 	import type { PhotoEntry } from '#lib/validation/formSchema.ts';
+	import { buttonSecondary } from '#lib/ui/buttonStyles.ts';
 	import { requiredMark } from '#lib/ui/inputStyles.ts';
 	import PhotoViewer from './PhotoViewer.svelte';
-	import { X } from '@lucide/svelte';
+	import { ImagePlus, X } from '@lucide/svelte';
 
 	interface Props {
 		photos: PhotoEntry[];
@@ -69,6 +71,40 @@
 		announcedTotal = 0;
 	});
 
+	/** Zieht gerade jemand Dateien über den Pool? Steuert nur die Hervorhebung. */
+	let isDraggingFiles = $state(false);
+	const isDropBlocked = $derived(progress !== null);
+	const isEmpty = $derived(photos.length === 0);
+
+	const hasFiles = (event: DragEvent) => event.dataTransfer?.types.includes('Files') ?? false;
+
+	const onDragOver = (event: DragEvent) => {
+		if (!hasFiles(event)) return;
+		// preventDefault erlaubt das Ablegen; ohne öffnet der Browser die Datei selbst.
+		event.preventDefault();
+		if (event.dataTransfer) event.dataTransfer.dropEffect = isDropBlocked ? 'none' : 'copy';
+		isDraggingFiles = !isDropBlocked;
+	};
+
+	const onDragLeave = (event: DragEvent & { currentTarget: HTMLElement }) => {
+		// dragleave feuert auch beim Wechsel auf ein Kindelement; erst außerhalb endet das Ziehen.
+		if (event.relatedTarget instanceof Node && event.currentTarget.contains(event.relatedTarget)) {
+			return;
+		}
+		isDraggingFiles = false;
+	};
+
+	/** Übernimmt abgelegte Fotos wie eine Auswahl im Dateidialog; andere Dateien fallen weg. */
+	const onDrop = async (event: DragEvent) => {
+		if (!hasFiles(event)) return;
+		event.preventDefault();
+		isDraggingFiles = false;
+		if (isDropBlocked) return;
+		const files = pickImageFiles(event.dataTransfer?.files ?? []);
+		if (files.length === 0) return;
+		await onAddFiles(files);
+	};
+
 	/** Gibt alle ausgewählten Dateien gesammelt weiter. */
 	const onFileSelected = async (event: Event & { currentTarget: HTMLInputElement }) => {
 		const input = event.currentTarget;
@@ -80,14 +116,26 @@
 	};
 </script>
 
-<section aria-labelledby="photo-pool-heading">
+<!-- Der ganze Abschnitt nimmt abgelegte Fotos an; der Dateidialog bleibt der gleichwertige Weg
+     ohne Ziehen. -->
+<section
+	aria-labelledby="photo-pool-heading"
+	ondragover={onDragOver}
+	ondragleave={onDragLeave}
+	ondrop={onDrop}
+>
 	<h2 id="photo-pool-heading" tabindex="-1" class="section-header">
 		Beweisfotos <span class={requiredMark} aria-hidden="true">*</span><span class="sr-only">
 			(Pflichtfeld)
 		</span>
 	</h2>
 	<!-- Ein Fehler rahmt die Gruppe zusätzlich zur Meldung, damit er auch beim Überfliegen auffällt. -->
-	<div class="group-inset p-4" class:ring-2={error} class:ring-error-fg={error}>
+	<div
+		class="group-inset p-4"
+		class:ring-2={error || isDraggingFiles}
+		class:ring-error-fg={error && !isDraggingFiles}
+		class:ring-primary-600={isDraggingFiles}
+	>
 		<p class="text-base text-ink-muted">
 			Wähle alle Fotos auf einmal aus — mindestens ein Foto ist erforderlich. Pro Fahrzeug sind
 			maximal
@@ -95,7 +143,9 @@
 		</p>
 
 		<div
-			class="mt-3 grid grid-cols-3 gap-2 sm:grid-cols-[repeat(auto-fill,minmax(6.5rem,1fr))] lg:grid-cols-3"
+			class="mt-3 grid grid-cols-3 gap-2 sm:grid-cols-[repeat(auto-fill,minmax(6.5rem,1fr))] {isEmpty
+				? 'lg:grid-cols-1'
+				: 'lg:grid-cols-[repeat(auto-fill,minmax(7rem,1fr))]'}"
 		>
 			{#each photos as photo (photo.id)}
 				<div class="relative aspect-square">
@@ -188,10 +238,29 @@
 			sr-only-Eingabefeld liegt im Label, damit dessen Fokusring sichtbar wird. -->
 			<label
 				for="photo-pool-input"
-				class="relative flex aspect-square cursor-pointer flex-col items-center justify-center gap-1 rounded-control border-2 border-dashed border-border text-base font-medium text-primary-600 hover:bg-pressed active:bg-pressed has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-50 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-primary-600"
+				class="relative flex aspect-square cursor-pointer flex-col items-center justify-center gap-1 rounded-control border-2 border-dashed border-border text-base font-medium text-primary-600 hover:bg-pressed active:bg-pressed has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-50 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-primary-600 {isEmpty
+					? 'lg:aspect-auto lg:min-h-72 lg:gap-3 lg:rounded-group lg:p-8'
+					: ''}"
 			>
-				<span class="text-2xl leading-none" aria-hidden="true">+</span>
-				Foto
+				<!-- Ohne Fotos wird die Kachel ab lg zur großen Ablagefläche; display:none blendet die
+				     jeweils andere Beschriftung auch aus dem zugänglichen Namen aus. -->
+				<span class="contents {isEmpty ? 'lg:hidden' : ''}">
+					<span class="text-2xl leading-none" aria-hidden="true">+</span>
+					Foto
+				</span>
+				{#if isEmpty}
+					<span class="hidden flex-col items-center gap-3 lg:flex">
+						<span
+							class="flex size-16 items-center justify-center rounded-group bg-primary-50"
+							aria-hidden="true"
+						>
+							<ImagePlus class="size-8" />
+						</span>
+						<span class="text-2xl font-semibold text-ink">Fotos hierher ziehen</span>
+						<span class="text-lg font-normal text-ink-muted">oder</span>
+						<span class="inline-flex {buttonSecondary}">Fotos auswählen</span>
+					</span>
+				{/if}
 				<input
 					bind:this={fileInput}
 					id="photo-pool-input"
@@ -204,6 +273,21 @@
 				/>
 			</label>
 		</div>
+		{#if isEmpty}
+			<ol class="mt-4 hidden justify-center gap-8 text-base text-ink-muted xl:flex">
+				{#each ['Ort und Zeit kommen aus dem Foto', 'Kennzeichen per Klick lesen', 'je Fahrzeug eine Anzeige'] as step, index (step)}
+					<li class="flex items-center gap-2">
+						<span
+							class="flex size-6 items-center justify-center rounded-pill bg-surface-sunken text-sm font-semibold text-ink"
+							aria-hidden="true"
+						>
+							{index + 1}
+						</span>
+						{step}
+					</li>
+				{/each}
+			</ol>
+		{/if}
 
 		<p role="status" class="sr-only">{announcement}</p>
 		{#if progress}

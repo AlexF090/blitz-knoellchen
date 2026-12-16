@@ -23,7 +23,89 @@ const dispatchFileChange = (input: HTMLInputElement, files: File[]) => {
 	input.dispatchEvent(new Event('change', { bubbles: true }));
 };
 
+const dropFiles = (target: Element, files: File[]) => {
+	const dataTransfer = new DataTransfer();
+	for (const file of files) dataTransfer.items.add(file);
+	target.dispatchEvent(
+		new DragEvent('dragover', { bubbles: true, cancelable: true, dataTransfer })
+	);
+	target.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer }));
+};
+
 describe('PhotoPool', () => {
+	it('übernimmt abgelegte Fotos und lässt andere Dateien weg', async () => {
+		const onAddFiles = vi.fn();
+		await render(PhotoPool, { photos: [], maxPhotosPerVehicle: 3, onAddFiles, onRemove: vi.fn() });
+		const photo = makeFile('a.jpg');
+
+		dropFiles(page.getByRole('region', { name: /Beweisfotos/ }).element(), [
+			photo,
+			new File(['x'], 'notiz.pdf', { type: 'application/pdf' })
+		]);
+
+		await expect.poll(() => onAddFiles.mock.calls).toEqual([[[photo]]]);
+	});
+
+	it('hebt den Abschnitt beim Darüberziehen hervor, bis die Dateien ihn verlassen', async () => {
+		await render(PhotoPool, {
+			photos: [],
+			maxPhotosPerVehicle: 3,
+			onAddFiles: vi.fn(),
+			onRemove: vi.fn()
+		});
+		const region = page.getByRole('region', { name: /Beweisfotos/ }).element();
+		const group = region.querySelector('.group-inset');
+		const dataTransfer = new DataTransfer();
+		dataTransfer.items.add(makeFile());
+
+		region.dispatchEvent(
+			new DragEvent('dragover', { bubbles: true, cancelable: true, dataTransfer })
+		);
+		await expect.poll(() => group?.classList.contains('ring-primary-600')).toBe(true);
+
+		// Wechsel auf ein Kindelement beendet das Ziehen nicht.
+		region.dispatchEvent(
+			new DragEvent('dragleave', { bubbles: true, relatedTarget: group, dataTransfer })
+		);
+		expect(group?.classList.contains('ring-primary-600')).toBe(true);
+
+		region.dispatchEvent(
+			new DragEvent('dragleave', { bubbles: true, relatedTarget: document.body, dataTransfer })
+		);
+		await expect.poll(() => group?.classList.contains('ring-primary-600')).toBe(false);
+	});
+
+	it('lässt gezogenen Text unbeachtet', async () => {
+		const onAddFiles = vi.fn();
+		await render(PhotoPool, { photos: [], maxPhotosPerVehicle: 3, onAddFiles, onRemove: vi.fn() });
+		const region = page.getByRole('region', { name: /Beweisfotos/ }).element();
+		const dataTransfer = new DataTransfer();
+		dataTransfer.setData('text/plain', 'Hallo');
+
+		const dragOver = new DragEvent('dragover', { bubbles: true, cancelable: true, dataTransfer });
+		region.dispatchEvent(dragOver);
+		region.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer }));
+
+		expect(dragOver.defaultPrevented).toBe(false);
+		expect(onAddFiles).not.toHaveBeenCalled();
+	});
+
+	it('ignoriert abgelegte Fotos, solange noch Fotos verarbeitet werden', async () => {
+		const onAddFiles = vi.fn();
+		await render(PhotoPool, {
+			photos: [],
+			maxPhotosPerVehicle: 3,
+			progress: { current: 1, total: 2 },
+			onAddFiles,
+			onRemove: vi.fn()
+		});
+
+		dropFiles(page.getByRole('region', { name: /Beweisfotos/ }).element(), [makeFile()]);
+
+		// Der Drop-Handler bricht synchron ab; ein späterer Aufruf ist ausgeschlossen.
+		expect(onAddFiles).not.toHaveBeenCalled();
+	});
+
 	it('ruft onAddFiles einmal mit allen ausgewählten Dateien auf', async () => {
 		const onAddFiles = vi.fn();
 		const onRemove = vi.fn();
