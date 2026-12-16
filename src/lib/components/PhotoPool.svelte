@@ -185,7 +185,7 @@
 			{/if}
 
 			<!-- Bleibt auch während der Verarbeitung eingehängt, damit der Fokus nicht verloren geht; das
-		sr-only-Eingabefeld liegt im Label, damit dessen Fokusring sichtbar wird. -->
+			sr-only-Eingabefeld liegt im Label, damit dessen Fokusring sichtbar wird. -->
 			<label
 				for="photo-pool-input"
 				class="relative flex aspect-square cursor-pointer flex-col items-center justify-center gap-1 rounded-control border-2 border-dashed border-border text-base font-medium text-primary-600 hover:bg-pressed active:bg-pressed has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-50 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-primary-600"

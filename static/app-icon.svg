@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
 	<!-- Statisches Markenasset (Homescreen-Icon/Favicon) mit literalem Hex-Farbwert statt
 	     oklch-Theme-Token: Icon und Favicon sehen plattformseitig immer gleich aus, unabhängig vom
-	     Hell/Dunkel-Modus der App. Die Farbe ist das Markenblau (Token color-primary-600, heller Modus)
+	     Hell/Dunkel-Modus der App. Die Farbe ist das Markenblau, Token color-primary-600 im hellen Modus
 	     (oklch(41% 0.18 262) = #063ea9); die App nutzt eine einzige Akzentfarbe für Buttons, Links,
 	     Fokus und Logo. -->
 	<rect width="512" height="512" fill="#063ea9" />

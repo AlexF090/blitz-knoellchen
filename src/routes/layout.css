@@ -8,6 +8,8 @@
 	/* Abstand unter fixierten Bedienelementen am unteren Rand: eigener Abstand plus Safe-Area-Inset
 	   (Home-Indicator). Ohne Inset (Desktop, Geräte mit Home-Button) bleibt der eigene Abstand. */
 	--spacing-sheet-bottom: calc(1.5rem + env(safe-area-inset-bottom, 0px));
+	/* Unterer Innenabstand der fixierten Aktionsleiste, über dem Home-Indikator. */
+	--spacing-bar-bottom: calc(0.75rem + env(safe-area-inset-bottom, 0px));
 	--spacing-banner-bottom: calc(0.75rem + env(safe-area-inset-bottom, 0px));
 	/* Position des Schließen-Buttons der Bildansicht: Abstand plus Safe-Area (Notch, Dynamic
 	   Island, Querformat). */

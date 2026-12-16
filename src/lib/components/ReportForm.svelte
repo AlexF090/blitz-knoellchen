@@ -1035,7 +1035,7 @@
 		<!-- Fixierte Aktionsleiste am unteren Rand. -->
 		<div
 			bind:clientHeight={actionBarHeight}
-			class="fixed inset-x-0 bottom-0 z-30 border-t-[0.5px] border-bar-hairline bar-material pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))]"
+			class="fixed inset-x-0 bottom-0 z-30 border-t-[0.5px] border-bar-hairline bar-material pt-3 pb-bar-bottom"
 		>
 			<div class="page-container">
 				{@render actions()}
