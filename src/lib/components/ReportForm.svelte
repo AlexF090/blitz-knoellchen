@@ -675,7 +675,15 @@
 			}
 			document.getElementById(target.elementId)?.focus();
 		} else {
-			const field = document.getElementById(target.fieldElementId);
+			let field = document.getElementById(target.fieldElementId);
+			// Ein zugeklappter Abschnitt hängt seine Felder aus; die eingeblendeten Fehler öffnen ihn
+			// über hasError, wie beim Absenden.
+			if (!field) {
+				errors = validateReportForm(form);
+				submitAttempted = true;
+				await tick();
+				field = document.getElementById(target.fieldElementId);
+			}
 			if (field) {
 				field.focus();
 			} else {

@@ -1157,6 +1157,25 @@ describe('ReportForm', () => {
 		await expect.poll(() => document.activeElement?.id).toBe('licensePlate-veh-1');
 	});
 
+	it('klappt einen zugeklappten Abschnitt auf, wenn die Aktionsleiste zu seinem Feld springt', async () => {
+		setDefaultMocks();
+		mockedGetProfile.mockResolvedValue(validProfile);
+		mockDraft({
+			vehicles: [makeVehicle({ id: 'veh-1', licensePlate: '' })],
+			photos: [makePhoto('photo-1')]
+		});
+
+		await renderForm();
+		await resumeDraft();
+
+		const vehicleSection = page.getByRole('button', { name: /^Fahrzeug\b/, expanded: true });
+		await userEvent.click(vehicleSection);
+		await expect.element(page.getByLabelText('Kennzeichen')).not.toBeInTheDocument();
+
+		await userEvent.click(page.getByRole('button', { name: /1 Angabe fehlt/ }));
+		await expect.poll(() => document.activeElement?.id).toBe('licensePlate-veh-1');
+	});
+
 	it('scrollt zum Foto-Bereich, wenn beim Absenden kein Foto vorhanden ist', async () => {
 		setDefaultMocks();
 		mockedGetProfile.mockResolvedValue(validProfile);
