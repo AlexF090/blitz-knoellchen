@@ -881,11 +881,18 @@ describe('VehicleBlock', () => {
 	});
 
 	it('begrenzt die Freitexte und zeigt deren Fehler am Feld', async () => {
-		const vehicle = $state(makeCompleteVehicle({ endangeredPersonIds: ['fussgaenger'] }));
+		const tooLong = 'x'.repeat(2001);
+		const vehicle = $state(
+			makeCompleteVehicle({
+				endangeredPersonIds: ['fussgaenger'],
+				endangeredPersonsNote: tooLong,
+				notes: tooLong
+			})
+		);
 		await render(VehicleBlock, {
 			...baseProps(),
 			vehicle,
-			errors: { notes: 'Höchstens 2000 Zeichen.', endangeredPersonsNote: 'Zu lang.' }
+			errors: { notes: 'Höchstens 2000 Zeichen.', endangeredPersonsNote: 'Höchstens 2000 Zeichen.' }
 		});
 
 		for (const field of ['notes', 'endangeredPersonsNote']) {
@@ -894,8 +901,25 @@ describe('VehicleBlock', () => {
 			expect(textarea?.getAttribute('aria-invalid')).toBe('true');
 			expect(textarea?.getAttribute('aria-describedby')).toContain(`${field}-${vehicle.id}-error`);
 		}
-		await expect.element(page.getByText('Höchstens 2000 Zeichen.')).toBeInTheDocument();
-		await expect.element(page.getByText('Zu lang.')).toBeInTheDocument();
+		await expect.element(page.getByText('Höchstens 2000 Zeichen.').nth(1)).toBeInTheDocument();
+	});
+
+	it('nimmt den Pflicht-Fehler der Beschreibung zurück, sobald sie ausgefüllt ist', async () => {
+		const vehicle = $state(makeCompleteVehicle({ endangeredPersonIds: ['fussgaenger'] }));
+		await render(VehicleBlock, {
+			...baseProps(),
+			vehicle,
+			errors: { endangeredPersonsNote: 'Bitte beschreibe kurz, wer gefährdet wurde.' }
+		});
+		const fieldError = () => document.getElementById(`endangeredPersonsNote-${vehicle.id}-error`);
+		expect(fieldError()).toMatchTextContent('Bitte beschreibe kurz, wer gefährdet wurde.');
+
+		await userEvent.fill(
+			page.getByLabelText('Weitere Angaben zu gefährdeten Personen'),
+			'Kinder auf dem Schulweg'
+		);
+
+		await expect.poll(fieldError).toBeNull();
 	});
 
 	it('lässt die Karte bei Enter-Taste in einem Feld offen, solange Angaben fehlen', async () => {

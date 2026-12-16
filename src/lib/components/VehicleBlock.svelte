@@ -38,6 +38,7 @@
 		VehicleErrors
 	} from '#lib/validation/formSchema.ts';
 	import { MAX_FREE_TEXT_LENGTH, validateVehicle } from '#lib/validation/formSchema.ts';
+	import { resolveShownError } from '#lib/validation/fieldStatus.ts';
 	import { Check, ChevronRight, Eye, RotateCcw, Trash2 } from '@lucide/svelte';
 	import { fade } from 'svelte/transition';
 	import CheckboxGroupFieldset from './CheckboxGroupFieldset.svelte';
@@ -159,8 +160,22 @@
 	const hasEndangeredPersons = $derived(vehicle.endangeredPersonIds.length > 0);
 	const fineEstimate = $derived(estimateVehicleFine(vehicle, incidentTypes));
 
-	const missingFields = $derived(
-		listVehicleFieldIssues(validateVehicle(vehicle, pool), vehicle.id)
+	const liveVehicleErrors = $derived(validateVehicle(vehicle, pool));
+	const missingFields = $derived(listVehicleFieldIssues(liveVehicleErrors, vehicle.id));
+	// Wie bei FormField: Ein Fehler aus dem Absende-Versuch verschwindet, sobald die Eingabe passt.
+	const shownEndangeredPersonsNoteError = $derived(
+		resolveShownError({
+			submittedError: errors?.endangeredPersonsNote,
+			liveError: liveVehicleErrors.endangeredPersonsNote,
+			revealedOnBlur: false
+		})
+	);
+	const shownNotesError = $derived(
+		resolveShownError({
+			submittedError: errors?.notes,
+			liveError: liveVehicleErrors.notes,
+			revealedOnBlur: false
+		})
 	);
 	const missingFieldMessages = $derived(missingFields.map((issue) => issue.message));
 
@@ -496,7 +511,7 @@
 				idPrefix="endangeredPersonIds-{vehicle.id}"
 				error={errors?.endangeredPersonIds}
 				optionHints={fineHints.endangeredPersons}
-				hasFooterError={Boolean(errors?.endangeredPersonsNote)}
+				hasFooterError={Boolean(shownEndangeredPersonsNoteError)}
 			>
 				{#snippet footer()}
 					<!-- Pflicht, sobald eine Personengruppe gewählt ist; ohne Auswahl gesperrt. Der Text
@@ -509,7 +524,7 @@
 							: 'Weitere Angaben zu gefährdeten Personen (optional)'}
 						maxlength={MAX_FREE_TEXT_LENGTH}
 						bind:value={vehicle.endangeredPersonsNote}
-						error={hasEndangeredPersons ? errors?.endangeredPersonsNote : undefined}
+						error={shownEndangeredPersonsNoteError}
 						required={hasEndangeredPersons}
 						disabled={!hasEndangeredPersons}
 						hint={hasEndangeredPersons
@@ -525,7 +540,7 @@
 				label="Weitere Angaben zum Vorfall (optional)"
 				maxlength={MAX_FREE_TEXT_LENGTH}
 				bind:value={vehicle.notes}
-				error={errors?.notes}
+				error={shownNotesError}
 			/>
 		</div>
 	{/if}

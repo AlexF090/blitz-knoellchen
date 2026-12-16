@@ -100,13 +100,13 @@ describe('buildVehicleSummaryRows: Auswirkungen', () => {
 		);
 	});
 
-	it('zeigt nur den Hinweis, wenn keine Personen gewählt sind', () => {
+	it('lässt eine Beschreibung ohne gewählte Personen weg, weil sie nicht gesendet wird', () => {
 		const rows = buildVehicleSummaryRows(
 			makeVehicle({ endangeredPersonsNote: 'Kita nebenan' }),
 			incidentTypes,
 			{ includeEmpty: false }
 		);
-		expect(findRow(rows, 'Gefährdete Personen')?.value).toBe('Kita nebenan');
+		expect(findRow(rows, 'Gefährdete Personen')).toBeUndefined();
 		expect(findRow(rows, 'Ausmaß der Behinderung')).toBeUndefined();
 	});
 

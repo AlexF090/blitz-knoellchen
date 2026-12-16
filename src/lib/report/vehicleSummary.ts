@@ -9,6 +9,7 @@ import { formatAddress } from '#lib/geocode/formatAddress.ts';
 import { estimateFees } from '#lib/fines/estimateFees.ts';
 import { formatFineBreakdown } from '#lib/fines/formatFees.ts';
 import { estimateVehicleFine } from '#lib/fines/estimateVehicleFine.ts';
+import { effectiveEndangeredPersonsNote } from '#lib/validation/formSchema.ts';
 import type { VehicleEntry } from '#lib/validation/formSchema.ts';
 
 /** Zeilen für Bußgeld, Gebühren samt Auslagen und Gesamtbetrag; leer ohne gewählten Verstoß. */
@@ -89,7 +90,10 @@ export const buildVehicleSummaryRows = (
 		ENDANGERED_PERSON_OPTIONS,
 		vehicle.endangeredPersonIds
 	).map((option) => option.label);
-	const endangeredPersons = [endangeredPersonLabels.join(', '), vehicle.endangeredPersonsNote]
+	const endangeredPersons = [
+		endangeredPersonLabels.join(', '),
+		effectiveEndangeredPersonsNote(vehicle)
+	]
 		.filter(Boolean)
 		.join(' – ');
 	if (endangeredPersons) rows.push({ label: 'Gefährdete Personen', value: endangeredPersons });
