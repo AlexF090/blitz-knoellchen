@@ -1108,7 +1108,7 @@
 		<!-- Fixierte Aktionsleiste am unteren Rand, bei sichtbarem Installationshinweis direkt darüber. -->
 		<div
 			bind:clientHeight={actionBarHeight}
-			class="fixed inset-x-0 bottom-(--install-banner-height) z-30 border-t-hairline border-bar-hairline bar-material pt-3 pb-bar-bottom"
+			class="fixed inset-x-0 bottom-(--install-banner-height) z-30 border-t-hairline border-bar-hairline bar-material pt-3 pb-bar-bottom transition-[bottom] duration-250 ease-out motion-reduce:transition-none"
 		>
 			<div class="page-container">
 				{@render actions()}

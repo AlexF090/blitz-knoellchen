@@ -959,8 +959,9 @@ unten und meldet seine Höhe über `--install-banner-height` (`src/lib/pwa/insta
 Die mobile Aktionsleiste steht dann direkt darüber, die Desktop-Zusammenfassung wird um diese
 Höhe kürzer, und Seiten-Padding sowie `scroll-padding-bottom` rechnen sie mit ein. Solange der
 Hinweis steht, hält er den Home-Indikator frei; die Aktionsleiste verzichtet dann auf ihren
-Safe-Area-Abstand. Wird der Hinweis geschlossen, fällt die Variable weg, und die Leiste rückt an
-den unteren Rand.
+Safe-Area-Abstand. Wird der Hinweis geschlossen, fällt die Variable mit Beginn der
+Ausblend-Animation weg, und die Leiste gleitet mit ihm an den unteren Rand. Stehen beim Wechsel
+kurz beide Hinweise im DOM, gilt die Höhe des neueren.
 
 Hover-Zustände brauchen keine eigene Abfrage: Tailwind 4 setzt `hover:` nur unter
 `@media (hover: hover)` um, Touch-Geräte behalten so keinen hängenden Hover-Zustand. Die
@@ -1095,6 +1096,7 @@ und ließ jeden Commit `package.json` berühren. Der Hook führt jetzt nur noch 
 | `src/lib/history/draftAutosave.ts`                   | Entprelltes Speichern des Entwurfs mit sofortigem `flush`, Schreibvorgänge nacheinander                                                                                                              |
 | `src/lib/profile/profileStore.svelte.ts`             | Runen-Store für das Melderprofil, persistiert in der IndexedDB (Store `profile`)                                                                                                                     |
 | `src/lib/image/compress.ts`                          | Canvas-basierte Bildkompression                                                                                                                                                                      |
+| `src/lib/pwa/installBannerSpace.ts`                  | Meldet die Höhe des Installationshinweises an die fixierten Bedienelemente                                                                                                                           |
 | `src/lib/pwa/isIosSafari.ts`                         | Reine, testbare UA-Erkennung für den iOS-Install-Hinweis                                                                                                                                             |
 | `src/lib/validation/formSchema.ts`                   | Handgeschriebene Formular-Validierung                                                                                                                                                                |
 | `src/lib/validation/dateTimePatterns.ts`             | Gemeinsame Muster für ISO-Datum und Uhrzeit (Formular, Sicherung, frühere Meldungen)                                                                                                                 |

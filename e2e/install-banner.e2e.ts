@@ -1,9 +1,8 @@
+import type { Page } from '@playwright/test';
 import { chooseAppMode } from './helpers/appMode';
 import { test, expect } from './fixtures';
 
-test('„Absenden“ steht über dem Installationshinweis und rückt nach dem Schließen nach unten', async ({
-	page
-}) => {
+const showInstallBanner = async (page: Page) => {
 	await page.goto('/');
 	// Der Modus-Wechsel geht erst nach der Hydration, danach hört installPrompt auf das Event.
 	await chooseAppMode(page);
@@ -14,30 +13,37 @@ test('„Absenden“ steht über dem Installationshinweis und rückt nach dem Sc
 		});
 		window.dispatchEvent(event);
 	});
-
 	const banner = page.getByRole('note').filter({ hasText: 'Installiere die App' });
-	const submit = page.getByRole('button', { name: 'Absenden' });
 	await expect(banner).toBeVisible();
-	await expect(submit).toBeVisible();
+	// Hinweis und Aktionsleiste gleiten ein; gemessen wird erst im Endzustand.
+	await page.waitForFunction(() => document.getAnimations().length === 0);
+	return banner;
+};
 
-	await expect
-		.poll(async () => {
-			const [bannerBox, submitBox] = await Promise.all([
-				banner.boundingBox(),
-				submit.boundingBox()
-			]);
-			return bannerBox && submitBox ? submitBox.y + submitBox.height <= bannerBox.y : false;
-		})
-		.toBe(true);
-	const submitBottomAboveBanner = await submit.evaluate(
-		(element) => element.getBoundingClientRect().bottom
-	);
+const bottomOf = (page: Page, name: string) =>
+	page.getByRole('button', { name }).evaluate((element) => element.getBoundingClientRect().bottom);
+
+test('„Absenden“ und „Zurücksetzen“ stehen über dem Installationshinweis', async ({ page }) => {
+	const banner = await showInstallBanner(page);
+	const bannerTop = () => banner.evaluate((element) => element.getBoundingClientRect().top);
+
+	for (const name of ['Absenden', 'Zurücksetzen']) {
+		await expect.poll(async () => (await bottomOf(page, name)) <= (await bannerTop())).toBe(true);
+	}
+});
+
+test('Die Aktionsleiste rückt nach dem Schließen des Hinweises an den unteren Rand', async ({
+	page,
+	isMobile
+}) => {
+	// Am Desktop stehen die Aktionen in der Zusammenfassung statt in einer fixierten Leiste.
+	test.skip(!isMobile, 'Die fixierte Aktionsleiste gibt es nur mobil');
+	const banner = await showInstallBanner(page);
+	const bannerHeight = await banner.evaluate((element) => element.getBoundingClientRect().height);
+	const bottomAboveBanner = await bottomOf(page, 'Absenden');
 
 	await banner.getByRole('button', { name: 'Hinweis schließen' }).click();
 	await expect(banner).toBeHidden();
-	// Am Desktop steht „Absenden“ in der Zusammenfassung; die rückt nur bei langem Inhalt nach.
-	if (test.info().project.name !== 'mobile') return;
-	await expect
-		.poll(() => submit.evaluate((element) => element.getBoundingClientRect().bottom))
-		.toBeGreaterThan(submitBottomAboveBanner);
+
+	await expect.poll(() => bottomOf(page, 'Absenden')).toBe(bottomAboveBanner + bannerHeight);
 });
