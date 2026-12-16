@@ -168,6 +168,20 @@
 			revealedOnBlur: false
 		})
 	);
+	const shownPhotoIdsError = $derived(
+		resolveShownError({
+			submittedError: errors?.photoIds,
+			liveError: liveVehicleErrors.photoIds,
+			revealedOnBlur: false
+		})
+	);
+	const shownIncidentTypeIdsError = $derived(
+		resolveShownError({
+			submittedError: errors?.incidentTypeIds,
+			liveError: liveVehicleErrors.incidentTypeIds,
+			revealedOnBlur: false
+		})
+	);
 	const shownNotesError = $derived(
 		resolveShownError({
 			submittedError: errors?.notes,
@@ -453,8 +467,8 @@
 							Maximal {maxPhotos} Fotos pro Fahrzeug – zum Tauschen zuerst eins abwählen.
 						</p>
 					{/if}
-					{#if errors?.photoIds}<FieldError
-							message={errors.photoIds}
+					{#if shownPhotoIdsError}<FieldError
+							message={shownPhotoIdsError}
 							class="mt-2 text-base font-medium text-error-fg"
 						/>{/if}
 				</div>
@@ -479,7 +493,7 @@
 				icons={INCIDENT_TYPE_ICONS}
 				bind:selectedIds={vehicle.incidentTypeIds}
 				idPrefix="incidentTypeIds-{vehicle.id}"
-				error={errors?.incidentTypeIds}
+				error={shownIncidentTypeIdsError}
 				optionHints={fineHints.incidentTypes}
 			/>
 

@@ -957,7 +957,7 @@ describe('VehicleBlock', () => {
 	});
 
 	it('zeigt einen Fehler zur Foto-Auswahl aus dem errors-Prop an', async () => {
-		const vehicle = $state(makeCompleteVehicle());
+		const vehicle = $state(makeCompleteVehicle({ photoIds: [] }));
 		await render(VehicleBlock, {
 			...baseProps(),
 			vehicle,
@@ -965,12 +965,16 @@ describe('VehicleBlock', () => {
 		});
 
 		await expect
-			.element(page.getByText('Bitte mindestens ein Foto für dieses Fahrzeug auswählen.'))
+			.element(
+				page
+					.getByRole('alert')
+					.filter({ hasText: 'Bitte mindestens ein Foto für dieses Fahrzeug auswählen.' })
+			)
 			.toBeInTheDocument();
 	});
 
 	it('zeigt einen Fehler zur Verstoßart aus dem errors-Prop an', async () => {
-		const vehicle = $state(makeCompleteVehicle());
+		const vehicle = $state(makeCompleteVehicle({ incidentTypeIds: [] }));
 		await render(VehicleBlock, {
 			...baseProps(),
 			vehicle,
@@ -978,12 +982,48 @@ describe('VehicleBlock', () => {
 		});
 
 		await expect
-			.element(page.getByText('Mindestens eine Verstoßart ist erforderlich.'))
+			.element(
+				page.getByRole('alert').filter({ hasText: 'Mindestens eine Verstoßart ist erforderlich.' })
+			)
 			.toBeInTheDocument();
 	});
 
+	it('nimmt den Fehler zur Verstoßart zurück, sobald eine gewählt ist, und zeigt ihn bei erneuter Leerung wieder', async () => {
+		const vehicle = $state(makeCompleteVehicle({ incidentTypeIds: [] }));
+		await render(VehicleBlock, {
+			...baseProps(),
+			vehicle,
+			errors: { incidentTypeIds: 'Mindestens eine Verstoßart ist erforderlich.' }
+		});
+		const fieldError = () => document.getElementById(`incidentTypeIds-${vehicle.id}-error`);
+		expect(fieldError()).toMatchTextContent('Mindestens eine Verstoßart ist erforderlich.');
+
+		vehicle.incidentTypeIds = ['halteverbot'];
+		await expect.poll(fieldError).toBeNull();
+
+		vehicle.incidentTypeIds = [];
+		await expect.poll(fieldError).not.toBeNull();
+	});
+
+	it('nimmt den Fehler zur Foto-Auswahl zurück, sobald ein Foto gewählt ist', async () => {
+		const vehicle = $state(makeCompleteVehicle({ photoIds: [] }));
+		await render(VehicleBlock, {
+			...baseProps(),
+			vehicle,
+			errors: { photoIds: 'Bitte mindestens ein Foto für dieses Fahrzeug auswählen.' }
+		});
+		const message = page
+			.getByRole('alert')
+			.filter({ hasText: 'Bitte mindestens ein Foto für dieses Fahrzeug auswählen.' });
+		await expect.element(message).toBeInTheDocument();
+
+		vehicle.photoIds = ['photo-1'];
+
+		await expect.element(message).not.toBeInTheDocument();
+	});
+
 	it('verknüpft Hinweis und Fehler der Verstoßart per aria-describedby mit der Gruppe', async () => {
-		const vehicle = $state(makeCompleteVehicle());
+		const vehicle = $state(makeCompleteVehicle({ incidentTypeIds: [] }));
 		await render(VehicleBlock, {
 			...baseProps(),
 			vehicle,
