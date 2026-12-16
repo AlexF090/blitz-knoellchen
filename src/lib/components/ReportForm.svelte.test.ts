@@ -1267,6 +1267,92 @@ describe('ReportForm', () => {
 		await expect.element(page.getByRole('button', { name: /1 Angabe fehlt/ })).toBeInTheDocument();
 	});
 
+	describe('Feldfehler nach dem Absende-Versuch', () => {
+		const attemptAndCancelConfirmation = async () => {
+			await userEvent.click(page.getByRole('button', { name: 'Absenden' }));
+			await userEvent.click(page.getByRole('button', { name: 'Zurück', exact: true }));
+		};
+		const errorAlert = (message: string) => page.getByRole('alert').filter({ hasText: message });
+
+		it('zeigt eine nach dem Versuch abgewählte Verstoßart als Feldfehler und nimmt ihn zurück', async () => {
+			setDefaultMocks();
+			mockedGetProfile.mockResolvedValue(validProfile);
+			mockDraft({ vehicles: [makeVehicle({ id: 'veh-1' })], photos: [makePhoto('photo-1')] });
+			await renderForm();
+			await resumeDraft();
+			await attemptAndCancelConfirmation();
+			const incidentType = page.getByRole('checkbox', { name: 'Halten/Parken im Halteverbot' });
+			const message = 'Mindestens eine Verstoßart ist erforderlich.';
+
+			await userEvent.click(incidentType);
+			await expect.element(errorAlert(message)).toBeInTheDocument();
+			await expect
+				.element(page.getByRole('button', { name: /1 Angabe fehlt/ }))
+				.toBeInTheDocument();
+
+			await userEvent.click(incidentType);
+			await expect.element(errorAlert(message)).not.toBeInTheDocument();
+		});
+
+		it('zeigt eine nach dem Versuch abgewählte Fotoauswahl als Feldfehler', async () => {
+			setDefaultMocks();
+			mockedGetProfile.mockResolvedValue(validProfile);
+			mockDraft({ vehicles: [makeVehicle({ id: 'veh-1' })], photos: [makePhoto('photo-1')] });
+			await renderForm();
+			await resumeDraft();
+			await attemptAndCancelConfirmation();
+
+			await userEvent.click(page.getByRole('button', { name: 'Foto photo-1.jpg auswählen' }));
+
+			await expect
+				.element(errorAlert('Bitte mindestens ein Foto für dieses Fahrzeug auswählen.'))
+				.toBeInTheDocument();
+		});
+
+		it('zeigt eine nach dem Versuch geleerte Anmerkung zu gefährdeten Personen als Feldfehler', async () => {
+			setDefaultMocks();
+			mockedGetProfile.mockResolvedValue(validProfile);
+			mockDraft({
+				vehicles: [
+					makeVehicle({
+						id: 'veh-1',
+						endangeredPersonIds: ['fussgaenger'],
+						endangeredPersonsNote: 'Kinder mussten ausweichen.'
+					})
+				],
+				photos: [makePhoto('photo-1')]
+			});
+			await renderForm();
+			await resumeDraft();
+			await attemptAndCancelConfirmation();
+
+			await userEvent.clear(page.getByLabelText('Weitere Angaben zu gefährdeten Personen'));
+
+			await expect
+				.element(errorAlert('Bitte beschreibe kurz, wer gefährdet wurde.'))
+				.toBeInTheDocument();
+		});
+
+		it('zeigt bei einem nach dem Versuch hinzugekommenen Vorfall keine Feldfehler', async () => {
+			setDefaultMocks();
+			mockedGetProfile.mockResolvedValue(validProfile);
+			mockDraft({ vehicles: [makeVehicle({ id: 'veh-1' })], photos: [makePhoto('photo-1')] });
+			await renderForm();
+			await resumeDraft();
+			await attemptAndCancelConfirmation();
+
+			await userEvent.click(page.getByRole('button', { name: '+ Weiteres Fahrzeug hinzufügen' }));
+			await expect.element(page.getByRole('heading', { name: 'Vorfall 2' })).toBeInTheDocument();
+
+			await expect
+				.element(errorAlert('Mindestens eine Verstoßart ist erforderlich.'))
+				.not.toBeInTheDocument();
+			await expect
+				.element(errorAlert('Bitte mindestens ein Foto für dieses Fahrzeug auswählen.'))
+				.not.toBeInTheDocument();
+		});
+	});
+
 	it('warnt bei einem nach dem Absende-Versuch hinzugekommenen Vorfall erst beim nächsten Versuch', async () => {
 		await page.viewport(1280, 900);
 		setDefaultMocks();

@@ -68,6 +68,7 @@
 	} from '#lib/validation/formSchema.ts';
 	import { tick } from 'svelte';
 	import { provideErrorReveal } from './errorReveal.ts';
+	import { provideSubmitAttempt } from './submitAttempt.ts';
 	import { MediaQuery } from 'svelte/reactivity';
 	import { fly } from 'svelte/transition';
 	import ConfirmDialog from './ConfirmDialog.svelte';
@@ -176,6 +177,14 @@
 	const shownIssues = $derived(
 		checkedVehicleIds ? selectCheckedIssues(formIssues, checkedVehicleIds) : []
 	);
+
+	// Profilfelder zeigen ihre Fehler nach dem ersten Absende-Versuch live; Vorfälle überschreiben
+	// das für ihre eigenen Felder mit ihrem Stand.
+	provideSubmitAttempt({
+		get attempted() {
+			return checkedVehicleIds !== null;
+		}
+	});
 
 	let errorRevealCount = $state(0);
 	provideErrorReveal({
@@ -903,6 +912,7 @@
 					{index}
 					total={form.vehicles.length}
 					errors={errors.vehicles?.[index]}
+					checked={checkedVehicleIds?.has(vehicle.id) ?? false}
 					pool={form.photos}
 					incidentTypes={city.incidentTypes}
 					maxPhotos={MAX_PHOTOS_PER_VEHICLE}

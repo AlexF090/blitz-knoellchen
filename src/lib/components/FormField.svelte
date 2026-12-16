@@ -8,11 +8,13 @@
 	 * korrigierter Fehler verschwindet sofort. Ohne `liveValidation` gilt nur der Absende-Fehler.
 	 */
 	import { tick, untrack, type Snippet } from 'svelte';
-	import { inputBase, inputStatus, labelBase, requiredMark } from '#lib/ui/inputStyles.ts';
+	import { inputBase, inputStatus, labelBase } from '#lib/ui/inputStyles.ts';
 	import { ariaFieldProps } from '#lib/validation/ariaField.ts';
 	import type { FieldControlContext } from '#lib/validation/fieldStatus.ts';
 	import { resolveFieldStatus, resolveShownError } from '#lib/validation/fieldStatus.ts';
 	import { nextErrorRevealed, nextVisited } from '#lib/validation/fieldVisit.ts';
+	import { readSubmitAttempt } from './submitAttempt.ts';
+	import RequiredMark from './RequiredMark.svelte';
 	import FieldError from './FieldError.svelte';
 	import FieldStatusIcon from './FieldStatusIcon.svelte';
 
@@ -90,9 +92,14 @@
 	let errorRevealed = $state(false);
 	let previousValue = untrack(() => value ?? '');
 
+	const submitAttempt = readSubmitAttempt();
 	const shownError = $derived(
 		liveValidation
-			? resolveShownError({ submittedError: error, liveError, revealedOnBlur: errorRevealed })
+			? resolveShownError({
+					attempted: Boolean(error) || Boolean(submitAttempt?.attempted),
+					liveError,
+					revealedOnBlur: errorRevealed
+				})
 			: error
 	);
 	const status = $derived(
@@ -160,7 +167,7 @@
 <div class={wrapperClass}>
 	<label for={id} class={labelBase}>
 		{label}
-		{#if required}<span class={requiredMark}>*</span>{/if}
+		{#if required}<RequiredMark />{/if}
 	</label>
 	{#if control}
 		{@render control(controlContext)}

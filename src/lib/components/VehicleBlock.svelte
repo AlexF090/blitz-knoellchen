@@ -54,6 +54,7 @@
 	import { plateIdentityKey } from '#lib/history/plateIdentity.ts';
 	import type { PreviousReportFinder } from '#lib/history/findPreviousReports.ts';
 	import type { PreviousReport } from '#lib/history/previousReport.ts';
+	import { provideSubmitAttempt } from './submitAttempt.ts';
 	import VehicleDetailsFieldset from './VehicleDetailsFieldset.svelte';
 	import VehiclePreviewDialog from './VehiclePreviewDialog.svelte';
 
@@ -62,6 +63,8 @@
 		index: number;
 		total: number;
 		errors?: VehicleErrors;
+		/** Der Vorfall bestand beim letzten Absende-Versuch; seine Felder zeigen Fehler live. */
+		checked?: boolean;
 		pool: PhotoEntry[];
 		incidentTypes: IncidentType[];
 		maxPhotos: number;
@@ -91,6 +94,7 @@
 		index,
 		total,
 		errors,
+		checked = false,
 		pool,
 		incidentTypes,
 		maxPhotos,
@@ -105,6 +109,12 @@
 		onPhotoReplaced,
 		open = $bindable(true)
 	}: Props = $props();
+
+	provideSubmitAttempt({
+		get attempted() {
+			return checked;
+		}
+	});
 
 	let previousReports = $state<PreviousReport[]>([]);
 	// Läuft bei geänderter Historie oder geändertem Kennzeichen/Land neu; die Historie ist klein
@@ -160,35 +170,16 @@
 
 	const liveVehicleErrors = $derived(validateVehicle(vehicle, pool));
 	const missingFields = $derived(listVehicleFieldIssues(liveVehicleErrors, vehicle.id));
-	// Wie bei FormField: Ein Fehler aus dem Absende-Versuch verschwindet, sobald die Eingabe passt.
+	// Wie bei FormField: Nach dem Absende-Versuch zeigt jedes Feld seinen Fehler live, solange der
+	// aktuelle Wert die Regel verletzt.
+	const shownError = (liveError: string | undefined) =>
+		resolveShownError({ attempted: checked, liveError, revealedOnBlur: false });
 	const shownEndangeredPersonsNoteError = $derived(
-		resolveShownError({
-			submittedError: errors?.endangeredPersonsNote,
-			liveError: liveVehicleErrors.endangeredPersonsNote,
-			revealedOnBlur: false
-		})
+		shownError(liveVehicleErrors.endangeredPersonsNote)
 	);
-	const shownPhotoIdsError = $derived(
-		resolveShownError({
-			submittedError: errors?.photoIds,
-			liveError: liveVehicleErrors.photoIds,
-			revealedOnBlur: false
-		})
-	);
-	const shownIncidentTypeIdsError = $derived(
-		resolveShownError({
-			submittedError: errors?.incidentTypeIds,
-			liveError: liveVehicleErrors.incidentTypeIds,
-			revealedOnBlur: false
-		})
-	);
-	const shownNotesError = $derived(
-		resolveShownError({
-			submittedError: errors?.notes,
-			liveError: liveVehicleErrors.notes,
-			revealedOnBlur: false
-		})
-	);
+	const shownPhotoIdsError = $derived(shownError(liveVehicleErrors.photoIds));
+	const shownIncidentTypeIdsError = $derived(shownError(liveVehicleErrors.incidentTypeIds));
+	const shownNotesError = $derived(shownError(liveVehicleErrors.notes));
 	const missingFieldMessages = $derived(missingFields.map((issue) => issue.message));
 
 	/**

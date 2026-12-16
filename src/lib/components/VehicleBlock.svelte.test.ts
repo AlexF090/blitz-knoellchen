@@ -901,6 +901,7 @@ describe('VehicleBlock', () => {
 		await render(VehicleBlock, {
 			...baseProps(),
 			vehicle,
+			checked: true,
 			errors: { notes: 'Höchstens 2000 Zeichen.', endangeredPersonsNote: 'Höchstens 2000 Zeichen.' }
 		});
 
@@ -918,6 +919,7 @@ describe('VehicleBlock', () => {
 		await render(VehicleBlock, {
 			...baseProps(),
 			vehicle,
+			checked: true,
 			errors: { endangeredPersonsNote: 'Bitte beschreibe kurz, wer gefährdet wurde.' }
 		});
 		const fieldError = () => document.getElementById(`endangeredPersonsNote-${vehicle.id}-error`);
@@ -961,6 +963,7 @@ describe('VehicleBlock', () => {
 		await render(VehicleBlock, {
 			...baseProps(),
 			vehicle,
+			checked: true,
 			errors: { photoIds: 'Bitte mindestens ein Foto für dieses Fahrzeug auswählen.' }
 		});
 
@@ -978,6 +981,7 @@ describe('VehicleBlock', () => {
 		await render(VehicleBlock, {
 			...baseProps(),
 			vehicle,
+			checked: true,
 			errors: { incidentTypeIds: 'Mindestens eine Verstoßart ist erforderlich.' }
 		});
 
@@ -993,6 +997,7 @@ describe('VehicleBlock', () => {
 		await render(VehicleBlock, {
 			...baseProps(),
 			vehicle,
+			checked: true,
 			errors: { incidentTypeIds: 'Mindestens eine Verstoßart ist erforderlich.' }
 		});
 		const fieldError = () => document.getElementById(`incidentTypeIds-${vehicle.id}-error`);
@@ -1005,11 +1010,30 @@ describe('VehicleBlock', () => {
 		await expect.poll(fieldError).not.toBeNull();
 	});
 
+	it('zeigt nach dem Versuch auch ohne Fehler im Snapshot den Live-Fehler der Verstoßart', async () => {
+		const vehicle = $state(makeCompleteVehicle());
+		await render(VehicleBlock, { ...baseProps(), vehicle, checked: true, errors: {} });
+		const fieldError = () => document.getElementById(`incidentTypeIds-${vehicle.id}-error`);
+		expect(fieldError()).toBeNull();
+
+		vehicle.incidentTypeIds = [];
+
+		await expect.poll(fieldError).not.toBeNull();
+	});
+
+	it('zeigt vor dem Versuch keinen Live-Fehler der Verstoßart', async () => {
+		const vehicle = $state(makeCompleteVehicle({ incidentTypeIds: [] }));
+		await render(VehicleBlock, { ...baseProps(), vehicle });
+
+		expect(document.getElementById(`incidentTypeIds-${vehicle.id}-error`)).toBeNull();
+	});
+
 	it('nimmt den Fehler zur Foto-Auswahl zurück, sobald ein Foto gewählt ist', async () => {
 		const vehicle = $state(makeCompleteVehicle({ photoIds: [] }));
 		await render(VehicleBlock, {
 			...baseProps(),
 			vehicle,
+			checked: true,
 			errors: { photoIds: 'Bitte mindestens ein Foto für dieses Fahrzeug auswählen.' }
 		});
 		const message = page
@@ -1027,6 +1051,7 @@ describe('VehicleBlock', () => {
 		await render(VehicleBlock, {
 			...baseProps(),
 			vehicle,
+			checked: true,
 			errors: { incidentTypeIds: 'Mindestens eine Verstoßart ist erforderlich.' }
 		});
 
