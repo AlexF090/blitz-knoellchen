@@ -23,11 +23,11 @@ light Text auf Gruppe (label/card)       19.67:1
 light Sekundärtext auf Gruppe            9.21:1
 light Sekundärtext auf Seitenhintergrund 8.32:1
 light Sekundärtext auf Fill              7.72:1
-light Sekundärtext auf Pressed           7.27:1
+light Sekundärtext auf Pressed           7.72:1
 light Akzent-Text auf Gruppe             9.22:1
 light Akzent-Text auf Seitenhintergrund  8.33:1
 light Akzent-Text auf Fill               7.73:1
-light Akzent-Text auf Pressed            7.28:1
+light Akzent-Text auf Pressed            7.73:1
 light Text auf Akzentfläche (on-tint)    9.22:1
 light Bedienrand auf Gruppe              3.95:1
 light Bedienrand auf Seitenhintergrund   3.57:1
@@ -38,6 +38,7 @@ light Bernstein auf Seite/Leiste         7.38:1
 light Fehler auf Fehlerfläche            7.20:1
 light Fehler auf Gruppe                  8.48:1
 light Fehler auf Seite                   7.66:1
+light Fehler auf Pressed                 7.11:1
 dark  Text auf Gruppe (label/card)       16.54:1
 dark  Sekundärtext auf Gruppe            8.75:1
 dark  Sekundärtext auf Seitenhintergrund 10.49:1
@@ -70,7 +71,7 @@ Hinweis: Tokens unverändert. Neu genutzt: Fehlerrot (Zurücksetzen) und Bernste
 				--grouped-background: oklch(0.965 0.004 260);
 				--grouped-fill: oklch(1 0 0);
 				--fill: oklch(0.94 0.004 260);
-				--pressed: oklch(0.92 0.004 260);
+				--pressed: oklch(0.94 0.004 260);
 				--tint: oklch(0.41 0.18 262);
 				--tint-fill: oklch(0.41 0.18 262);
 				--on-tint: oklch(1 0 0);
@@ -483,7 +484,7 @@ Hinweis: Tokens unverändert. Neu genutzt: Fehlerrot (Zurücksetzen) und Bernste
 				appearance: none;
 				-webkit-appearance: none;
 				padding-right: 40px;
-				background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='8' fill='none' stroke='%23777' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m1 1 6 6 6-6'/%3E%3C/svg%3E");
+				background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='8' fill='none' stroke='oklch(0.57 0 0)' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m1 1 6 6 6-6'/%3E%3C/svg%3E");
 				background-repeat: no-repeat;
 				background-position: right 14px center;
 			}
