@@ -258,6 +258,9 @@ describe('Historie-Seite', () => {
 
 		await userEvent.click(page.getByRole('button', { name: 'Erneut versuchen' }));
 
+		await expect.element(page.getByRole('main')).toHaveFocus();
+		await expect.element(page.getByText('Noch keine Anzeigen versendet.')).not.toBeInTheDocument();
+
 		await expect
 			.element(page.getByText('Die Historie konnte nicht geladen werden.'))
 			.not.toBeInTheDocument();

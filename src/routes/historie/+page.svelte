@@ -3,7 +3,7 @@
 	 * Historie der bereits versendeten Anzeigen — alles aus der lokalen IndexedDB, mit Bildansicht
 	 * für die Beweisfotos und Löschfunktion je Eintrag bzw. für die gesamte Liste.
 	 */
-	import { onDestroy, onMount } from 'svelte';
+	import { onDestroy, onMount, tick } from 'svelte';
 	import { resolve } from '$app/paths';
 	import BackupSection from '#lib/components/BackupSection.svelte';
 	import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
@@ -72,6 +72,19 @@
 
 	onMount(loadInitialEntries);
 
+	let mainElement = $state<HTMLElement>();
+
+	/**
+	 * Lädt nach einem Fehler erneut. Währenddessen steht „Historie wird geladen…“ statt einer leeren
+	 * Liste; danach landet der Fokus auf der Seite, weil der Button mit dem Fehler verschwindet.
+	 */
+	const retryLoad = async () => {
+		loaded = false;
+		await loadInitialEntries();
+		await tick();
+		mainElement?.focus();
+	};
+
 	onDestroy(() => {
 		for (const urls of objectUrlsByEntry.values()) {
 			for (const url of urls) URL.revokeObjectURL(url);
@@ -139,6 +152,7 @@
 
 <PageHeader linkHref={resolve('/')} linkLabel="Zurück" linkIcon="back" contentWidth="reading" />
 <main
+	bind:this={mainElement}
 	id="main"
 	tabindex="-1"
 	class="reading-container flex min-h-screen flex-col gap-4 pt-4 pb-8 outline-none"
@@ -161,9 +175,7 @@
 	{:else if loadFailed}
 		<div role="alert" class="flex flex-col items-start gap-2">
 			<p class="font-medium text-error-fg">Die Historie konnte nicht geladen werden.</p>
-			<button type="button" onclick={loadInitialEntries} class={buttonSecondary}>
-				Erneut versuchen
-			</button>
+			<button type="button" onclick={retryLoad} class={buttonSecondary}> Erneut versuchen </button>
 		</div>
 	{:else if entries.length === 0}
 		<p role="status" class="text-ink-muted">Noch keine Anzeigen versendet.</p>
