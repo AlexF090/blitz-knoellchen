@@ -82,7 +82,9 @@
 	{#if !email}
 		<p class="mt-1 text-lg text-ink-muted">Noch nicht einklappbar, bitte prüfen:</p>
 		<ul class="mt-1 list-disc pl-5 text-lg text-ink-muted">
-			{#each missingFieldMessages as message (message)}
+			<!-- Schlüssel ist die Position: Meldungen können wortgleich sein (z. B. die Längengrenze
+			     beider Freitexte). -->
+			{#each missingFieldMessages as message, index (index)}
 				<li>{message}</li>
 			{/each}
 		</ul>
