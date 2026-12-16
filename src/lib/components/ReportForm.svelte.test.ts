@@ -229,6 +229,9 @@ describe('ReportForm', () => {
 		await expect.element(page.getByRole('button', { name: 'Absenden' })).toBeInTheDocument();
 		uploadPhoto(new File(['x'], 'exif.jpg', { type: 'image/jpeg' }));
 
+		// Vollständig aus dem Foto übernommen, klappt der Tatort zur Kompaktzeile zu.
+		await expect.element(page.getByText('aus Foto')).toBeVisible();
+		await userEvent.click(page.getByRole('button', { name: /^Tatort/ }));
 		await expect.element(page.getByLabelText('Datum')).toHaveValue('2024-05-01');
 		await expect.element(page.getByLabelText('Uhrzeit')).toHaveValue('14:30');
 		await expect

@@ -1,28 +1,32 @@
 <script lang="ts">
 	/**
 	 * Der Tatort-Block einer Fahrzeug-Karte: Art der Zeitangabe, Zeitpunkt bzw. Zeitraum und die
-	 * Adresse des Verstoßes.
+	 * Adresse des Verstoßes. Vollständig ausgefüllt startet er zugeklappt als Kompaktzeile; stammen
+	 * Zeitpunkt und Adresse aus dem Foto, steht dort „aus Foto“.
 	 */
+	import { Camera } from '@lucide/svelte';
 	import { applyAddressSuggestion } from '#lib/geocode/applyAddressSuggestion.ts';
 	import { triggerHaptic } from '#lib/haptics/vibrate.ts';
 	import { fieldErrorBase } from '#lib/ui/inputStyles.ts';
-	import type { VehicleEntry, VehicleErrors } from '#lib/validation/formSchema.ts';
+	import type { PhotoEntry, VehicleEntry, VehicleErrors } from '#lib/validation/formSchema.ts';
+	import { deriveLocationOrigin } from '#lib/report/locationOrigin.ts';
 	import { validateVehicleFields } from '#lib/validation/formSchema.ts';
 	import { buildLocationSummaryRows } from '#lib/report/vehicleSummary.ts';
 	import AddressAutocomplete from './AddressAutocomplete.svelte';
 	import CollapsibleFieldset from './CollapsibleFieldset.svelte';
 	import FormField from './FormField.svelte';
 	import SegmentedControl from './SegmentedControl.svelte';
-	import SummaryList from './SummaryList.svelte';
 
 	interface Props {
 		vehicle: VehicleEntry;
 		errors?: VehicleErrors;
 		/** Hinweis, wenn sich der Tatort nicht vollständig aus dem Foto ableiten ließ. */
 		geocodeWarning?: string;
+		/** Erstes zugeordnetes Foto; daraus leitet sich die Herkunft „aus Foto“ ab. */
+		photo?: PhotoEntry;
 	}
 
-	let { vehicle = $bindable(), errors, geocodeWarning }: Props = $props();
+	let { vehicle = $bindable(), errors, geocodeWarning, photo }: Props = $props();
 
 	// Die Regeln stehen nur in `validateVehicleFields`; die Felder lesen daraus ihren Live-Zustand.
 	const liveErrors = $derived(validateVehicleFields(vehicle));
@@ -37,6 +41,28 @@
 		'locationCity'
 	] as const;
 
+	const isLocationComplete = $derived(LOCATION_ERROR_FIELDS.every((field) => !liveErrors[field]));
+	const origin = $derived(deriveLocationOrigin(vehicle, photo));
+	const isFromPhoto = $derived(origin.dateTimeFromPhoto && origin.addressFromPhoto);
+	const isCompleteFromPhoto = $derived(isFromPhoto && isLocationComplete && !geocodeWarning);
+
+	// svelte-ignore state_referenced_locally
+	let open = $state(!isLocationComplete);
+	// svelte-ignore state_referenced_locally
+	let wasCompleteFromPhoto = isCompleteFromPhoto;
+
+	// Übernimmt das Foto die Angaben erst nach dem Einblenden (EXIF und Geocoding laufen
+	// asynchron), klappt der Block zu — die Kompaktzeile zeigt dann, was übernommen wurde.
+	$effect(() => {
+		const now = isCompleteFromPhoto;
+		if (now && !wasCompleteFromPhoto) open = false;
+		wasCompleteFromPhoto = now;
+	});
+
+	const summaryRows = $derived(buildLocationSummaryRows(vehicle));
+	const summaryAddress = $derived(summaryRows.find((row) => row.label === 'Tatort'));
+	const summaryDateTime = $derived(summaryRows.find((row) => row.label === 'Datum / Uhrzeit'));
+
 	/** Schaltet zwischen Zeitraum (Parkverstoß) und Einzelzeitpunkt (Halteverstoß) um. */
 	const selectTimeMode = (mode: VehicleEntry['timeMode']) => {
 		vehicle.timeMode = mode;
@@ -50,6 +76,7 @@
 <CollapsibleFieldset
 	legend="Tatort"
 	required
+	bind:open
 	hasError={LOCATION_ERROR_FIELDS.some((field) => errors?.[field]) || Boolean(geocodeWarning)}
 >
 	<!-- Fokussierbar, damit ein Validierungsfehler am Zeitmodus hierher springt. -->
@@ -171,9 +198,25 @@
 	</div>
 
 	{#snippet summary()}
-		<SummaryList
-			rows={buildLocationSummaryRows(vehicle)}
-			class="flex flex-col gap-2 py-1 text-lg"
-		/>
+		<div class="flex items-start gap-3">
+			<dl class="min-w-0 flex-1">
+				{#if summaryAddress}
+					<dt class="sr-only">{summaryAddress.label}</dt>
+					<dd class="text-lg text-ink">{summaryAddress.value}</dd>
+				{/if}
+				{#if summaryDateTime}
+					<dt class="sr-only">{summaryDateTime.label}</dt>
+					<dd class="text-base text-ink-muted">{summaryDateTime.value}</dd>
+				{/if}
+			</dl>
+			{#if isFromPhoto}
+				<span
+					class="mt-1 inline-flex shrink-0 items-center gap-1 text-sm font-medium text-ink-muted"
+				>
+					<Camera class="size-3.5 text-primary-600" aria-hidden="true" />
+					aus Foto
+				</span>
+			{/if}
+		</div>
 	{/snippet}
 </CollapsibleFieldset>

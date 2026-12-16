@@ -515,6 +515,7 @@ describe('VehicleBlock', () => {
 		const vehicle = $state(makeCompleteVehicle());
 		await render(VehicleBlock, { ...baseProps(), vehicle });
 
+		await userEvent.click(page.getByRole('button', { name: 'Ausmaß der Behinderung' }));
 		await userEvent.click(page.getByRole('checkbox', { name: 'Gehweg stark eingeengt' }));
 		await userEvent.click(page.getByRole('button', { name: 'Gefährdete Personen' }));
 		await userEvent.click(page.getByRole('checkbox', { name: 'Kinder auf dem Schulweg' }));
@@ -535,15 +536,28 @@ describe('VehicleBlock', () => {
 		expect(vehicle.notes).toBe('Anwohnerparkzone');
 	});
 
-	it('zeigt „Gefährdete Personen“ zugeklappt', async () => {
+	it('zeigt die optionalen Abschnitte und den vollständigen Tatort zugeklappt', async () => {
 		await render(VehicleBlock, { ...baseProps(), vehicle: makeCompleteVehicle() });
 
+		for (const name of ['Gefährdete Personen', 'Ausmaß der Behinderung', /^Tatort/]) {
+			await expect
+				.element(page.getByRole('button', { name }))
+				.toHaveAttribute('aria-expanded', 'false');
+		}
 		await expect
-			.element(page.getByRole('button', { name: 'Gefährdete Personen' }))
-			.toHaveAttribute('aria-expanded', 'false');
-		await expect
-			.element(page.getByRole('button', { name: 'Ausmaß der Behinderung' }))
+			.element(page.getByRole('button', { name: /^Verstöße/ }))
 			.toHaveAttribute('aria-expanded', 'true');
+	});
+
+	it('springt aus der Liste „Noch nicht einklappbar“ zum fehlenden Feld', async () => {
+		await render(VehicleBlock, {
+			...baseProps(),
+			vehicle: makeCompleteVehicle({ color: '' })
+		});
+
+		await userEvent.click(page.getByRole('button', { name: /^Farbe ist erforderlich/ }));
+
+		expect(document.activeElement?.id).toMatch(/^color-/);
 	});
 
 	it('übernimmt das in der Foto-Vorschau gelesene Kennzeichen ins Fahrzeug', async () => {
@@ -621,6 +635,7 @@ describe('VehicleBlock', () => {
 	it('leert endTime beim Wechsel von Parkverstoß zu Halteverstoß', async () => {
 		const vehicle = $state(makeCompleteVehicle({ timeMode: 'parkverstoss', endTime: '10:30' }));
 		await render(VehicleBlock, { ...baseProps(), vehicle });
+		await userEvent.click(page.getByRole('button', { name: /^Tatort/ }));
 
 		const halteverstossOption = page.getByRole('radio', { name: 'Halteverstoß (Einzelzeitpunkt)' });
 		await userEvent.click(halteverstossOption);
@@ -632,6 +647,7 @@ describe('VehicleBlock', () => {
 	it('zeigt bei Parkverstoß zusätzlich das Bis-Feld und den Mindestparkzeit-Hinweis', async () => {
 		const vehicle = $state(makeCompleteVehicle());
 		await render(VehicleBlock, { ...baseProps(), vehicle });
+		await userEvent.click(page.getByRole('button', { name: /^Tatort/ }));
 
 		const parkverstossOption = page.getByRole('radio', {
 			name: 'Parkverstoß (Zeitraum, mind. 4 Min.)'

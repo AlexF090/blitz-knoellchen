@@ -171,7 +171,7 @@ describe('IncidentLocationFieldset', () => {
 		});
 	});
 
-	it('zeigt zugeklappt Zeitpunkt und Tatort schreibgeschützt', async () => {
+	it('startet vollständig ausgefüllt zugeklappt und zeigt Tatort und Zeitpunkt schreibgeschützt', async () => {
 		const vehicle = makeVehicle('v-10', {
 			date: '2026-03-01',
 			time: '18:15',
@@ -182,10 +182,51 @@ describe('IncidentLocationFieldset', () => {
 		});
 		await render(IncidentLocationFieldset, { vehicle });
 
-		await userEvent.click(page.getByRole('button', { name: /^Tatort/ }));
-
+		await expect
+			.element(page.getByRole('button', { name: /^Tatort/ }))
+			.toHaveAttribute('aria-expanded', 'false');
 		await expect.element(page.getByLabelText('Straße')).not.toBeInTheDocument();
 		await expect.element(page.getByText('Domkloster 4, 50667 Köln')).toBeVisible();
+		await expect.element(page.getByText('aus Foto')).not.toBeInTheDocument();
+
+		await userEvent.click(page.getByRole('button', { name: /^Tatort/ }));
+		await expect.element(page.getByLabelText('Straße')).toHaveValue('Domkloster');
+	});
+
+	it('startet unvollständig aufgeklappt', async () => {
+		await render(IncidentLocationFieldset, { vehicle: makeVehicle('v-11') });
+
+		await expect
+			.element(page.getByRole('button', { name: /^Tatort/ }))
+			.toHaveAttribute('aria-expanded', 'true');
+	});
+
+	it('kennzeichnet Angaben aus dem Foto und verliert die Kennzeichnung nach einer Änderung', async () => {
+		const vehicle = $state(
+			makeVehicle('v-12', {
+				date: '2026-03-01',
+				time: '18:15',
+				locationStreet: 'Domkloster',
+				locationHouseNumber: '4',
+				locationPostcode: '50667',
+				locationCity: 'Köln'
+			})
+		);
+		const photo = {
+			id: 'photo-1',
+			blob: new Blob(),
+			fileName: 'foto.jpg',
+			gps: { lat: 50.94, lon: 6.96 },
+			date: '2026-03-01',
+			time: '18:15',
+			resolvedAddress: { street: 'Domkloster', houseNumber: '4', postcode: '50667', city: 'Köln' }
+		};
+		await render(IncidentLocationFieldset, { vehicle, photo });
+
+		await expect.element(page.getByText('aus Foto')).toBeVisible();
+
+		vehicle.time = '18:20';
+		await expect.element(page.getByText('aus Foto')).not.toBeInTheDocument();
 	});
 });
 

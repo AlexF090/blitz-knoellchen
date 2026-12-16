@@ -12,7 +12,8 @@
 	import { ENDANGERED_PERSON_ICONS, IMPAIRMENT_ICONS } from '#lib/config/impactOptionIcons.ts';
 	import { INCIDENT_TYPE_ICONS } from '#lib/config/incidentTypeIcons.ts';
 	import { triggerHaptic } from '#lib/haptics/vibrate.ts';
-	import { transitionDuration } from '#lib/motion/reducedMotion.ts';
+	import { prefersReducedMotion, transitionDuration } from '#lib/motion/reducedMotion.ts';
+	import { listVehicleFieldIssues } from '#lib/validation/fieldOrder.ts';
 	import { estimateVehicleFine } from '#lib/fines/estimateVehicleFine.ts';
 	import { buildFineHints } from '#lib/fines/fineHints.ts';
 	import type { PixelRectangle } from '#lib/image/rasterImages.ts';
@@ -157,7 +158,24 @@
 	const fineHints = $derived(buildFineHints(incidentTypes));
 	const fineEstimate = $derived(estimateVehicleFine(vehicle, incidentTypes));
 
-	const missingFieldMessages = $derived(Object.values(validateVehicle(vehicle, pool)));
+	const missingFields = $derived(
+		listVehicleFieldIssues(validateVehicle(vehicle, pool), vehicle.id)
+	);
+	const missingFieldMessages = $derived(missingFields.map((issue) => issue.message));
+
+	/**
+	 * Springt aus der Liste „Noch nicht einklappbar“ zum betroffenen Feld. Ohne eigenes Element
+	 * (Fotoauswahl) dient der Fahrzeugblock als Ziel.
+	 */
+	const jumpToField = (elementId: string) => {
+		const target =
+			document.getElementById(elementId) ?? document.getElementById(`vehicle-block-${vehicle.id}`);
+		target?.scrollIntoView({
+			behavior: prefersReducedMotion() ? 'auto' : 'smooth',
+			block: 'center'
+		});
+		target?.focus({ preventScroll: true });
+	};
 
 	const isPhotoSelectionFull = $derived(vehicle.photoIds.length >= maxPhotos);
 
@@ -430,7 +448,7 @@
 				</div>
 			</div>
 
-			<IncidentLocationFieldset bind:vehicle {errors} {geocodeWarning} />
+			<IncidentLocationFieldset bind:vehicle {errors} {geocodeWarning} photo={firstPhoto} />
 
 			<VehicleDetailsFieldset
 				bind:vehicle
@@ -456,6 +474,7 @@
 			<CheckboxGroupFieldset
 				legend="Ausmaß der Behinderung"
 				hint="Optional (Mehrfachauswahl möglich)"
+				initiallyCollapsed
 				options={IMPAIRMENT_OPTIONS}
 				icons={IMPAIRMENT_ICONS}
 				bind:selectedIds={vehicle.impairmentIds}
@@ -539,9 +558,17 @@
 				class="mt-3 rounded-group bg-warning-bg px-4 py-3 text-base font-medium text-warning-fg"
 			>
 				<p>Noch nicht einklappbar, bitte prüfen:</p>
-				<ul class="mt-1 list-disc pl-5">
-					{#each missingFieldMessages as message (message)}
-						<li>{message}</li>
+				<ul class="mt-1">
+					{#each missingFields as issue (issue.elementId)}
+						<li>
+							<button
+								type="button"
+								onclick={() => jumpToField(issue.elementId)}
+								class="min-h-11 text-left underline underline-offset-3"
+							>
+								{issue.message}
+							</button>
+						</li>
 					{/each}
 				</ul>
 			</div>
