@@ -1,4 +1,3 @@
-import { tick } from 'svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
@@ -1150,6 +1149,53 @@ describe('ReportForm', () => {
 		expect(Object.keys(snapshot?.ui.geocodeWarnings ?? {})).toEqual([snapshot?.vehicles[0].id]);
 	});
 
+	it('zeigt einen nach dem Absende-Versuch geleerten Profilpflicht-Wert live und zählt ihn in der Statuszeile', async () => {
+		setDefaultMocks();
+		mockedGetProfile.mockResolvedValue(validProfile);
+		mockDraft({
+			vehicles: [makeVehicle({ id: 'veh-1', licensePlate: '' })],
+			photos: [makePhoto('photo-1')]
+		});
+		const firstNameError = () => document.getElementById('firstName-error');
+		const statusLine = page.getByRole('button', { name: /Zuerst: Vorname ist erforderlich\./ });
+
+		await renderForm();
+		await resumeDraft();
+		await expect.element(page.getByLabelText('Kennzeichen')).toBeInTheDocument();
+		await submitForm();
+		await expect
+			.element(page.getByRole('status').getByText('Bitte Kennzeichen angeben.'))
+			.toBeInTheDocument();
+		await userEvent.click(page.getByRole('button', { name: 'Bearbeiten' }));
+		await expect.element(page.getByLabelText('Vorname')).toHaveValue(validProfile.firstName);
+		expect(firstNameError()).toBeNull();
+
+		await userEvent.fill(page.getByLabelText('Vorname'), '');
+
+		await expect.poll(firstNameError).not.toBeNull();
+		await expect.element(statusLine).toBeInTheDocument();
+
+		await userEvent.fill(page.getByLabelText('Vorname'), 'Erika');
+
+		await expect.poll(firstNameError).toBeNull();
+		await expect.element(statusLine).not.toBeInTheDocument();
+	});
+
+	it('zeigt einen geleerten Profilpflicht-Wert vor dem Absende-Versuch nicht live', async () => {
+		setDefaultMocks();
+		mockedGetProfile.mockResolvedValue(validProfile);
+		mockDraft({ vehicles: [makeVehicle({ id: 'veh-1' })], photos: [makePhoto('photo-1')] });
+
+		await renderForm();
+		await resumeDraft();
+		await userEvent.click(page.getByRole('button', { name: 'Bearbeiten' }));
+		await expect.element(page.getByLabelText('Vorname')).toHaveValue(validProfile.firstName);
+
+		await userEvent.fill(page.getByLabelText('Vorname'), '');
+
+		expect(document.getElementById('firstName-error')).toBeNull();
+	});
+
 	it('kehrt nach dem Entfernen des letzten Vorfalls nach einem Absende-Versuch in den Leerzustand zurück', async () => {
 		setDefaultMocks();
 		mockedGetProfile.mockResolvedValue(validProfile);
@@ -1203,12 +1249,16 @@ describe('ReportForm', () => {
 		await expect.element(page.getByLabelText('Kennzeichen')).not.toBeInTheDocument();
 		finishProcessing(makePhoto('late'));
 
-		// Das Promise ist aufgelöst und seine Fortsetzungen sind abgearbeitet; erst dann gilt der
-		// Leerzustand als endgültig.
-		await processing;
-		await tick();
-		await tick();
-		await expect.element(page.getByLabelText('Kennzeichen')).not.toBeInTheDocument();
+		// Ein zweites Foto läuft erst nach dem verworfenen ersten durch die Warteschlange. Ist sein
+		// Eintrag da, hätte sich ein Eintrag des ersten bereits gezeigt.
+		mockedCreatePhotoEntry.mockResolvedValueOnce(makePhoto('second'));
+		uploadPhoto(new File(['x'], 'second.jpg', { type: 'image/jpeg' }));
+		await expect
+			.element(page.getByRole('button', { name: /Foto second\.jpg vergrößern/ }).first())
+			.toBeInTheDocument();
+		await expect
+			.element(page.getByRole('button', { name: /Foto late\.jpg vergrößern/ }))
+			.not.toBeInTheDocument();
 	});
 
 	it('verwirft die Fehleranzeige eines entfernten Fahrzeugs', async () => {
