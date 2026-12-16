@@ -28,10 +28,13 @@ export const buttonDestructiveSecondary = `${capsule} border-2 border-error-fg t
 
 /**
  * Klassen für eine Aktion als ganze Zeile einer Gruppe („Bearbeiten“, „Vorschau“, „Fertig“ …):
- * Akzentfarbe statt Kapsel, wie ein Link in einer Liste. Gesperrt tritt sie grau zurück.
+ * Akzentfarbe statt Kapsel, wie ein Link in einer Liste. Gesperrt (`disabled` oder
+ * `aria-disabled="true"`) tritt sie grau und in normaler Schriftstärke zurück.
  */
+// Grau allein unterscheidet sich von der Akzentfarbe nur im Farbton (beide ≈ 9,2:1 auf surface);
+// die normale Schriftstärke macht den gesperrten Zustand auch ohne Farbwahrnehmung erkennbar.
 export const rowAction =
-	'group-row w-full text-left text-lg font-semibold text-primary-600 not-disabled:hover:bg-pressed not-disabled:active:bg-pressed disabled:cursor-not-allowed disabled:text-ink-muted';
+	'group-row w-full text-left text-lg font-semibold text-primary-600 not-disabled:not-aria-disabled:hover:bg-pressed not-disabled:not-aria-disabled:active:bg-pressed disabled:cursor-not-allowed disabled:font-normal disabled:text-ink-muted aria-disabled:cursor-not-allowed aria-disabled:font-normal aria-disabled:text-ink-muted';
 
 /**
  * Klassen für eine destruktive Aktion als reiner Text-Button (z. B. „Zurücksetzen“ neben dem

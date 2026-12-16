@@ -39,7 +39,7 @@
 	} from '#lib/validation/formSchema.ts';
 	import { MAX_FREE_TEXT_LENGTH, validateVehicle } from '#lib/validation/formSchema.ts';
 	import { resolveShownError } from '#lib/validation/fieldStatus.ts';
-	import { Check, ChevronRight, Eye, Trash2 } from '@lucide/svelte';
+	import { Check, Eye, Pencil, Trash2 } from '@lucide/svelte';
 	import { fade } from 'svelte/transition';
 	import CheckboxGroupFieldset from './CheckboxGroupFieldset.svelte';
 	import ConfirmDialog from './ConfirmDialog.svelte';
@@ -219,6 +219,8 @@
 	const photoLimitHintId = $derived(`photo-limit-hint-${vehicle.id}`);
 
 	const isComplete = $derived(missingFieldMessages.length === 0);
+	const showMissingFields = $derived(open && !isComplete);
+	const missingFieldsElementId = $derived(`missing-fields-${vehicle.id}`);
 
 	// Werden Angaben nachträglich unvollständig (z.B. ein Foto wird andernorts aus dem Pool
 	// entfernt), klappt die Karte wieder auf — sonst bliebe der Mangel unsichtbar.
@@ -566,37 +568,53 @@
 	<FineEstimateNote estimate={fineEstimate} />
 
 	<div class="mt-4">
-		<!-- Aktionen als Zeilen einer Gruppe: „Fertig“ zentriert wie eine iOS-Abschlussaktion. -->
-		<div class="group-inset">
-			{#if open}
+		<!-- „Vorschau“ prüft, „Fertig“ schließt ab: Die Abschlussaktion steht zuletzt in einer eigenen
+		     Gruppe, beide zentriert wie iOS-Abschlussaktionen. Reicht die Breite für zwei Gruppen von je
+		     mindestens 14 rem, stehen sie nebeneinander, sonst bricht „Fertig“ unter „Vorschau“ um.
+		     Gesperrt tragen beide aria-disabled statt disabled: Sie bleiben fokussierbar und verweisen
+		     auf die Liste der fehlenden Angaben. -->
+		<div class="flex flex-wrap gap-4">
+			<div class="grow basis-56 group-inset">
 				<button
 					type="button"
-					onclick={() => isComplete && (open = false)}
-					disabled={!isComplete}
+					onclick={openPreviewDialog}
+					aria-disabled={!isComplete}
+					aria-describedby={showMissingFields ? missingFieldsElementId : undefined}
 					class="{rowAction} justify-center"
-					aria-expanded={open}
 				>
-					Fertig
+					<Eye class="size-5 shrink-0" aria-hidden="true" />
+					Vorschau
 				</button>
-			{:else}
-				<button type="button" onclick={() => (open = true)} class={rowAction} aria-expanded={open}>
-					<span class="flex-1">Bearbeiten</span>
-					<ChevronRight class="size-5 shrink-0 text-ink-faint" aria-hidden="true" />
-				</button>
-			{/if}
-			<button
-				type="button"
-				onclick={openPreviewDialog}
-				disabled={!isComplete}
-				title={isComplete ? undefined : 'Erst verfügbar, wenn alle Pflichtfelder ausgefüllt sind.'}
-				class={rowAction}
-			>
-				<Eye class="size-5 shrink-0" aria-hidden="true" />
-				<span class="flex-1">Vorschau</span>
-			</button>
+			</div>
+			<div class="grow basis-56 group-inset">
+				{#if open}
+					<button
+						type="button"
+						onclick={() => isComplete && (open = false)}
+						aria-disabled={!isComplete}
+						aria-describedby={showMissingFields ? missingFieldsElementId : undefined}
+						class="{rowAction} justify-center"
+						aria-expanded={open}
+					>
+						<Check class="size-5 shrink-0" aria-hidden="true" />
+						Fertig
+					</button>
+				{:else}
+					<button
+						type="button"
+						onclick={() => (open = true)}
+						class="{rowAction} justify-center"
+						aria-expanded={open}
+					>
+						<Pencil class="size-5 shrink-0" aria-hidden="true" />
+						Bearbeiten
+					</button>
+				{/if}
+			</div>
 		</div>
-		{#if open && !isComplete}
+		{#if showMissingFields}
 			<div
+				id={missingFieldsElementId}
 				role="status"
 				transition:fade={{ duration: transitionDuration(150) }}
 				class="mt-3 rounded-group bg-warning-bg px-4 py-3 text-base font-medium text-warning-fg"

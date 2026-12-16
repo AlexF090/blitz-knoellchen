@@ -686,7 +686,8 @@ describe('VehicleBlock', () => {
 		await render(VehicleBlock, { ...baseProps(), vehicle });
 
 		const previewButton = page.getByRole('button', { name: 'Vorschau' });
-		await expect.element(previewButton).not.toBeDisabled();
+		await expect.element(previewButton).toHaveAttribute('aria-disabled', 'false');
+		await expect.element(previewButton).not.toHaveAttribute('aria-describedby');
 		await userEvent.click(previewButton);
 
 		const expected = city.buildEmailBody(
@@ -704,12 +705,20 @@ describe('VehicleBlock', () => {
 		await expect.element(page.getByRole('dialog')).toContainHTML(expected.body.split('\n')[0]);
 	});
 
-	it('deaktiviert die Vorschau, solange Pflichtfelder fehlen', async () => {
+	it('sperrt die Vorschau fokussierbar und verweist auf die fehlenden Angaben, solange Pflichtfelder fehlen', async () => {
 		const vehicle = $state(createEmptyVehicle('v-incomplete'));
 		await render(VehicleBlock, { ...baseProps(), vehicle, pool: [] });
 
 		const previewButton = page.getByRole('button', { name: 'Vorschau' });
-		await expect.element(previewButton).toBeDisabled();
+		await expect.element(previewButton).toHaveAttribute('aria-disabled', 'true');
+		previewButton.element().focus();
+		await expect.element(previewButton).toHaveFocus();
+		await expect
+			.element(previewButton)
+			.toHaveAccessibleDescription(/Noch nicht einklappbar, bitte prüfen/);
+		// force: Playwright wartet sonst, bis ein aria-disabled-Button „aktiv“ wird.
+		await userEvent.click(previewButton, { force: true });
+		await expect.element(page.getByRole('dialog')).not.toBeInTheDocument();
 	});
 
 	it('entfernt auch das einzige Fahrzeug per Rückfrage', async () => {
@@ -785,7 +794,14 @@ describe('VehicleBlock', () => {
 		await render(VehicleBlock, { ...baseProps(), vehicle, pool: [] });
 
 		const finishButton = page.getByRole('button', { name: 'Fertig' });
-		await expect.element(finishButton).toBeDisabled();
+		await expect.element(finishButton).toHaveAttribute('aria-disabled', 'true');
+		finishButton.element().focus();
+		await expect.element(finishButton).toHaveFocus();
+		await expect
+			.element(finishButton)
+			.toHaveAccessibleDescription(/Noch nicht einklappbar, bitte prüfen/);
+		await userEvent.click(finishButton, { force: true });
+		await expect.element(finishButton).toHaveAttribute('aria-expanded', 'true');
 	});
 
 	it('zeigt „Angaben unvollständig“ im eingeklappten Zustand nach dem Versuch bei einer Lücke', async () => {
