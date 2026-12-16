@@ -46,6 +46,20 @@ describe('listFormIssues', () => {
 		]);
 	});
 
+	it('behält wortgleiche Meldungen von Profil und Tatort mit getrennten Zielen', () => {
+		const issues = listFormIssues(
+			{
+				addressCity: 'Ort ist erforderlich.',
+				vehicles: [{ locationCity: 'Ort ist erforderlich.' }]
+			},
+			['v']
+		);
+		expect(issues.map((issue) => issue.target)).toEqual([
+			{ type: 'profileField', elementId: 'addressCity' },
+			{ type: 'vehicleField', fieldElementId: 'locationCity-v', blockElementId: 'vehicle-block-v' }
+		]);
+	});
+
 	it('überspringt Fahrzeugfehler ohne passende Fahrzeug-Id', () => {
 		expect(listFormIssues({ vehicles: [{ make: 'Marke fehlt' }] }, [])).toEqual([]);
 	});

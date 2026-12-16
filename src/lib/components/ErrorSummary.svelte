@@ -21,7 +21,9 @@
 >
 	<h2 id="error-summary-heading" class="text-lg font-bold">Angaben unvollständig</h2>
 	<ul class="mt-1">
-		{#each issues as issue (issue.message)}
+		<!-- Schlüssel ist die Position: Bei einem Fahrzeug können Meldungen wortgleich sein (z. B.
+		     „Ort ist erforderlich.“ für die eigene Adresse und den Tatort). -->
+		{#each issues as issue, index (index)}
 			<li>
 				<button
 					type="button"
