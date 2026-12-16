@@ -52,10 +52,13 @@ test('Ausmaß und gefährdete Personen landen im Haltevorwurf der E-Mail', async
 	const plate = `K-IM${100 + testInfo.parallelIndex}`;
 	const vehicleBlock = await fillBasics(page, plate);
 
+	await vehicleBlock.getByRole('button', { name: 'Ausmaß der Behinderung' }).click();
 	await vehicleBlock.getByLabel('Gehweg vollständig blockiert').check();
 	await vehicleBlock.getByRole('button', { name: 'Gefährdete Personen' }).click();
+	const endangeredNote = vehicleBlock.getByLabel('Weitere Angaben zu gefährdeten Personen');
+	await expect(endangeredNote).toBeDisabled();
 	await vehicleBlock.getByLabel('Kinder auf dem Schulweg').check();
-	await vehicleBlock.getByText('Weitere Angaben zu gefährdeten Personen').click();
+	await expect(endangeredNote).toBeEnabled();
 	await vehicleBlock
 		.getByLabel('Weitere Angaben zu gefährdeten Personen')
 		.fill('Grundschule direkt gegenüber');

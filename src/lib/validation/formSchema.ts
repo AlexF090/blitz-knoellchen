@@ -75,6 +75,16 @@ export interface VehicleEntry {
 }
 
 /** Fehlermeldungen je Feld eines Fahrzeugs; fehlende Schlüssel bedeuten „gültig". */
+/**
+ * Die Beschreibung gefährdeter Personen, die tatsächlich zählt: nur solange mindestens eine
+ * Personengruppe gewählt ist. Beim Abwählen bleibt der Text im Entwurf stehen, damit er beim
+ * erneuten Anhaken nicht verloren ist, geht aber in keine Anzeige, Vorschau oder Historie ein.
+ */
+export const effectiveEndangeredPersonsNote = (
+	vehicle: Pick<VehicleEntry, 'endangeredPersonIds' | 'endangeredPersonsNote'>
+): string | undefined =>
+	vehicle.endangeredPersonIds.length > 0 ? vehicle.endangeredPersonsNote : undefined;
+
 export type VehicleErrors = Partial<
 	Record<
 		| 'licensePlateCountry'
@@ -233,8 +243,14 @@ export const validateVehicleFields = (vehicle: VehicleEntry): VehicleErrors => {
 		)
 	)
 		errors.endangeredPersonIds = 'Unbekannte Personengruppe.';
-	if ((vehicle.endangeredPersonsNote?.length ?? 0) > MAX_FREE_TEXT_LENGTH)
-		errors.endangeredPersonsNote = `Höchstens ${MAX_FREE_TEXT_LENGTH} Zeichen.`;
+	// Ohne gewählte Personengruppe ist das Feld deaktiviert: Der Text bleibt stehen, wird aber
+	// weder geprüft noch gesendet (effectiveEndangeredPersonsNote).
+	if (vehicle.endangeredPersonIds.length > 0) {
+		const note = vehicle.endangeredPersonsNote ?? '';
+		if (!note.trim()) errors.endangeredPersonsNote = 'Bitte beschreibe kurz, wer gefährdet wurde.';
+		else if (note.length > MAX_FREE_TEXT_LENGTH)
+			errors.endangeredPersonsNote = `Höchstens ${MAX_FREE_TEXT_LENGTH} Zeichen.`;
+	}
 	if ((vehicle.notes?.length ?? 0) > MAX_FREE_TEXT_LENGTH)
 		errors.notes = `Höchstens ${MAX_FREE_TEXT_LENGTH} Zeichen.`;
 

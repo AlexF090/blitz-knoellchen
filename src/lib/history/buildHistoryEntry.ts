@@ -6,7 +6,10 @@ import {
 } from '#lib/config/impactOptions.ts';
 import { estimateVehicleFine } from '#lib/fines/estimateVehicleFine.ts';
 import { formatAddress } from '#lib/geocode/formatAddress.ts';
-import { normalizeLicensePlate } from '#lib/validation/formSchema.ts';
+import {
+	effectiveEndangeredPersonsNote,
+	normalizeLicensePlate
+} from '#lib/validation/formSchema.ts';
 import type { PhotoEntry, VehicleEntry } from '#lib/validation/formSchema.ts';
 import type { HistoryEntry, HistoryIncident, HistorySentEmail } from './db';
 
@@ -42,6 +45,7 @@ export const buildHistoryEntry = ({
 		ENDANGERED_PERSON_OPTIONS,
 		vehicle.endangeredPersonIds
 	);
+	const endangeredPersonsNote = effectiveEndangeredPersonsNote(vehicle);
 	const licensePlate = normalizeLicensePlate(vehicle.licensePlate, vehicle.licensePlateCountry);
 	const incidentTypeLabels = incidentTypes.map((type) => type.label);
 	const firstPhotoGps = photos[0]?.gps;
@@ -71,9 +75,7 @@ export const buildHistoryEntry = ({
 		endangeredPersonIds: endangeredPersons.map((option) => option.id),
 		endangeredPersonLabels: endangeredPersons.map((option) => option.label),
 		...(vehicle.notes ? { notes: vehicle.notes } : {}),
-		...(vehicle.endangeredPersonsNote
-			? { endangeredPersonsNote: vehicle.endangeredPersonsNote }
-			: {}),
+		...(endangeredPersonsNote ? { endangeredPersonsNote } : {}),
 		mentionPreviousReports: vehicle.mentionPreviousReports === true,
 		email: sentEmail
 	};
@@ -97,7 +99,7 @@ export const buildHistoryEntry = ({
 		notes: vehicle.notes,
 		impairmentLabels: impairments.map((option) => option.label),
 		endangeredPersonLabels: endangeredPersons.map((option) => option.label),
-		endangeredPersonsNote: vehicle.endangeredPersonsNote,
+		endangeredPersonsNote,
 		...(fineEstimate ? { fineEstimate } : {}),
 		...(incident ? { incident } : {}),
 		thumbnails: photos.map((photo) => photo.blob)

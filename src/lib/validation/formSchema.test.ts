@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+	effectiveEndangeredPersonsNote,
 	HOUSE_NUMBER_SUFFIX_PATTERN,
 	isFormValid,
 	MAX_FREE_TEXT_LENGTH,
@@ -438,13 +439,57 @@ describe('validateVehicle: Freitexte', () => {
 	it.each(['notes', 'endangeredPersonsNote'] as const)(
 		'akzeptiert %s bis zur Höchstlänge und meldet längere Texte',
 		(field) => {
-			const atLimit = makeVehicle({ [field]: 'a'.repeat(MAX_FREE_TEXT_LENGTH) }, []);
+			// Die Beschreibung gefährdeter Personen zählt nur mit gewählter Personengruppe.
+			const persons = { endangeredPersonIds: ['fussgaenger'] };
+			const atLimit = makeVehicle({ ...persons, [field]: 'a'.repeat(MAX_FREE_TEXT_LENGTH) }, []);
 			expect(validateVehicle(atLimit, [])[field]).toBeUndefined();
 
-			const tooLong = makeVehicle({ [field]: 'a'.repeat(MAX_FREE_TEXT_LENGTH + 1) }, []);
+			const tooLong = makeVehicle(
+				{ ...persons, [field]: 'a'.repeat(MAX_FREE_TEXT_LENGTH + 1) },
+				[]
+			);
 			expect(validateVehicle(tooLong, [])[field]).toBe('Höchstens 2000 Zeichen.');
 		}
 	);
+});
+
+describe('validateVehicle: Gefährdete Personen', () => {
+	it('verlangt eine Beschreibung, sobald eine Personengruppe gewählt ist', () => {
+		const vehicle = makeVehicle({ endangeredPersonIds: ['fussgaenger'] }, []);
+		expect(validateVehicle(vehicle, []).endangeredPersonsNote).toBe(
+			'Bitte beschreibe kurz, wer gefährdet wurde.'
+		);
+	});
+
+	it('zählt eine Beschreibung nur aus Leerzeichen als fehlend', () => {
+		const vehicle = makeVehicle(
+			{ endangeredPersonIds: ['fussgaenger'], endangeredPersonsNote: '   ' },
+			[]
+		);
+		expect(validateVehicle(vehicle, []).endangeredPersonsNote).toBeDefined();
+	});
+
+	it('prüft eine stehengebliebene Beschreibung ohne Personengruppe nicht', () => {
+		const vehicle = makeVehicle(
+			{ endangeredPersonIds: [], endangeredPersonsNote: 'a'.repeat(MAX_FREE_TEXT_LENGTH + 1) },
+			[]
+		);
+		expect(validateVehicle(vehicle, []).endangeredPersonsNote).toBeUndefined();
+	});
+});
+
+describe('effectiveEndangeredPersonsNote', () => {
+	it('liefert die Beschreibung nur mit gewählter Personengruppe', () => {
+		expect(
+			effectiveEndangeredPersonsNote({
+				endangeredPersonIds: ['fussgaenger'],
+				endangeredPersonsNote: 'Kita'
+			})
+		).toBe('Kita');
+		expect(
+			effectiveEndangeredPersonsNote({ endangeredPersonIds: [], endangeredPersonsNote: 'Kita' })
+		).toBeUndefined();
+	});
 });
 
 describe('validateVehicle: Länderkennzeichen', () => {

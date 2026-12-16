@@ -1,6 +1,6 @@
 import type { AppMode } from '#lib/appMode.svelte.ts';
 import { sanitizePreviousReports, type PreviousReport } from '#lib/history/previousReport.ts';
-import type { VehicleEntry } from '#lib/validation/formSchema.ts';
+import { effectiveEndangeredPersonsNote, type VehicleEntry } from '#lib/validation/formSchema.ts';
 
 /** Die Melderdaten, die mit jeder einzelnen Fahrzeug-Anzeige übertragen werden. */
 export interface SendFormProfile {
@@ -71,7 +71,7 @@ export const buildSendFormData = ({
 	for (const id of vehicle.incidentTypeIds) body.append('incidentTypeIds', id);
 	for (const id of vehicle.impairmentIds) body.append('impairmentIds', id);
 	for (const id of vehicle.endangeredPersonIds) body.append('endangeredPersonIds', id);
-	body.set('endangeredPersonsNote', vehicle.endangeredPersonsNote ?? '');
+	body.set('endangeredPersonsNote', effectiveEndangeredPersonsNote(vehicle) ?? '');
 	body.set('notes', vehicle.notes ?? '');
 	if (previousReports.length > 0) body.set('previousReports', JSON.stringify(previousReports));
 	body.set('mode', mode);

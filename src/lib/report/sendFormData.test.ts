@@ -37,6 +37,17 @@ const baseInput: BuildSendFormDataInput = {
 	photos: [{ blob: new Blob(['foto']), fileName: 'beweisfoto-1.jpg' }]
 };
 
+describe('buildSendFormData: gefährdete Personen', () => {
+	it('sendet eine stehengebliebene Beschreibung ohne Personengruppe nicht', () => {
+		const formData = buildSendFormData({
+			...baseInput,
+			vehicle: { ...baseInput.vehicle, endangeredPersonIds: [] }
+		});
+
+		expect(formData.get('endangeredPersonsNote')).toBe('');
+	});
+});
+
 describe('buildSendFormData / parseSendFormData round trip', () => {
 	it('reconstructs the exact input for a fully filled form', () => {
 		const parsed = parseSendFormData(buildSendFormData(baseInput));

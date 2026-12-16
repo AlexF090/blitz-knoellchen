@@ -190,9 +190,26 @@ describe('VehicleBlock', () => {
 		await expect
 			.element(page.getByLabelText('Weitere Angaben zum Vorfall (optional)'))
 			.toBeInTheDocument();
-		await expect
-			.element(page.getByLabelText('Weitere Angaben zu gefährdeten Personen (optional)'))
-			.toBeInTheDocument();
+	});
+
+	it('sperrt die Beschreibung gefährdeter Personen ohne Auswahl und verlangt sie mit Auswahl', async () => {
+		const vehicle = $state(makeCompleteVehicle({ endangeredPersonsNote: 'Kita nebenan' }));
+		await render(VehicleBlock, { ...baseProps(), vehicle });
+		await userEvent.click(page.getByRole('button', { name: 'Gefährdete Personen' }));
+
+		const note = page.getByLabelText('Weitere Angaben zu gefährdeten Personen');
+		await expect.element(note).toBeDisabled();
+		await expect.element(note).toHaveValue('Kita nebenan');
+		await expect.element(page.getByText('Erst eine Personengruppe auswählen')).toBeVisible();
+
+		await userEvent.click(page.getByRole('checkbox', { name: 'Kinder auf dem Schulweg' }));
+		await expect.element(note).toBeEnabled();
+		await expect.element(note).toHaveAttribute('aria-required', 'true');
+
+		// Abwählen sperrt wieder, der Text bleibt aber stehen.
+		await userEvent.click(page.getByRole('checkbox', { name: 'Kinder auf dem Schulweg' }));
+		await expect.element(note).toBeDisabled();
+		expect(vehicle.endangeredPersonsNote).toBe('Kita nebenan');
 	});
 
 	it('klappt leere Freitexte ein und öffnet sie per Klick auf die Überschrift', async () => {
@@ -519,10 +536,9 @@ describe('VehicleBlock', () => {
 		await userEvent.click(page.getByRole('checkbox', { name: 'Gehweg stark eingeengt' }));
 		await userEvent.click(page.getByRole('button', { name: 'Gefährdete Personen' }));
 		await userEvent.click(page.getByRole('checkbox', { name: 'Kinder auf dem Schulweg' }));
-		await userEvent.click(page.getByText('Weitere Angaben zu gefährdeten Personen (optional)'));
 		await userEvent.click(page.getByText('Weitere Angaben zum Vorfall (optional)'));
 		await userEvent.fill(
-			page.getByLabelText('Weitere Angaben zu gefährdeten Personen (optional)'),
+			page.getByLabelText('Weitere Angaben zu gefährdeten Personen'),
 			'Schulbeginn'
 		);
 		await userEvent.fill(
@@ -862,7 +878,7 @@ describe('VehicleBlock', () => {
 	});
 
 	it('begrenzt die Freitexte und zeigt deren Fehler am Feld', async () => {
-		const vehicle = $state(makeCompleteVehicle());
+		const vehicle = $state(makeCompleteVehicle({ endangeredPersonIds: ['fussgaenger'] }));
 		await render(VehicleBlock, {
 			...baseProps(),
 			vehicle,
@@ -873,7 +889,7 @@ describe('VehicleBlock', () => {
 			const textarea = document.getElementById(`${field}-${vehicle.id}`);
 			expect(textarea?.getAttribute('maxlength')).toBe('2000');
 			expect(textarea?.getAttribute('aria-invalid')).toBe('true');
-			expect(textarea?.getAttribute('aria-describedby')).toBe(`${field}-${vehicle.id}-error`);
+			expect(textarea?.getAttribute('aria-describedby')).toContain(`${field}-${vehicle.id}-error`);
 		}
 		await expect.element(page.getByText('Höchstens 2000 Zeichen.')).toBeInTheDocument();
 		await expect.element(page.getByText('Zu lang.')).toBeInTheDocument();

@@ -4,6 +4,7 @@
 	 * Fehlermeldung. Zugeklappt zeigt sie die gewählten Optionen schreibgeschützt. Die Fieldset-Id
 	 * ist fokussierbar, damit nach einem Validierungsfehler dorthin gesprungen wird.
 	 */
+	import type { Snippet } from 'svelte';
 	import type { OptionIconMap } from '#lib/config/optionIcon.ts';
 	import { fieldErrorBase } from '#lib/ui/inputStyles.ts';
 	import { toggleId } from '#lib/validation/toggleId.ts';
@@ -30,10 +31,17 @@
 		error?: string;
 		/** Optionales Orientierungs-Icon je Options-id. */
 		icons?: OptionIconMap;
-		/** Startet zugeklappt, z. B. für selten genutzte Gruppen; aufklappen bleibt möglich. */
+		/**
+		 * Startet zugeklappt, z. B. für selten genutzte Gruppen; aufklappen bleibt möglich. Mit
+		 * bereits gewählten Optionen startet die Gruppe trotzdem offen.
+		 */
 		initiallyCollapsed?: boolean;
 		/** Optionaler Zusatz je Options-id, rechts neben dem Label (z. B. ungefähres Bußgeld). */
 		optionHints?: Record<string, string>;
+		/** Zusätzlicher Inhalt unter den Optionen im selben Abschnitt, z. B. ein Freitextfeld. */
+		footer?: Snippet;
+		/** Fehler im Zusatzinhalt; klappt den Abschnitt ebenso auf wie ein eigener Fehler. */
+		hasFooterError?: boolean;
 	}
 
 	let {
@@ -47,7 +55,9 @@
 		error,
 		icons = {},
 		initiallyCollapsed = false,
-		optionHints = {}
+		optionHints = {},
+		footer,
+		hasFooterError = false
 	}: Props = $props();
 
 	const describedBy = $derived(
@@ -60,6 +70,10 @@
 			.join(' ') || undefined
 	);
 
+	// Eine Gruppe mit Auswahl (z. B. aus einem Entwurf) startet offen, damit ihr Inhalt und ein
+	// zugehöriges Pflichtfeld erreichbar sind.
+	const startsWithSelection = selectedIds.length > 0;
+
 	const selectedOptions = $derived(options.filter((option) => selectedIds.includes(option.id)));
 </script>
 
@@ -68,8 +82,8 @@
 	{required}
 	id={idPrefix}
 	{describedBy}
-	hasError={Boolean(error)}
-	open={!initiallyCollapsed}
+	hasError={Boolean(error) || hasFooterError}
+	open={!initiallyCollapsed || startsWithSelection}
 	flush
 >
 	{#if hint}<p id="{idPrefix}-hint" class="px-4 text-base text-ink-muted">{hint}</p>{/if}
@@ -101,6 +115,7 @@
 	{#if error}<p id="{idPrefix}-error" role="alert" class="px-4 pb-3 {fieldErrorBase}">
 			{error}
 		</p>{/if}
+	{@render footer?.()}
 
 	{#snippet summary()}
 		{#if selectedOptions.length > 0}

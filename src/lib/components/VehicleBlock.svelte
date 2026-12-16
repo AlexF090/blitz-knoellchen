@@ -156,6 +156,7 @@
 	};
 
 	const fineHints = $derived(buildFineHints(incidentTypes));
+	const hasEndangeredPersons = $derived(vehicle.endangeredPersonIds.length > 0);
 	const fineEstimate = $derived(estimateVehicleFine(vehicle, incidentTypes));
 
 	const missingFields = $derived(
@@ -494,15 +495,27 @@
 				idPrefix="endangeredPersonIds-{vehicle.id}"
 				error={errors?.endangeredPersonIds}
 				optionHints={fineHints.endangeredPersons}
-			/>
-
-			<FreeTextDisclosure
-				id="endangeredPersonsNote-{vehicle.id}"
-				label="Weitere Angaben zu gefährdeten Personen (optional)"
-				maxlength={MAX_FREE_TEXT_LENGTH}
-				bind:value={vehicle.endangeredPersonsNote}
-				error={errors?.endangeredPersonsNote}
-			/>
+				hasFooterError={Boolean(errors?.endangeredPersonsNote)}
+			>
+				{#snippet footer()}
+					<!-- Pflicht, sobald eine Personengruppe gewählt ist; ohne Auswahl gesperrt. Der Text
+					     bleibt beim Abwählen stehen, geht aber nicht in die Anzeige
+					     (effectiveEndangeredPersonsNote). -->
+					<FreeTextDisclosure
+						id="endangeredPersonsNote-{vehicle.id}"
+						label="Weitere Angaben zu gefährdeten Personen"
+						maxlength={MAX_FREE_TEXT_LENGTH}
+						bind:value={vehicle.endangeredPersonsNote}
+						error={hasEndangeredPersons ? errors?.endangeredPersonsNote : undefined}
+						required={hasEndangeredPersons}
+						disabled={!hasEndangeredPersons}
+						hint={hasEndangeredPersons
+							? 'Beschreibe kurz, wer gefährdet wurde und wie.'
+							: 'Erst eine Personengruppe auswählen'}
+						embedded
+					/>
+				{/snippet}
+			</CheckboxGroupFieldset>
 
 			<FreeTextDisclosure
 				id="notes-{vehicle.id}"

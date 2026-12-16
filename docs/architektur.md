@@ -381,7 +381,7 @@ hätte. Die Freitexte „Weitere Angaben“ und „Weitere Angaben zu gefährdet
 
 Zwei weitere, optionale Abschnitte ergänzen die E-Mail. „Ausmaß der Behinderung“ ist eine
 Stichpunktliste vollständiger Sätze, „Gefährdete Personen“ ein Satz („Durch das Fahrzeug wurden
-insbesondere X, Y und Z gefährdet bzw. behindert.“) mit optionaler Freitextnotiz. Die Auswahl
+insbesondere X, Y und Z gefährdet bzw. behindert.“) mit verpflichtender Freitextnotiz. Die Auswahl
 kommt aus `src/lib/config/impactOptions.ts` (`IMPAIRMENT_OPTIONS`, `ENDANGERED_PERSON_OPTIONS`,
 je `label` für die Checkbox und `emailText` für die E-Mail); `joinGermanList` verbindet die
 Aufzählung mit „und“. Ohne Auswahl entfällt der Abschnitt vollständig.
@@ -392,6 +392,17 @@ zutrifft. Aufgeklappt steht darin in Rot `ENDANGERMENT_NOTICE` (Prop `notice` vo
 Gefährdung durch das angezeigte Fahrzeug. Dass eine Personengruppe anwesend war oder das Queren
 erschwert wurde, gilt als Behinderung. Dafür gibt es eigene Optionen in `IMPAIRMENT_OPTIONS`, z. B.
 `queren-kinder-erschwert`. Die konkrete Situation gehört in die Freitextnotiz.
+
+Die Freitextnotiz steht als letzte Zeile in der Gruppe (Snippet `footer` von
+`CheckboxGroupFieldset`). Ohne angehakte Personengruppe ist sie sichtbar, aber gesperrt, mit dem
+Hinweis „Erst eine Personengruppe auswählen“. Sobald eine Gruppe angehakt ist, ist sie Pflicht
+(„Bitte beschreibe kurz, wer gefährdet wurde.“): Eine Gefährdung erhöht den Regelsatz, und die
+Bußgeldstelle erkennt sie nur mit einer konkreten Schilderung an. Wer alle Gruppen wieder abwählt,
+verliert den Text nicht; er bleibt im Feld und im Entwurf, wird aber weder validiert noch
+gesendet noch in der Historie gespeichert. Diese Regel steckt in `effectiveEndangeredPersonsNote`
+(`src/lib/validation/formSchema.ts`), die `sendFormData`, `buildEmailTemplateInput` und
+`buildHistoryEntry` gemeinsam nutzen; `validateVehicleFields` prüft die Notiz nur mit Auswahl,
+serverseitig ebenso (400 ohne Notiz).
 
 Alle drei Checkbox-Gruppen (Verstöße, Ausmaß der Behinderung, gefährdete Personen) zeigen vor
 jedem Label ein Icon, damit sich die langen Listen schneller überfliegen lassen. Die Zuordnung

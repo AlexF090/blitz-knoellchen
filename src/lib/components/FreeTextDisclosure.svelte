@@ -1,9 +1,11 @@
 <script lang="ts">
 	/**
-	 * Optionales Freitextfeld. Auf Mobile lässt es sich auf- und zuklappen, ab dem `sm`-Breakpoint
-	 * ist es immer offen. Mit Inhalt oder Fehler ist es auch auf Mobile offen.
+	 * Freitextfeld. Optional lässt es sich auf Mobile auf- und zuklappen, ab dem `sm`-Breakpoint
+	 * ist es immer offen; mit Inhalt oder Fehler ist es auch auf Mobile offen. Ein Pflichtfeld,
+	 * ein deaktiviertes Feld oder ein in eine Gruppe eingebettetes Feld ist immer offen: Die Pflicht
+	 * bzw. der Grund der Sperre muss sichtbar sein.
 	 */
-	import { fieldErrorBase, labelBase } from '#lib/ui/inputStyles.ts';
+	import { fieldErrorBase, labelBase, requiredMark } from '#lib/ui/inputStyles.ts';
 	import { ariaFieldProps } from '#lib/validation/ariaField.ts';
 	import { ChevronDown } from '@lucide/svelte';
 	import { MediaQuery } from 'svelte/reactivity';
@@ -16,9 +18,33 @@
 		value?: string;
 		maxlength: number;
 		error?: string;
+		required?: boolean;
+		/** Gesperrt, z. B. solange eine Voraussetzung fehlt; der Inhalt bleibt erhalten. */
+		disabled?: boolean;
+		/** Hinweis unter der Beschriftung, z. B. der Grund der Sperre. */
+		hint?: string;
+		/** Liegt als Zeile in einer bestehenden Gruppe statt als eigene Gruppe. */
+		embedded?: boolean;
 	}
 
-	let { id, label, value = $bindable(), maxlength, error }: Props = $props();
+	let {
+		id,
+		label,
+		value = $bindable(),
+		maxlength,
+		error,
+		required = false,
+		disabled = false,
+		hint,
+		embedded = false
+	}: Props = $props();
+
+	const alwaysOpen = $derived(required || disabled || embedded);
+	const describedBy = $derived(
+		[hint ? `${id}-hint` : undefined, error ? `${id}-error` : undefined]
+			.filter(Boolean)
+			.join(' ') || undefined
+	);
 
 	// Entspricht dem Tailwind-Breakpoint `sm`: Dort ist genug Platz, um das Feld immer zu zeigen.
 	const isWideViewport = new MediaQuery('min-width: 40rem');
@@ -51,15 +77,31 @@
 		rows="5"
 		aria-labelledby="{id}-label"
 		{...ariaFieldProps(id, error)}
+		aria-describedby={describedBy}
+		{required}
+		aria-required={required || undefined}
+		{disabled}
 		bind:value
-		class="field-sizing-content max-h-80 min-h-30 w-full resize-y rounded-control border-[1.5px] border-border bg-surface px-3 py-2.5 text-lg"
+		class="field-sizing-content max-h-80 min-h-30 w-full resize-y rounded-control border-[1.5px] border-border bg-surface px-3 py-2.5 text-lg disabled:cursor-not-allowed disabled:resize-none disabled:border-dashed disabled:bg-surface-sunken disabled:text-ink-muted"
 	></textarea>
 	{#if error}<p id="{id}-error" role="alert" class={fieldErrorBase}>{error}</p>{/if}
 {/snippet}
 
-{#if isWideViewport.current}
-	<div class="mt-4 group-inset p-4">
-		<label id="{id}-label" for={id} class={labelBase}>{label}</label>
+{#if isWideViewport.current || alwaysOpen}
+	<!-- Eingebettet trennt eine Haarlinie das Feld von den Zeilen darüber, wie zwischen Gruppenzeilen. -->
+	<div
+		class={embedded
+			? 'relative px-4 pt-3 pb-4 before:absolute before:top-0 before:right-0 before:left-4 before:h-[0.5px] before:bg-separator'
+			: 'mt-4 group-inset p-4'}
+	>
+		<label id="{id}-label" for={id} class={labelBase}>
+			{label}{#if required}&nbsp;<span class={requiredMark} aria-hidden="true">*</span><span
+					class="sr-only"
+				>
+					(Pflichtfeld)
+				</span>{/if}
+		</label>
+		{#if hint}<p id="{id}-hint" class="mt-1 text-base text-ink-muted">{hint}</p>{/if}
 		<div class="mt-1.5">{@render field()}</div>
 	</div>
 {:else}
