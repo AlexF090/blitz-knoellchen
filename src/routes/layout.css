@@ -54,11 +54,13 @@
 	/* Fixierte Leisten (Kopf, Aktionsleiste): Material mit Unschärfe und deckende Variante für
 	   Browser ohne backdrop-filter oder mit reduzierter Transparenz. Kontraste auf der deckenden
 	   Variante (= grouped-background): ink 17.77:1, ink-muted 8.32:1, primary-600 8.33:1,
-	   error-fg 7.66:1, warning-fg 7.38:1, border 3.57:1. Unter dem Material (Deckkraft 0.94) liegen
-	   sie über weißem Inhalt auf demselben Niveau (ink 17.89:1, warning-fg 7.43:1, border 3.59:1),
-	   über schwarzem im ungünstigsten Fall bei ink 15.57:1, ink-muted 7.29:1, error-fg 6.71:1,
-	   warning-fg 6.47:1, border 3.12:1. */
-	--color-bar-material: oklch(96.5% 0.004 260 / 0.94);
+	   error-fg 7.66:1, warning-fg 7.38:1, border 3.57:1. Unter dem Material (Deckkraft 0.98, im
+	   sRGB-Raum gemischt wie vom Browser) liegen sie über weißem Inhalt auf demselben Niveau
+	   (ink 17.81:1, ink-muted 8.34:1, primary-600 8.35:1, error-fg 7.68:1, warning-fg 7.40:1,
+	   border 3.57:1), über rein schwarzem im ungünstigsten Fall bei ink 17.02:1, ink-muted 7.97:1,
+	   primary-600 7.98:1, error-fg 7.34:1, warning-fg 7.07:1, border 3.41:1. Bei 0.97 fiele
+	   warning-fg über Schwarz auf 6.9:1. */
+	--color-bar-material: oklch(96.5% 0.004 260 / 0.98);
 	--color-bar-solid: oklch(96.5% 0.004 260);
 	/* Rein dekorative Trennlinie der Leisten, ohne Kontrastvorgabe. */
 	--color-bar-hairline: oklch(15% 0 0 / 0.14);
@@ -86,8 +88,12 @@
 	--color-destructive-button: var(--color-error-fg);
 	--color-on-primary: oklch(100% 0 0);
 	/* Text und Konturen auf Fotos und Foto-Scrims: Fotos sind in beiden Farbmodi gleich, daher
-	   ohne Dark-Mode-Override. Auf viewer-stage 20.30:1, auf photo-scrim über einem rein weißen Foto
-	   im ungünstigsten Fall 4.73:1. */
+	   ohne Dark-Mode-Override. Auf viewer-stage 20.30:1, auf photo-scrim über einem rein schwarzen
+	   Foto 19.41:1. Über einem rein weißen Foto, dem ungünstigsten Fall, sind es 4.73:1: Der Text
+	   (Symbole und Beschriftungen auf Bedienelementen) liegt auf dem Scrim, nicht frei auf dem Foto;
+	   ein völlig weißes Foto ist selten, und der Wert erfüllt AA (4.5:1 Text, 3:1 Symbole). Ein
+	   dunklerer Scrim würde das 7:1-Ziel nur um den Preis eines deckenden Flecks über dem Foto
+	   erreichen. */
 	--color-on-photo: oklch(100% 0 0);
 	/* Abdunkelnder Grund für Bedienelemente auf Fotos. */
 	--color-photo-scrim: oklch(20% 0 0 / 0.6);
