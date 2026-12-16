@@ -862,7 +862,7 @@ Kommentarblock enthält die Tokens mit gemessenen Kontrasten.
 - **Bedienelemente:** Buttons sind Kapseln aus `src/lib/ui/buttonStyles.ts`, Eingabefelder
   kommen aus `src/lib/ui/inputStyles.ts`. Destruktive Nebenaktionen wie „Zurücksetzen“ sind
   Text-Buttons (`buttonTextDestructive`). Aktionen als ganze Zeile einer Gruppe („Vorschau“,
-  „Fertig“, „Bearbeiten“) kommen aus `rowAction`, zentriert mit vorangestelltem Icon; das gilt
+  „Fertig“, „Bearbeiten“) kommen aus `rowActionCentered` (`rowAction`, mittig mit vorangestelltem Icon); das gilt
   auch für „Bearbeiten“ unter „Deine Angaben“. Am Ende eines Vorfalls stehen „Vorschau“ und
   „Fertig“ in zwei eigenen Gruppen nebeneinander, solange jede mindestens 14 rem breit sein kann,
   sonst untereinander.

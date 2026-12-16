@@ -5,7 +5,7 @@
 	 */
 	import { Pencil } from '@lucide/svelte';
 	import { tick } from 'svelte';
-	import { buttonPrimary, rowAction } from '#lib/ui/buttonStyles.ts';
+	import { buttonPrimary, rowActionCentered } from '#lib/ui/buttonStyles.ts';
 	import { onEnterKey } from '#lib/ui/onEnterKey.ts';
 	import type { FormErrors, ReportFormData } from '#lib/validation/formSchema.ts';
 	import { validateProfileFields } from '#lib/validation/formSchema.ts';
@@ -199,7 +199,7 @@
 				{#if form.phone}<p>{form.phone}</p>{/if}
 			</div>
 
-			<button type="button" id={EDIT_BUTTON_ID} onclick={onEdit} class="{rowAction} justify-center">
+			<button type="button" id={EDIT_BUTTON_ID} onclick={onEdit} class={rowActionCentered}>
 				<Pencil class="size-5 shrink-0" aria-hidden="true" />
 				Bearbeiten
 			</button>

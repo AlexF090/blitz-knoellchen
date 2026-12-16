@@ -29,7 +29,7 @@
 	import { restorePhotoOriginal, toPixelatedPhoto } from '#lib/photo/photoOriginal.ts';
 	import { buildVehicleSummaryRows } from '#lib/report/vehicleSummary.ts';
 	import RequiredMark from './RequiredMark.svelte';
-	import { buttonDestructive, buttonSecondary, rowAction } from '#lib/ui/buttonStyles.ts';
+	import { buttonDestructive, buttonSecondary, rowActionCentered } from '#lib/ui/buttonStyles.ts';
 	import { onEnterKey } from '#lib/ui/onEnterKey.ts';
 	import type {
 		PhotoEntry,
@@ -580,7 +580,7 @@
 					onclick={openPreviewDialog}
 					aria-disabled={!isComplete}
 					aria-describedby={showMissingFields ? missingFieldsElementId : undefined}
-					class="{rowAction} justify-center"
+					class={rowActionCentered}
 				>
 					<Eye class="size-5 shrink-0" aria-hidden="true" />
 					Vorschau
@@ -593,7 +593,7 @@
 						onclick={() => isComplete && (open = false)}
 						aria-disabled={!isComplete}
 						aria-describedby={showMissingFields ? missingFieldsElementId : undefined}
-						class="{rowAction} justify-center"
+						class={rowActionCentered}
 						aria-expanded={open}
 					>
 						<Check class="size-5 shrink-0" aria-hidden="true" />
@@ -603,7 +603,7 @@
 					<button
 						type="button"
 						onclick={() => (open = true)}
-						class="{rowAction} justify-center"
+						class={rowActionCentered}
 						aria-expanded={open}
 					>
 						<Pencil class="size-5 shrink-0" aria-hidden="true" />
