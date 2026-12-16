@@ -184,7 +184,9 @@ afterEach(async () => {
  * öffnet sie sich nicht; die Prüfung läuft synchron vor `showModal()`.
  */
 const submitForm = async () => {
-	await userEvent.click(page.getByRole('button', { name: 'Absenden' }));
+	// force: Mit fehlenden Angaben trägt „Absenden“ aria-disabled, bleibt aber bedienbar und löst
+	// die Fehlerführung aus; Playwright hielte den Klick sonst als „nicht aktivierbar“ zurück.
+	await userEvent.click(page.getByRole('button', { name: 'Absenden' }), { force: true });
 	const confirmDialog = document.getElementById('submit-confirm-dialog-title')?.closest('dialog');
 	if (confirmDialog?.open) {
 		await userEvent.click(page.getByRole('button', { name: 'Jetzt senden' }));
@@ -1114,6 +1116,47 @@ describe('ReportForm', () => {
 		expect(successDialog.open).toBe(false);
 	});
 
+	it('zeigt nach einem Absende-Versuch die Fehlerübersicht mit Sprunglinks', async () => {
+		setDefaultMocks();
+		mockedGetProfile.mockResolvedValue({ ...validProfile, firstName: '' });
+		mockDraft({ vehicles: [], photos: [] });
+
+		await renderForm();
+		await resumeDraft();
+		await expect
+			.element(page.getByRole('alert', { name: 'Angaben unvollständig' }))
+			.not.toBeInTheDocument();
+
+		await submitForm();
+
+		const summary = page.getByRole('alert', { name: 'Angaben unvollständig' });
+		await expect
+			.element(summary.getByRole('button', { name: 'Mindestens ein Foto ist erforderlich.' }))
+			.toBeInTheDocument();
+		await userEvent.click(summary.getByRole('button', { name: 'Vorname ist erforderlich.' }));
+		await expect.poll(() => document.activeElement?.id).toBe('firstName');
+	});
+
+	it('zeigt die Zahl fehlender Angaben in der Aktionsleiste und springt zur ersten', async () => {
+		setDefaultMocks();
+		mockedGetProfile.mockResolvedValue(validProfile);
+		mockDraft({
+			vehicles: [makeVehicle({ id: 'veh-1', licensePlate: '' })],
+			photos: [makePhoto('photo-1')]
+		});
+
+		await renderForm();
+		await resumeDraft();
+
+		const status = page.getByRole('button', { name: /1 Angabe fehlt/ });
+		await expect.element(status).toBeInTheDocument();
+		await expect
+			.element(page.getByRole('button', { name: 'Absenden' }))
+			.toHaveAttribute('aria-disabled', 'true');
+		await userEvent.click(status);
+		await expect.poll(() => document.activeElement?.id).toBe('licensePlate-veh-1');
+	});
+
 	it('scrollt zum Foto-Bereich, wenn beim Absenden kein Foto vorhanden ist', async () => {
 		setDefaultMocks();
 		mockedGetProfile.mockResolvedValue(validProfile);
@@ -1126,7 +1169,11 @@ describe('ReportForm', () => {
 		await submitForm();
 
 		await expect
-			.element(page.getByText('Mindestens ein Foto ist erforderlich.', { exact: true }))
+			.element(
+				page
+					.getByRole('region', { name: /Beweisfotos/ })
+					.getByText('Mindestens ein Foto ist erforderlich.', { exact: true })
+			)
 			.toBeInTheDocument();
 		expect(mockedSendVehicleReport).not.toHaveBeenCalled();
 	});
@@ -1168,7 +1215,11 @@ describe('ReportForm', () => {
 		// Fehlermeldung wird als eigenständiges <p role="alert"> ohne id gerendert (kein
 		// FormField), daher wird hier über die Rolle statt über eine id gesucht.
 		await expect
-			.element(page.getByRole('alert').getByText('Mindestens eine Verstoßart ist erforderlich.'))
+			.element(
+				page
+					.getByRole('group', { name: /Verstöße/ })
+					.getByText('Mindestens eine Verstoßart ist erforderlich.')
+			)
 			.toBeInTheDocument();
 	});
 
@@ -1685,7 +1736,9 @@ describe('ReportForm', () => {
 
 			await renderForm();
 
-			await expect.element(page.getByRole('button', { name: 'Absenden' })).toBeDisabled();
+			await expect
+				.element(page.getByRole('button', { name: 'Absenden' }))
+				.toHaveAttribute('aria-disabled', 'true');
 			await expect
 				.element(page.getByRole('button', { name: 'Zurücksetzen', exact: true }))
 				.toBeDisabled();

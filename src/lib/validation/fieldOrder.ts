@@ -2,7 +2,7 @@ import type { FormErrors, VehicleErrors } from './formSchema';
 
 // Beide Listen folgen der visuellen Reihenfolge des Formulars von oben nach unten und
 // entscheiden dadurch, welcher von mehreren gleichzeitigen Fehlern zuerst fokussiert wird.
-const PROFILE_FIELD_ORDER: (keyof FormErrors)[] = [
+export const PROFILE_FIELD_ORDER: (keyof FormErrors)[] = [
 	'firstName',
 	'lastName',
 	'addressStreet',

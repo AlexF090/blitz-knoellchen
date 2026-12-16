@@ -273,6 +273,8 @@ body {
 	/* viewport-fit=cover lässt die Seite im Querformat unter Notch und Kamera laufen; die seitlichen
 	   Insets halten den Inhalt davon frei. */
 	padding-inline: env(safe-area-inset-left, 0px) env(safe-area-inset-right, 0px);
+	/* Platz für eine fixierte Aktionsleiste; sie setzt --bar-height selbst. */
+	padding-bottom: var(--bar-height, 0px);
 	background-color: var(--color-grouped-background);
 	color: var(--color-ink);
 	font-family: var(--font-sans);

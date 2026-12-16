@@ -36,12 +36,14 @@
 	import { submitVehicleReports } from '#lib/report/submitVehicleReports.ts';
 	import {
 		buttonDestructive,
-		buttonDestructiveSecondary,
 		buttonPrimary,
-		buttonSecondary
+		buttonSecondary,
+		buttonTextDestructive
 	} from '#lib/ui/buttonStyles.ts';
 	import { createEmptyForm, createEmptyVehicle } from '#lib/validation/emptyForm.ts';
-	import { findFirstErrorTarget } from '#lib/validation/fieldOrder.ts';
+	import { findFirstErrorTarget, type ErrorTarget } from '#lib/validation/fieldOrder.ts';
+	import { formatMissingCount, listFormIssues } from '#lib/validation/missingFields.ts';
+	import { ChevronRight, TriangleAlert } from '@lucide/svelte';
 	import {
 		isFormValid,
 		MAX_PHOTOS_PER_VEHICLE,
@@ -55,6 +57,7 @@
 	import { tick } from 'svelte';
 	import { fly } from 'svelte/transition';
 	import ConfirmDialog from './ConfirmDialog.svelte';
+	import ErrorSummary from './ErrorSummary.svelte';
 	import FineBreakdown from './FineBreakdown.svelte';
 	import SubmitConfirmDialog from './SubmitConfirmDialog.svelte';
 	import DraftResumeBanner from './DraftResumeBanner.svelte';
@@ -129,6 +132,31 @@
 		}
 		if (photoProcessing) return 'Fotos werden noch verarbeitet …';
 		return null;
+	});
+
+	/** Absenden löst gerade nichts aus: Formular lädt, Entwurf offen, Versand oder Fotos laufen. */
+	const isSubmitBlocked = $derived(
+		!formReady || draftStatus === 'pending' || submitting || photoProcessing
+	);
+
+	/** Alle fehlenden Angaben, live; Grundlage für Statuszeile und Fehlerübersicht. */
+	const formIssues = $derived(
+		formReady
+			? listFormIssues(
+					validateReportForm(form),
+					form.vehicles.map((vehicle) => vehicle.id)
+				)
+			: []
+	);
+	/** Nach einem Absende-Versuch mit Fehlern erscheint die Fehlerübersicht. */
+	let submitAttempted = $state(false);
+
+	// Die fixierte Aktionsleiste meldet ihre Höhe an die Seite: body-Padding hält Inhalt und Footer
+	// darüber frei, scroll-padding-bottom hält fokussierte Felder sichtbar (beides layout.css).
+	let actionBarHeight = $state(0);
+	$effect(() => {
+		document.documentElement.style.setProperty('--bar-height', `${actionBarHeight}px`);
+		return () => document.documentElement.style.removeProperty('--bar-height');
 	});
 
 	/** Bisher gesendete Anzeigen, einmal geladen, um frühere Meldungen zum Fahrzeug zu finden. */
@@ -567,6 +595,7 @@
 		photoProcessingError = null;
 		photoProgress = null;
 		submitting = false;
+		submitAttempted = false;
 		isEditingProfile = true;
 		try {
 			// Ein ausstehender Autosave würde den gelöschten Entwurf sonst wieder anlegen.
@@ -602,10 +631,19 @@
 			formErrors,
 			form.vehicles.map((vehicle) => vehicle.id)
 		);
-		if (!target) return;
+		if (target) await focusErrorTarget(target);
+	};
+
+	/** Scrollt zu einem fehlerhaften Feld und fokussiert es, auch aus Statuszeile und Übersicht. */
+	const focusErrorTarget = async (target: ErrorTarget) => {
 		if (target.type === 'photos') {
 			photosCardElement?.scrollIntoView({ behavior: 'smooth', block: 'center' });
 		} else if (target.type === 'profileField') {
+			// Im Lesemodus gibt es die Profilfelder nicht; erst aufklappen, dann fokussieren.
+			if (!isEditingProfile) {
+				isEditingProfile = true;
+				await tick();
+			}
 			document.getElementById(target.elementId)?.focus();
 		} else {
 			const field = document.getElementById(target.fieldElementId);
@@ -626,11 +664,14 @@
 	 */
 	const onSubmit = async (event: SubmitEvent) => {
 		event.preventDefault();
+		if (isSubmitBlocked) return;
 		errors = validateReportForm(form);
 		if (!isFormValid(errors)) {
+			submitAttempted = true;
 			await focusFirstError(errors);
 			return;
 		}
+		submitAttempted = false;
 		submitConfirmDialog?.showModal();
 	};
 
@@ -700,7 +741,12 @@
 	};
 </script>
 
-<form onsubmit={onSubmit} class="flex flex-col gap-7">
+<!-- novalidate: Die Prüfung übernimmt validateReportForm mit eigenen Meldungen und Sprungzielen;
+     die Browser-Blasen würden sonst vor der eigenen Fehlerführung erscheinen. -->
+<form onsubmit={onSubmit} novalidate class="flex flex-col gap-7">
+	{#if submitAttempted && formIssues.length > 0}
+		<ErrorSummary issues={formIssues} onJump={focusErrorTarget} />
+	{/if}
 	{#if sendError}
 		<p
 			role="alert"
@@ -839,29 +885,57 @@
 				</FineBreakdown>
 			</section>
 		{/if}
-		{#if actionsDisabledReason}
-			<p id="form-actions-disabled-reason" class="mb-3 px-4 text-base text-warning-fg">
-				{actionsDisabledReason}
-			</p>
-		{/if}
-		<div class="flex items-center gap-3">
-			<button
-				type="button"
-				onclick={openResetDialog}
-				disabled={!formReady || draftStatus === 'pending' || photoProcessing}
-				aria-describedby={actionsDisabledReason ? 'form-actions-disabled-reason' : undefined}
-				class="flex-1 {buttonDestructiveSecondary} disabled:cursor-not-allowed disabled:opacity-50"
-			>
-				Zurücksetzen
-			</button>
-			<button
-				type="submit"
-				disabled={!formReady || draftStatus === 'pending' || submitting || photoProcessing}
-				aria-describedby={actionsDisabledReason ? 'form-actions-disabled-reason' : undefined}
-				class="flex-1 {buttonPrimary}"
-			>
-				{submitting ? 'Wird gesendet…' : 'Absenden'}
-			</button>
+	</div>
+
+	<!-- Fixierte Aktionsleiste: Statuszeile (Sperrgrund oder fehlende Angaben) über den Aktionen. -->
+	<div
+		bind:clientHeight={actionBarHeight}
+		class="fixed inset-x-0 bottom-0 z-30 border-t-[0.5px] border-bar-hairline bar-material pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))]"
+	>
+		<div class="page-container">
+			{#if actionsDisabledReason}
+				<p id="form-actions-disabled-reason" class="mb-2 px-1 text-base text-warning-fg">
+					{actionsDisabledReason}
+				</p>
+			{:else if formIssues.length > 0}
+				<button
+					type="button"
+					id="form-missing-fields"
+					onclick={() => focusErrorTarget(formIssues[0].target)}
+					class="mb-1 flex min-h-11 w-full items-center gap-2 px-1 text-left text-base font-medium text-warning-fg"
+				>
+					<TriangleAlert class="size-4.5 shrink-0" aria-hidden="true" />
+					<span class="flex-1">{formatMissingCount(formIssues.length)}</span>
+					<span class="font-semibold">Anzeigen</span>
+					<ChevronRight class="size-4 shrink-0" aria-hidden="true" />
+					<span class="sr-only">. Zuerst: {formIssues[0].message}</span>
+				</button>
+			{/if}
+			<div class="flex items-center gap-3">
+				<button
+					type="button"
+					onclick={openResetDialog}
+					disabled={!formReady || draftStatus === 'pending' || photoProcessing}
+					aria-describedby={actionsDisabledReason ? 'form-actions-disabled-reason' : undefined}
+					class="flex {buttonTextDestructive} disabled:cursor-not-allowed disabled:opacity-50"
+				>
+					Zurücksetzen
+				</button>
+				<!-- aria-disabled statt disabled: Der Button bleibt fokussierbar und erklärt per
+				     aria-describedby, was fehlt; ein Klick löst die Fehlerführung aus. -->
+				<button
+					type="submit"
+					aria-disabled={isSubmitBlocked || formIssues.length > 0}
+					aria-describedby={actionsDisabledReason
+						? 'form-actions-disabled-reason'
+						: formIssues.length > 0
+							? 'form-missing-fields'
+							: undefined}
+					class="flex flex-1 {buttonPrimary}"
+				>
+					{submitting ? 'Wird gesendet…' : 'Absenden'}
+				</button>
+			</div>
 		</div>
 	</div>
 </form>
