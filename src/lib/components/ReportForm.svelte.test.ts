@@ -481,6 +481,77 @@ describe('ReportForm', () => {
 		await expect.poll(() => mockedClearDraft.mock.calls.length).toBeGreaterThan(0);
 	});
 
+	it('entfernt mit dem letzten Vorfall auch den Hinweis auf einen fehlgeschlagenen Versand', async () => {
+		setDefaultMocks();
+		mockedGetProfile.mockResolvedValue(validProfile);
+		mockDraft({ vehicles: [makeVehicle({ id: 'veh-1' })], photos: [makePhoto('photo-1')] });
+		mockedSendVehicleReport.mockResolvedValue(false);
+		await renderForm();
+		await resumeDraft();
+		await submitForm();
+		const sendError = page
+			.getByRole('alert')
+			.filter({ hasText: 'Der Versand ist fehlgeschlagen.' });
+		await expect.element(sendError).toBeInTheDocument();
+
+		await userEvent.click(page.getByRole('button', { name: 'Vorfall entfernen' }));
+		await userEvent.click(page.getByRole('button', { name: 'Entfernen', exact: true }));
+
+		await expect.element(sendError).not.toBeInTheDocument();
+	});
+
+	describe('Fokus nach dem Entfernen eines Vorfalls', () => {
+		const removeVehicleAt = async (position: 'first' | 'last') => {
+			const buttons = page.getByRole('button', { name: 'Vorfall entfernen' });
+			await userEvent.click(position === 'first' ? buttons.first() : buttons.last());
+			await userEvent.click(page.getByRole('button', { name: 'Entfernen', exact: true }));
+		};
+		const draftWithTwoIncidents = () =>
+			mockDraft({
+				vehicles: [
+					makeVehicle({ id: 'veh-1' }),
+					makeVehicle({ id: 'veh-2', licensePlate: 'K-BB2222' })
+				],
+				photos: [makePhoto('photo-1')]
+			});
+
+		it('setzt den Fokus nach dem letzten Vorfall auf die Überschrift der Beweisfotos', async () => {
+			setDefaultMocks();
+			mockedGetProfile.mockResolvedValue(validProfile);
+			mockDraft({ vehicles: [makeVehicle({ id: 'veh-1' })], photos: [makePhoto('photo-1')] });
+			await renderForm();
+			await resumeDraft();
+
+			await removeVehicleAt('first');
+
+			await expect.poll(() => document.activeElement?.id).toBe('photo-pool-heading');
+		});
+
+		it('setzt den Fokus nach dem Entfernen eines mittleren Vorfalls auf den nächsten', async () => {
+			setDefaultMocks();
+			mockedGetProfile.mockResolvedValue(validProfile);
+			draftWithTwoIncidents();
+			await renderForm();
+			await resumeDraft();
+
+			await removeVehicleAt('first');
+
+			await expect.poll(() => document.activeElement?.id).toBe('vehicle-block-veh-2');
+		});
+
+		it('setzt den Fokus nach dem Entfernen des letzten Vorfalls der Liste auf den vorherigen', async () => {
+			setDefaultMocks();
+			mockedGetProfile.mockResolvedValue(validProfile);
+			draftWithTwoIncidents();
+			await renderForm();
+			await resumeDraft();
+
+			await removeVehicleAt('last');
+
+			await expect.poll(() => document.activeElement?.id).toBe('vehicle-block-veh-1');
+		});
+	});
+
 	it('sendet ein gültiges Formular ab und zeigt den Erfolgsdialog', async () => {
 		setDefaultMocks();
 		mockedGetProfile.mockResolvedValue(validProfile);

@@ -110,13 +110,15 @@
 	/** Bricht die laufende Foto-Verarbeitung ab, sobald das Formular zurückgesetzt wird. */
 	let photoQueueAbort: AbortController | undefined;
 	/**
-	 * Gilt für den aktuellen Formularstand: Zurücksetzen und Verlassen der Seite brechen ihn ab,
-	 * damit eine noch laufende Adresssuche nichts mehr in das Formular schreibt.
+	 * Gilt für die aktuelle Meldung: Eine neue Meldung (`startNewReport`: Zurücksetzen, Entfernen des
+	 * letzten Vorfalls, vollständiger Versand) und das Verlassen der Seite brechen ihn ab, damit eine
+	 * noch laufende Adresssuche nichts mehr in das Formular schreibt.
 	 */
 	let formSessionAbort = new AbortController();
 	/**
-	 * Zählt neu begonnene Meldungen (Zurücksetzen, vollständiger Versand). Der Foto-Bereich wird
-	 * damit neu aufgebaut und vergisst Hinweise der vorigen Meldung.
+	 * Zählt neu begonnene Meldungen (`startNewReport`: Zurücksetzen, Entfernen des letzten
+	 * Vorfalls, vollständiger Versand). Der Foto-Bereich wird damit neu aufgebaut und vergisst
+	 * Hinweise der vorigen Meldung.
 	 */
 	let formSessionCount = $state(0);
 	/** Fahrzeug-ids mit laufender Adresssuche; verhindert parallele Suchen für dieselbe Karte. */
@@ -617,16 +619,20 @@
 	};
 
 	/**
-	 * Entfernt eine Fahrzeug-Karte. Mit der letzten verschwinden auch die Fotos: Vorfälle entstehen
-	 * aus Fotos, und ohne Vorfall hätten sie kein Ziel mehr.
+	 * Entfernt eine Fahrzeug-Karte. Mit der letzten verschwinden auch die Fotos und ein
+	 * Versandfehler: Vorfälle entstehen aus Fotos, und ohne Vorfall hätten beide kein Ziel mehr.
+	 * Der Fokus geht danach auf die Fotos (letzter Vorfall) oder auf den Nachbarn der Karte.
 	 */
-	const removeVehicle = (id: string) => {
+	const removeVehicle = async (id: string) => {
 		const removedIndex = form.vehicles.findIndex((vehicle) => vehicle.id === id);
 		form.vehicles = form.vehicles.filter((vehicle) => vehicle.id !== id);
 		vehicleGeocodeWarnings = pruneWarnings(vehicleGeocodeWarnings, form.vehicles);
-		if (form.vehicles.length === 0) {
+		const isLastVehicle = form.vehicles.length === 0;
+		if (isLastVehicle) {
 			startNewReport();
 			form.photos = [];
+			sendError = null;
+			sendResults = [];
 		}
 		pruneCollapsedVehicles();
 		// errors.vehicles hängt an der Fahrzeug-POSITION, nicht an der id (s. VehicleBlock
@@ -638,6 +644,14 @@
 				vehicles: errors.vehicles.filter((_, index) => index !== removedIndex)
 			};
 		}
+		// Der Fokus lag auf dem entfernten Knopf; ohne neues Ziel fiele er auf `body`.
+		if (isLastVehicle) {
+			await focusPhotoHeading();
+			return;
+		}
+		const neighbor = form.vehicles[Math.min(Math.max(removedIndex, 0), form.vehicles.length - 1)];
+		await tick();
+		document.getElementById(vehicleBlockElementId(neighbor.id))?.focus({ preventScroll: true });
 	};
 
 	/**
