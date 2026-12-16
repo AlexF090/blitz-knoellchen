@@ -374,7 +374,7 @@ describe('PlateLightboxFooter', () => {
 		const { recognizer } = makeRecognizer('');
 		await renderFooter(async () => recognizer, { error: 'Bitte Kennzeichen angeben.' });
 
-		await expect.element(page.getByRole('alert')).toHaveTextContent('Bitte Kennzeichen angeben.');
+		await expect.element(page.getByRole('alert')).toMatchTextContent('Bitte Kennzeichen angeben.');
 	});
 
 	it.each([

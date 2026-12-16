@@ -7,6 +7,35 @@ import { ISO_DATE_PATTERN, TIME_OF_DAY_PATTERN } from '#lib/validation/dateTimeP
 import { joinGermanList } from '#lib/format/joinGermanList.ts';
 import { LICENSE_PLATE_COUNTRY_PATTERN } from '#lib/config/licensePlateCountries.ts';
 
+/**
+ * Meldungen für leere Pflichtangaben. Am Feld steht davon nur „erforderlich“; die volle Meldung
+ * lesen Screenreader vor, und Statuszeile und Sprunglisten nennen sie.
+ */
+export const REQUIRED_MESSAGES = {
+	photos: 'Mindestens ein Foto ist erforderlich.',
+	vehiclePhotos: 'Bitte mindestens ein Foto für dieses Fahrzeug auswählen.',
+	firstName: 'Vorname ist erforderlich.',
+	lastName: 'Nachname ist erforderlich.',
+	street: 'Straße ist erforderlich.',
+	postcode: 'Postleitzahl ist erforderlich.',
+	city: 'Ort ist erforderlich.',
+	email: 'E-Mail-Adresse ist erforderlich.',
+	date: 'Datum ist erforderlich.',
+	time: 'Uhrzeit ist erforderlich.',
+	endTime: 'Bis-Uhrzeit ist erforderlich (Mindestparkzeit 4 Minuten).',
+	licensePlate: 'Bitte Kennzeichen angeben.',
+	vehicleType: 'Bitte Fahrzeugart auswählen.',
+	make: `Bitte Marke wählen (oder „${UNKNOWN_VEHICLE_MAKE}“).`,
+	color: 'Farbe ist erforderlich (z. B. „hell"/„dunkel", falls unbekannt).',
+	incidentTypes: 'Mindestens eine Verstoßart ist erforderlich.',
+	endangeredPersonsNote: 'Bitte beschreibe kurz, wer gefährdet wurde.'
+} as const;
+
+const REQUIRED_MESSAGE_SET = new Set<string>(Object.values(REQUIRED_MESSAGES));
+
+/** Meldet die Meldung eine leere Pflichtangabe (statt eines ungültigen Werts)? */
+export const isRequiredMessage = (message: string): boolean => REQUIRED_MESSAGE_SET.has(message);
+
 /** Ein verarbeitetes Beweisfoto samt der aus ihm gelesenen Aufnahmedaten. */
 export interface PhotoEntry {
 	id: string;
@@ -196,7 +225,7 @@ const validatePhotoAssignment = (
 	photos: PhotoEntry[]
 ): Pick<VehicleErrors, 'photoIds'> => {
 	if (vehicle.photoIds.length === 0) {
-		return { photoIds: 'Bitte mindestens ein Foto für dieses Fahrzeug auswählen.' };
+		return { photoIds: REQUIRED_MESSAGES.vehiclePhotos };
 	}
 	if (vehicle.photoIds.length > MAX_PHOTOS_PER_VEHICLE) {
 		return { photoIds: `Maximal ${MAX_PHOTOS_PER_VEHICLE} Fotos pro Fahrzeug.` };
@@ -217,7 +246,7 @@ export const validateVehicleFields = (vehicle: VehicleEntry): VehicleErrors => {
 		errors.licensePlateCountry = 'Länderkennzeichen: 1 bis 3 Buchstaben (z. B. D, NL, CH).';
 	}
 	if (!vehicle.licensePlate.trim()) {
-		errors.licensePlate = 'Bitte Kennzeichen angeben.';
+		errors.licensePlate = REQUIRED_MESSAGES.licensePlate;
 	} else if (
 		isGermanLicensePlateCountry(vehicle.licensePlateCountry) &&
 		!LICENSE_PLATE_PATTERN.test(vehicle.licensePlate.trim())
@@ -228,13 +257,12 @@ export const validateVehicleFields = (vehicle: VehicleEntry): VehicleErrors => {
 		!vehicle.vehicleType.trim() ||
 		!VEHICLE_TYPES.includes(vehicle.vehicleType.trim() as (typeof VEHICLE_TYPES)[number])
 	) {
-		errors.vehicleType = 'Bitte Fahrzeugart auswählen.';
+		errors.vehicleType = REQUIRED_MESSAGES.vehicleType;
 	}
-	if (!vehicle.make.trim()) errors.make = `Bitte Marke wählen (oder „${UNKNOWN_VEHICLE_MAKE}“).`;
-	if (!vehicle.color.trim())
-		errors.color = 'Farbe ist erforderlich (z. B. „hell"/„dunkel", falls unbekannt).';
+	if (!vehicle.make.trim()) errors.make = REQUIRED_MESSAGES.make;
+	if (!vehicle.color.trim()) errors.color = REQUIRED_MESSAGES.color;
 	if (vehicle.incidentTypeIds.length === 0)
-		errors.incidentTypeIds = 'Mindestens eine Verstoßart ist erforderlich.';
+		errors.incidentTypeIds = REQUIRED_MESSAGES.incidentTypes;
 	if (vehicle.impairmentIds.some((id) => !IMPAIRMENT_OPTIONS.some((option) => option.id === id)))
 		errors.impairmentIds = 'Unbekannte Angabe zur Behinderung.';
 	if (
@@ -247,7 +275,7 @@ export const validateVehicleFields = (vehicle: VehicleEntry): VehicleErrors => {
 	// weder geprüft noch gesendet (effectiveEndangeredPersonsNote).
 	if (vehicle.endangeredPersonIds.length > 0) {
 		const note = vehicle.endangeredPersonsNote ?? '';
-		if (!note.trim()) errors.endangeredPersonsNote = 'Bitte beschreibe kurz, wer gefährdet wurde.';
+		if (!note.trim()) errors.endangeredPersonsNote = REQUIRED_MESSAGES.endangeredPersonsNote;
 		else if (note.length > MAX_FREE_TEXT_LENGTH)
 			errors.endangeredPersonsNote = `Höchstens ${MAX_FREE_TEXT_LENGTH} Zeichen.`;
 	}
@@ -263,14 +291,14 @@ export const validateVehicleFields = (vehicle: VehicleEntry): VehicleErrors => {
 	}
 
 	if (!vehicle.date.trim()) {
-		errors.date = 'Datum ist erforderlich.';
+		errors.date = REQUIRED_MESSAGES.date;
 	} else if (!isValidCalendarDate(vehicle.date.trim())) {
 		errors.date = 'Datum ist ungültig.';
 	} else if (vehicle.date.trim() > new Date().toISOString().slice(0, 10)) {
 		errors.date = 'Datum darf nicht in der Zukunft liegen.';
 	}
 	if (!vehicle.time.trim()) {
-		errors.time = 'Uhrzeit ist erforderlich.';
+		errors.time = REQUIRED_MESSAGES.time;
 	} else if (!TIME_OF_DAY_PATTERN.test(vehicle.time.trim())) {
 		errors.time = 'Uhrzeit ist ungültig.';
 	}
@@ -278,7 +306,7 @@ export const validateVehicleFields = (vehicle: VehicleEntry): VehicleErrors => {
 	if (vehicle.timeMode === 'parkverstoss') {
 		const endTime = vehicle.endTime?.trim();
 		if (!endTime) {
-			errors.endTime = 'Bis-Uhrzeit ist erforderlich (Mindestparkzeit 4 Minuten).';
+			errors.endTime = REQUIRED_MESSAGES.endTime;
 		} else if (!TIME_OF_DAY_PATTERN.test(endTime)) {
 			errors.endTime = 'Bis-Uhrzeit ist ungültig.';
 		} else if (!errors.time) {
@@ -292,13 +320,13 @@ export const validateVehicleFields = (vehicle: VehicleEntry): VehicleErrors => {
 		}
 	}
 
-	if (!vehicle.locationStreet.trim()) errors.locationStreet = 'Straße ist erforderlich.';
+	if (!vehicle.locationStreet.trim()) errors.locationStreet = REQUIRED_MESSAGES.street;
 	if (!vehicle.locationPostcode.trim()) {
-		errors.locationPostcode = 'Postleitzahl ist erforderlich.';
+		errors.locationPostcode = REQUIRED_MESSAGES.postcode;
 	} else if (!POSTCODE_PATTERN.test(vehicle.locationPostcode.trim())) {
 		errors.locationPostcode = 'Postleitzahl muss aus 5 Ziffern bestehen.';
 	}
-	if (!vehicle.locationCity.trim()) errors.locationCity = 'Ort ist erforderlich.';
+	if (!vehicle.locationCity.trim()) errors.locationCity = REQUIRED_MESSAGES.city;
 
 	return errors;
 };
@@ -313,21 +341,21 @@ export const validateVehicle = (vehicle: VehicleEntry, photos: PhotoEntry[]): Ve
 export const validateProfileFields = (data: ProfileFields): ProfileErrors => {
 	const errors: ProfileErrors = {};
 
-	if (!data.firstName.trim()) errors.firstName = 'Vorname ist erforderlich.';
-	if (!data.lastName.trim()) errors.lastName = 'Nachname ist erforderlich.';
+	if (!data.firstName.trim()) errors.firstName = REQUIRED_MESSAGES.firstName;
+	if (!data.lastName.trim()) errors.lastName = REQUIRED_MESSAGES.lastName;
 	if (!data.addressStreet.trim()) {
-		errors.addressStreet = 'Straße ist erforderlich.';
+		errors.addressStreet = REQUIRED_MESSAGES.street;
 	} else if (!HOUSE_NUMBER_SUFFIX_PATTERN.test(data.addressStreet.trim())) {
 		errors.addressStreet = 'Bitte Straße mit Hausnummer angeben (z. B. „Musterstraße 12").';
 	}
 	if (!data.addressPostcode.trim()) {
-		errors.addressPostcode = 'Postleitzahl ist erforderlich.';
+		errors.addressPostcode = REQUIRED_MESSAGES.postcode;
 	} else if (!POSTCODE_PATTERN.test(data.addressPostcode.trim())) {
 		errors.addressPostcode = 'Postleitzahl muss aus 5 Ziffern bestehen.';
 	}
-	if (!data.addressCity.trim()) errors.addressCity = 'Ort ist erforderlich.';
+	if (!data.addressCity.trim()) errors.addressCity = REQUIRED_MESSAGES.city;
 	if (!data.email.trim()) {
-		errors.email = 'E-Mail-Adresse ist erforderlich.';
+		errors.email = REQUIRED_MESSAGES.email;
 	} else if (!EMAIL_PATTERN.test(data.email.trim())) {
 		errors.email = 'E-Mail-Adresse ist ungültig.';
 	}
@@ -339,7 +367,7 @@ export const validateProfileFields = (data: ProfileFields): ProfileErrors => {
 export const validateReportForm = (data: ReportFormData): FormErrors => {
 	const errors: FormErrors = { ...validateProfileFields(data) };
 
-	if (data.photos.length === 0) errors.photos = 'Mindestens ein Foto ist erforderlich.';
+	if (data.photos.length === 0) errors.photos = REQUIRED_MESSAGES.photos;
 
 	const vehicleErrors = data.vehicles.map((vehicle) => validateVehicle(vehicle, data.photos));
 	if (vehicleErrors.some((v) => Object.keys(v).length > 0)) errors.vehicles = vehicleErrors;

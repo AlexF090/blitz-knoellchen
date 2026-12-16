@@ -9,6 +9,7 @@
 	import type { PhotoEntry } from '#lib/validation/formSchema.ts';
 	import { buttonSecondary } from '#lib/ui/buttonStyles.ts';
 	import { requiredMark } from '#lib/ui/inputStyles.ts';
+	import FieldError from './FieldError.svelte';
 	import PhotoViewer from './PhotoViewer.svelte';
 	import { ImagePlus, X } from '@lucide/svelte';
 
@@ -347,7 +348,7 @@
 				</p>
 			{/key}
 		{/if}
-		{#if error}<p role="alert" class="mt-2 text-base font-medium text-error-fg">{error}</p>{/if}
+		{#if error}<FieldError message={error} class="mt-2 text-base font-medium text-error-fg" />{/if}
 	</div>
 </section>
 

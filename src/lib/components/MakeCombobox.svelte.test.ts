@@ -45,7 +45,7 @@ describe('MakeCombobox', () => {
 		await expect.element(input()).toHaveAttribute('aria-describedby', 'make-test-error');
 		await expect
 			.element(page.getByRole('alert'))
-			.toHaveTextContent('Bitte Marke wählen (oder „Unbekannt“).');
+			.toMatchTextContent('Bitte Marke wählen (oder „Unbekannt“).');
 	});
 
 	it('zeigt Chips für häufige Marken und „Unbekannt“ und setzt den Wert per Klick', async () => {

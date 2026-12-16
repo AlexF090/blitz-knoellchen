@@ -824,7 +824,7 @@ Tatort, Fahrzeug, Verstöße, Ausmaß der Behinderung und Gefährdete Personen n
 `aria-expanded`/`aria-controls`). Zugeklappt zeigt ein Abschnitt seine Angaben schreibgeschützt,
 die Eingabefelder sind dann nicht im DOM. Ein Validierungsfehler klappt den Abschnitt auf, damit
 die Fokussierung des ersten Fehlers (`fieldOrder.ts`) ein Ziel hat. Wurde ein fehlerhafter
-Abschnitt von Hand wieder zugeklappt, öffnet ihn ein Sprung aus Statuszeile oder Fehlerübersicht
+Abschnitt von Hand wieder zugeklappt, öffnet ihn ein Sprung aus Statuszeile oder Übersicht
 trotzdem: `ReportForm` stellt per Context (`errorReveal.ts`) einen Zähler bereit, den jeder Sprung
 zu einem ausgehängten Feld erhöht. Die Freitextfelder klappen nur
 auf Mobile (`FreeTextDisclosure`); ab `sm` sind sie immer offen.
@@ -857,7 +857,7 @@ Kommentarblock enthält die Tokens mit gemessenen Kontrasten.
 ### Desktop-Layout: Arbeitsfläche mit Zusammenfassung ab `lg`
 
 Ab dem Breakpoint `lg` (64rem) steht das Formular wie eine Checkout-Seite in zwei Spalten. Links
-liegt die breite Arbeitsspalte: Fehlerübersicht, Meldungen, „Deine Angaben“ solange sie bearbeitet
+liegt die breite Arbeitsspalte: Meldungen, „Deine Angaben“ solange sie bearbeitet
 werden, Beweisfotos, die Vorfälle und „+ Weiteres Fahrzeug hinzufügen“. Rechts steht eine sticky
 Zusammenfassung (`<aside>`, 18rem, ab `xl` 21rem): das gespeicherte Profil im Lesemodus, die
 Übersicht der Vorfälle (`VehicleOverview.svelte`), die Gesamtkosten, die Statuszeile mit den
@@ -869,9 +869,15 @@ Ohne Vorfälle erklärt sie, dass sie aus den Fotos entstehen.
 Fehlende Angaben erscheinen erst nach dem ersten Absende-Versuch: vorher nennt die
 Statuszeile keine, „Absenden“ wirkt aktiv, und die Übersicht nennt nur vollständige Vorfälle und führt
 bei den übrigen zum Vorfall statt zur ersten Lücke. Ein frisches Formular startet so nicht mit
-Warnungen zu Feldern, die noch niemand ausfüllen konnte. Danach rechnen Statuszeile,
-Fehlerübersicht und Übersicht live mit, bis alles vollständig ist. Sperrgründe ohne Bezug zu
-fehlenden Angaben (offener Entwurf, laufende Fotoverarbeitung) stehen sofort da.
+Warnungen zu Feldern, die noch niemand ausfüllen konnte. Danach rechnen Statuszeile und
+Übersicht live mit, bis alles vollständig ist. Sperrgründe ohne Bezug zu fehlenden Angaben
+(offener Entwurf, laufende Fotoverarbeitung) stehen sofort da.
+
+Eine eigene Fehlerliste über dem Formular gibt es nicht: Jede Meldung steht an ihrem Feld, und die
+Statuszeile springt zur ersten. Fehlt eine Pflichtangabe, steht am Feld nur „erforderlich“
+(`FieldError.svelte`); Screenreader lesen die volle Meldung aus `REQUIRED_MESSAGES`
+(`formSchema.ts`), etwa „Vorname ist erforderlich.“. Ungültige Werte, etwa eine falsche
+Postleitzahl, erklären sich am Feld vollständig, weil „erforderlich“ dort nicht stimmt.
 
 „Deine Angaben“ wandert: Beim Bearbeiten (erster Besuch, „Bearbeiten“) steht die Karte in der
 Arbeitsspalte, nach „Speichern“ in der Zusammenfassung. `ProfileCard` setzt den Fokus nach dem
@@ -935,7 +941,7 @@ und ließ jeden Commit `package.json` berühren. Der Hook führt jetzt nur noch 
 | `src/lib/components/`                                | Svelte-Komponenten (`ReportForm.svelte`, `VehicleBlock.svelte`, `AddressAutocomplete.svelte`, `Footer.svelte`, `IosInstallBanner.svelte`) — dünn, primär Markup |
 | `src/lib/components/ProfileCard.svelte`              | Melderprofil („Deine Angaben“) mit Lese- und Bearbeitungsmodus                                                                                                  |
 | `src/lib/components/VehicleOverview.svelte`          | Vorfall-Übersicht der Desktop-Zusammenfassung mit Stand je Vorfall, s. ADR "Desktop-Layout"                                                                     |
-| `src/lib/components/ErrorSummary.svelte`             | Fehlerübersicht nach einem Absende-Versuch, jede Meldung springt zu ihrem Feld                                                                                  |
+| `src/lib/components/FieldError.svelte`               | Fehlermeldung am Feld; bei leerer Pflichtangabe sichtbar nur „erforderlich“                                                                                     |
 | `src/lib/components/IncidentLocationFieldset.svelte` | Tatort-Block einer Fahrzeug-Karte: Art der Zeitangabe, Zeitpunkt/Zeitraum, Adresse                                                                              |
 | `src/lib/components/VehicleDetailsFieldset.svelte`   | Fahrzeugangaben einer Fahrzeug-Karte: Kennzeichen, Fahrzeugart, Marke, Farbe                                                                                    |
 | `src/lib/components/VehiclePreviewDialog.svelte`     | Vorschau der E-Mail zu einem Fahrzeug vor dem Absenden                                                                                                          |

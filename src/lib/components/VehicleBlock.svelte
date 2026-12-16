@@ -43,6 +43,7 @@
 	import { fade } from 'svelte/transition';
 	import CheckboxGroupFieldset from './CheckboxGroupFieldset.svelte';
 	import ConfirmDialog from './ConfirmDialog.svelte';
+	import FieldError from './FieldError.svelte';
 	import FineEstimateNote from './FineEstimateNote.svelte';
 	import FreeTextDisclosure from './FreeTextDisclosure.svelte';
 	import IncidentLocationFieldset from './IncidentLocationFieldset.svelte';
@@ -463,9 +464,10 @@
 							Maximal {maxPhotos} Fotos pro Fahrzeug – zum Tauschen zuerst eins abwählen.
 						</p>
 					{/if}
-					{#if errors?.photoIds}<p role="alert" class="mt-2 text-base font-medium text-error-fg">
-							{errors.photoIds}
-						</p>{/if}
+					{#if errors?.photoIds}<FieldError
+							message={errors.photoIds}
+							class="mt-2 text-base font-medium text-error-fg"
+						/>{/if}
 				</div>
 			</div>
 

@@ -71,7 +71,6 @@
 	import { MediaQuery } from 'svelte/reactivity';
 	import { fly } from 'svelte/transition';
 	import ConfirmDialog from './ConfirmDialog.svelte';
-	import ErrorSummary from './ErrorSummary.svelte';
 	import FineBreakdown from './FineBreakdown.svelte';
 	import SubmitConfirmDialog from './SubmitConfirmDialog.svelte';
 	import DraftResumeBanner from './DraftResumeBanner.svelte';
@@ -159,9 +158,9 @@
 		!formReady || draftStatus === 'pending' || submitting || photoProcessing
 	);
 
-	/** Live-Prüfung des Formulars; Grundlage für Statuszeile, Fehlerübersicht und Vorfall-Übersicht. */
+	/** Live-Prüfung des Formulars; Grundlage für Statuszeile und Vorfall-Übersicht. */
 	const liveErrors = $derived(formReady ? validateReportForm(form) : undefined);
-	/** Alle fehlenden Angaben, live; Grundlage für Statuszeile und Fehlerübersicht. */
+	/** Alle fehlenden Angaben, live; Grundlage für die Statuszeile. */
 	const formIssues = $derived(
 		liveErrors
 			? listFormIssues(
@@ -172,11 +171,11 @@
 	);
 	/**
 	 * Vorfälle, die beim letzten Absende-Versuch schon bestanden; `null`, solange es keinen Versuch
-	 * gab. Erst danach erscheinen Fehlerübersicht und Statuszeile.
+	 * gab. Erst danach erscheint die Statuszeile.
 	 */
 	let checkedVehicleIds = $state<ReadonlySet<string> | null>(null);
 	/**
-	 * Fehlende Angaben, wie sie Statuszeile, Fehlerübersicht und Absende-Knopf zeigen: Vor dem ersten
+	 * Fehlende Angaben, wie sie Statuszeile und Absende-Knopf zeigen: Vor dem ersten
 	 * Absende-Versuch keine, damit ein frisches Formular nicht schon mit Warnungen startet; danach
 	 * live, außer für Vorfälle, die erst nach dem Versuch entstanden sind.
 	 */
@@ -1039,9 +1038,6 @@
 	>
 		<!-- Arbeitsspalte zuerst im DOM, damit die Tab-Reihenfolge der sichtbaren folgt. -->
 		<div class="flex min-w-0 flex-col gap-9">
-			{#if shownIssues.length > 0}
-				<ErrorSummary issues={shownIssues} onJump={focusErrorTarget} />
-			{/if}
 			{@render alerts()}
 			{#if !formReady || isEditingProfile}
 				{@render profileSection()}
@@ -1087,9 +1083,6 @@
 	</form>
 {:else}
 	<form onsubmit={onSubmit} novalidate class="flex flex-col gap-7">
-		{#if shownIssues.length > 0}
-			<ErrorSummary issues={shownIssues} onJump={focusErrorTarget} />
-		{/if}
 		{@render alerts()}
 		{@render profileSection()}
 		{#if pendingDraft}

@@ -9,6 +9,7 @@
 	import { fieldErrorBase } from '#lib/ui/inputStyles.ts';
 	import { toggleId } from '#lib/validation/toggleId.ts';
 	import Checkbox from './Checkbox.svelte';
+	import FieldError from './FieldError.svelte';
 	import CollapsibleFieldset from './CollapsibleFieldset.svelte';
 	import OptionIcon from './OptionIcon.svelte';
 
@@ -114,9 +115,11 @@
 			</label>
 		{/each}
 	</div>
-	{#if error}<p id="{idPrefix}-error" role="alert" class="px-4 pb-3 {fieldErrorBase}">
-			{error}
-		</p>{/if}
+	{#if error}<FieldError
+			id="{idPrefix}-error"
+			message={error}
+			class="px-4 pb-3 {fieldErrorBase}"
+		/>{/if}
 	{@render footer?.()}
 
 	{#snippet summary()}

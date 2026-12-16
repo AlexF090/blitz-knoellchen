@@ -8,17 +8,12 @@
 	 * korrigierter Fehler verschwindet sofort. Ohne `liveValidation` gilt nur der Absende-Fehler.
 	 */
 	import { tick, untrack, type Snippet } from 'svelte';
-	import {
-		fieldErrorBase,
-		inputBase,
-		inputStatus,
-		labelBase,
-		requiredMark
-	} from '#lib/ui/inputStyles.ts';
+	import { inputBase, inputStatus, labelBase, requiredMark } from '#lib/ui/inputStyles.ts';
 	import { ariaFieldProps } from '#lib/validation/ariaField.ts';
 	import type { FieldControlContext } from '#lib/validation/fieldStatus.ts';
 	import { resolveFieldStatus, resolveShownError } from '#lib/validation/fieldStatus.ts';
 	import { nextErrorRevealed, nextVisited } from '#lib/validation/fieldVisit.ts';
+	import FieldError from './FieldError.svelte';
 	import FieldStatusIcon from './FieldStatusIcon.svelte';
 
 	interface Props {
@@ -197,5 +192,5 @@
 		</div>
 	{/if}
 	{@render after?.()}
-	{#if shownError}<p id="{id}-error" role="alert" class={fieldErrorBase}>{shownError}</p>{/if}
+	{#if shownError}<FieldError id="{id}-error" message={shownError} />{/if}
 </div>

@@ -5,7 +5,8 @@
 	 * ein deaktiviertes Feld oder ein in eine Gruppe eingebettetes Feld ist immer offen: Die Pflicht
 	 * bzw. der Grund der Sperre muss sichtbar sein.
 	 */
-	import { fieldErrorBase, labelBase, requiredMark } from '#lib/ui/inputStyles.ts';
+	import FieldError from './FieldError.svelte';
+	import { labelBase, requiredMark } from '#lib/ui/inputStyles.ts';
 	import { ariaFieldProps } from '#lib/validation/ariaField.ts';
 	import { ChevronDown } from '@lucide/svelte';
 	import { MediaQuery } from 'svelte/reactivity';
@@ -84,7 +85,7 @@
 		bind:value
 		class="field-sizing-content max-h-80 min-h-30 w-full resize-y rounded-control border-[1.5px] border-border bg-surface px-3 py-2.5 text-lg disabled:cursor-not-allowed disabled:resize-none disabled:border-dashed disabled:bg-surface-sunken disabled:text-ink-muted"
 	></textarea>
-	{#if error}<p id="{id}-error" role="alert" class={fieldErrorBase}>{error}</p>{/if}
+	{#if error}<FieldError id="{id}-error" message={error} />{/if}
 {/snippet}
 
 {#if isWideViewport.current || alwaysOpen}

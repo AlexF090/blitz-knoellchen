@@ -3,8 +3,10 @@ import {
 	effectiveEndangeredPersonsNote,
 	HOUSE_NUMBER_SUFFIX_PATTERN,
 	isFormValid,
+	isRequiredMessage,
 	MAX_FREE_TEXT_LENGTH,
 	normalizeLicensePlate,
+	REQUIRED_MESSAGES,
 	validateProfileFields,
 	validateReportForm,
 	validateVehicle,
@@ -605,4 +607,15 @@ describe('validateProfileFields', () => {
 			expect(HOUSE_NUMBER_SUFFIX_PATTERN.test(addressStreet)).toBe(false);
 		}
 	);
+});
+
+describe('isRequiredMessage', () => {
+	it('erkennt Meldungen für leere Pflichtangaben', () => {
+		expect(isRequiredMessage(REQUIRED_MESSAGES.firstName)).toBe(true);
+		expect(isRequiredMessage(REQUIRED_MESSAGES.make)).toBe(true);
+	});
+
+	it('erkennt Meldungen zu ungültigen Werten nicht als Pflichtmeldung', () => {
+		expect(isRequiredMessage('Postleitzahl muss aus 5 Ziffern bestehen.')).toBe(false);
+	});
 });

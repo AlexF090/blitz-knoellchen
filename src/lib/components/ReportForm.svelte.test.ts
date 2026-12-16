@@ -805,7 +805,7 @@ describe('ReportForm', () => {
 		expect(mockedSendVehicleReport).not.toHaveBeenCalled();
 		await expect
 			.poll(() => document.getElementById('licensePlate-veh-b-error')?.textContent)
-			.toBe('Bitte Kennzeichen angeben.');
+			.toContain('Bitte Kennzeichen angeben.');
 
 		// Fahrzeug A entfernen -> Fahrzeug B rückt auf Index 0. Ohne Fix bleibt errors.vehicles
 		// unverändert (index-basiert an der alten Position), Fahrzeug B verliert so fälschlich
@@ -818,7 +818,7 @@ describe('ReportForm', () => {
 		await expect.element(page.getByLabelText('Kennzeichen')).toHaveValue('');
 		await expect
 			.poll(() => document.getElementById('licensePlate-veh-b-error')?.textContent)
-			.toBe('Bitte Kennzeichen angeben.');
+			.toContain('Bitte Kennzeichen angeben.');
 	});
 
 	it('startet trotz Fehler beim Laden von Profil/Entwurf leer statt dauerhaft im Lade-Skeleton', async () => {
@@ -1091,7 +1091,7 @@ describe('ReportForm', () => {
 		await submitForm();
 		await expect
 			.poll(() => document.getElementById('licensePlate-veh-1-error')?.textContent)
-			.toBe('Bitte Kennzeichen angeben.');
+			.toContain('Bitte Kennzeichen angeben.');
 
 		await userEvent.click(page.getByRole('button', { name: 'Vorfall zurücksetzen' }));
 		await userEvent.click(page.getByRole('button', { name: 'Entfernen', exact: true }));
@@ -1140,25 +1140,23 @@ describe('ReportForm', () => {
 		expect(successDialog.open).toBe(false);
 	});
 
-	it('zeigt nach einem Absende-Versuch die Fehlerübersicht mit Sprunglinks', async () => {
+	it('nennt fehlende Angaben nach einem Absende-Versuch am Feld statt in einer Liste', async () => {
 		setDefaultMocks();
 		mockedGetProfile.mockResolvedValue({ ...validProfile, firstName: '' });
 		mockDraft({ vehicles: [], photos: [] });
 
 		await renderForm();
 		await resumeDraft();
-		await expect
-			.element(page.getByRole('alert', { name: 'Angaben unvollständig' }))
-			.not.toBeInTheDocument();
+		await expect.element(page.getByText('Vorname ist erforderlich.')).not.toBeInTheDocument();
 
 		await submitForm();
 
-		const summary = page.getByRole('alert', { name: 'Angaben unvollständig' });
+		const firstNameError = page.getByRole('alert').filter({ hasText: 'Vorname ist erforderlich.' });
+		await expect.element(firstNameError).toHaveAttribute('id', 'firstName-error');
+		await expect.element(firstNameError).toMatchTextContent('erforderlich');
 		await expect
-			.element(summary.getByRole('button', { name: 'Mindestens ein Foto ist erforderlich.' }))
-			.toBeInTheDocument();
-		await userEvent.click(summary.getByRole('button', { name: 'Vorname ist erforderlich.' }));
-		await expect.poll(() => document.activeElement?.id).toBe('firstName');
+			.element(page.getByRole('alert', { name: 'Angaben unvollständig' }))
+			.not.toBeInTheDocument();
 	});
 
 	it('verhindert, dass daneben abgelegte Dateien das Formular verlassen, auch beim Entwurfs-Hinweis', async () => {
