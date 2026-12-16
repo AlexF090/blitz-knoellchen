@@ -1,5 +1,5 @@
 import { PROFILE_FIELD_ORDER, listVehicleFieldIssues, type ErrorTarget } from './fieldOrder.ts';
-import type { FormErrors } from './formSchema.ts';
+import type { FormErrors, VehicleEntry } from './formSchema.ts';
 
 /** Eine fehlende oder fehlerhafte Angabe des Formulars mit ihrem Sprungziel. */
 export interface FormIssue {
@@ -45,3 +45,32 @@ export const listFormIssues = (formErrors: FormErrors, vehicleIds: string[]): Fo
 /** Kurztext für die Aktionsleiste, z. B. „3 Angaben fehlen“. */
 export const formatMissingCount = (count: number): string =>
 	count === 1 ? '1 Angabe fehlt' : `${count} Angaben fehlen`;
+
+/** Stand eines Vorfalls für die Übersicht in der Desktop-Seitenleiste. */
+export interface VehicleOverviewEntry {
+	vehicleId: string;
+	licensePlate: string;
+	missingCount: number;
+	/** Erste fehlende Angabe des Vorfalls; fehlt, wenn er vollständig ist. */
+	firstIssue?: ErrorTarget;
+}
+
+/** Fasst je Vorfall Kennzeichen und Zahl der fehlenden Angaben zusammen, in Seitenreihenfolge. */
+export const listVehicleOverview = (
+	formErrors: FormErrors,
+	vehicles: Pick<VehicleEntry, 'id' | 'licensePlate'>[]
+): VehicleOverviewEntry[] =>
+	vehicles.map((vehicle, index) => {
+		const issues = listVehicleFieldIssues(formErrors.vehicles?.[index] ?? {}, vehicle.id);
+		const [first] = issues;
+		return {
+			vehicleId: vehicle.id,
+			licensePlate: vehicle.licensePlate.trim(),
+			missingCount: issues.length,
+			firstIssue: first && {
+				type: 'vehicleField',
+				fieldElementId: first.elementId,
+				blockElementId: `vehicle-block-${vehicle.id}`
+			}
+		};
+	});

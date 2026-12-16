@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createEmptyVehicle } from './emptyForm.ts';
 import { findFirstErrorTarget } from './fieldOrder.ts';
 import { validateReportForm, type ReportFormData } from './formSchema.ts';
-import { formatMissingCount, listFormIssues } from './missingFields.ts';
+import { formatMissingCount, listFormIssues, listVehicleOverview } from './missingFields.ts';
 
 describe('listFormIssues', () => {
 	it('ist ohne Fehler leer', () => {
@@ -71,5 +71,37 @@ describe('formatMissingCount', () => {
 	it('unterscheidet Einzahl und Mehrzahl', () => {
 		expect(formatMissingCount(1)).toBe('1 Angabe fehlt');
 		expect(formatMissingCount(4)).toBe('4 Angaben fehlen');
+	});
+});
+
+describe('listVehicleOverview', () => {
+	it('zählt die fehlenden Angaben je Vorfall und nennt die erste als Sprungziel', () => {
+		const overview = listVehicleOverview(
+			{ vehicles: [{ color: 'Farbe fehlt', licensePlate: 'Kennzeichen fehlt' }, {}] },
+			[
+				{ id: 'a', licensePlate: '' },
+				{ id: 'b', licensePlate: ' K-AB 123 ' }
+			]
+		);
+
+		expect(overview).toEqual([
+			{
+				vehicleId: 'a',
+				licensePlate: '',
+				missingCount: 2,
+				firstIssue: {
+					type: 'vehicleField',
+					fieldElementId: 'licensePlate-a',
+					blockElementId: 'vehicle-block-a'
+				}
+			},
+			{ vehicleId: 'b', licensePlate: 'K-AB 123', missingCount: 0, firstIssue: undefined }
+		]);
+	});
+
+	it('behandelt Fahrzeuge ohne Fehlereintrag als vollständig', () => {
+		expect(listVehicleOverview({}, [{ id: 'a', licensePlate: 'K-A 1' }])).toEqual([
+			{ vehicleId: 'a', licensePlate: 'K-A 1', missingCount: 0, firstIssue: undefined }
+		]);
 	});
 });
