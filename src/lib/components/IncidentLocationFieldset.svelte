@@ -54,6 +54,9 @@
 	] as const;
 
 	const isLocationComplete = $derived(LOCATION_ERROR_FIELDS.every((field) => !liveErrors[field]));
+	// Nach dem Versuch zeigen alle Felder ihren Live-Fehler; ein zugeklappter Abschnitt öffnet sich
+	// auch dann, wenn der Fehler erst nach dem Versuch entsteht (z. B. Zeitart nach Wechsel der Art).
+	const hasShownLiveError = $derived(Boolean(submitAttempt?.attempted) && !isLocationComplete);
 	const origin = $derived(deriveLocationOrigin(vehicle, photo));
 	const isFromPhoto = $derived(origin.dateTimeFromPhoto && origin.addressFromPhoto);
 	const isCompleteFromPhoto = $derived(isFromPhoto && isLocationComplete && !geocodeWarning);
@@ -101,7 +104,9 @@
 	legend="Tatort"
 	required
 	bind:open
-	hasError={LOCATION_ERROR_FIELDS.some((field) => errors?.[field]) || Boolean(geocodeWarning)}
+	hasError={LOCATION_ERROR_FIELDS.some((field) => errors?.[field]) ||
+		hasShownLiveError ||
+		Boolean(geocodeWarning)}
 >
 	<!-- Fokussierbar, damit ein Validierungsfehler am Zeitmodus hierher springt. -->
 	<fieldset

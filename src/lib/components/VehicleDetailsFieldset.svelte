@@ -12,6 +12,7 @@
 		normalizeLicensePlate,
 		validateVehicleFields
 	} from '#lib/validation/formSchema.ts';
+	import { readSubmitAttempt } from '#lib/validation/submitAttempt.ts';
 	import { buildVehicleDetailsSummaryRows } from '#lib/report/vehicleSummary.ts';
 	import { formatPreviousReportLine, type PreviousReport } from '#lib/history/previousReport.ts';
 	import Checkbox from './Checkbox.svelte';
@@ -66,6 +67,14 @@
 		'color'
 	] as const;
 
+	// Nach dem Versuch zeigen alle Felder ihren Live-Fehler; ein zugeklappter Abschnitt öffnet sich
+	// auch dann, wenn der Fehler erst nach dem Versuch entsteht (z. B. durch ein gelesenes Kennzeichen).
+	const submitAttempt = readSubmitAttempt();
+	const hasShownLiveError = $derived(
+		Boolean(submitAttempt?.attempted) &&
+			VEHICLE_DETAIL_ERROR_FIELDS.some((field) => liveErrors[field])
+	);
+
 	/** Erlaubt im Länderkennzeichen nur Buchstaben und schreibt sie live groß. */
 	const onLicensePlateCountryInput = (event: Event & { currentTarget: HTMLInputElement }) => {
 		const lettersOnly = event.currentTarget.value.toUpperCase().replace(/[^A-Z]/g, '');
@@ -90,7 +99,7 @@
 <CollapsibleFieldset
 	legend="Fahrzeug"
 	required
-	hasError={VEHICLE_DETAIL_ERROR_FIELDS.some((field) => errors?.[field])}
+	hasError={VEHICLE_DETAIL_ERROR_FIELDS.some((field) => errors?.[field]) || hasShownLiveError}
 >
 	<!-- Mobile: Land und Kennzeichen (mit Icon-Button „aus Foto lesen“) nebeneinander, Fahrzeugart
 	     darunter; ab sm alles in einer Zeile. Land und Kennzeichen sind nur so breit wie ihr längster
