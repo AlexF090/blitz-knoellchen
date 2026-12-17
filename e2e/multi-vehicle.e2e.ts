@@ -56,7 +56,9 @@ test('Mehrere Fahrzeuge: ein Foto wird für zwei getrennte Anzeigen verwendet', 
 	await secondVehicle.getByLabel('Fahrzeugart').selectOption('PKW');
 	await secondVehicle.getByRole('button', { name: 'Unbekannt', exact: true }).click();
 	await secondVehicle.getByLabel('Farbe').fill('Grün');
-	await secondVehicle.getByLabel('Halten/Parken im Halteverbot').check();
+	await secondVehicle
+		.getByRole('checkbox', { name: /^Halten\/Parken im Halteverbot(?! „)/ })
+		.check();
 
 	await submitReport(page);
 
