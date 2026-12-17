@@ -33,6 +33,8 @@ export interface BuildEmailTemplateInputOptions {
 	vehicleTotal: number;
 	/** Frühere Meldungen, die in der E-Mail genannt werden sollen; leer = nicht erwähnen. */
 	previousReports?: PreviousReport[];
+	/** Belehrung der zuständigen Stadt; fehlt bei Städten, die keine verlangen. */
+	legalDeclaration?: string;
 }
 
 /** Flacht Profil- und Fahrzeugdaten zu der von der E-Mail-Vorlage erwarteten Struktur ab. */
@@ -79,6 +81,7 @@ export const buildEmailTemplateInput = (
 		).map((option) => option.emailText),
 		endangeredPersonsNote: effectiveEndangeredPersonsNote(opts.vehicle),
 		previousReports: opts.previousReports,
+		legalDeclaration: opts.legalDeclaration,
 		photoCount: opts.photoCount,
 		vehicleIndex: opts.vehicleIndex,
 		vehicleTotal: opts.vehicleTotal

@@ -337,7 +337,14 @@ describe('POST /api/send: zuständige Stadt', () => {
 		expect(getRecipientEmailMock).toHaveBeenCalledWith(cityId, 'demo');
 	});
 
-	it('sendet nach Siegburg mit bestätigter Belehrung', async () => {
+	it('nennt bei Köln keine Belehrung in der Mail', async () => {
+		const fetchMock = stubBrevo();
+		await POST(buildEvent(buildFormData()) as never);
+		const payload = JSON.parse(fetchMock.mock.calls[0][1].body as string);
+		expect(payload.textContent).not.toContain('§ 469 StPO');
+	});
+
+	it('sendet nach Siegburg mit bestätigter Belehrung und nennt sie in der Mail', async () => {
 		const fetchMock = stubBrevo();
 		const response = await POST(
 			buildEvent(
@@ -351,7 +358,8 @@ describe('POST /api/send: zuständige Stadt', () => {
 
 		expect(response.status).toBe(200);
 		expect(getRecipientEmailMock).toHaveBeenCalledWith('siegburg', 'demo');
-		expect(fetchMock).toHaveBeenCalledOnce();
+		const payload = JSON.parse(fetchMock.mock.calls[0][1].body as string);
+		expect(payload.textContent).toContain('§ 105 Abs. 1 OWiG in Verbindung mit § 469 StPO');
 	});
 
 	it('lehnt Siegburg ohne bestätigte Belehrung ab und sendet nicht', async () => {

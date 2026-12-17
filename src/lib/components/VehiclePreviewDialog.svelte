@@ -67,7 +67,8 @@
 				photoCount: vehicle.photoIds.length,
 				vehicleIndex: index + 1,
 				vehicleTotal: total,
-				previousReports: vehicle.mentionPreviousReports ? previousReports : []
+				previousReports: vehicle.mentionPreviousReports ? previousReports : [],
+				legalDeclaration: city.legalDeclaration
 			})
 		);
 	});

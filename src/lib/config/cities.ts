@@ -65,6 +65,8 @@ export interface EmailTemplateInput {
 	photoCount: number;
 	vehicleIndex?: number;
 	vehicleTotal?: number;
+	/** Belehrung der zuständigen Stadt, die der Melder bestätigt hat (s. `City.legalDeclaration`). */
+	legalDeclaration?: string;
 }
 
 /** Rechteck in WGS84-Koordinaten (Grad). */

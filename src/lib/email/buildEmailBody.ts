@@ -71,6 +71,9 @@ export const buildEmailBody = (input: EmailTemplateInput): EmailContent => {
 		: `${input.time} Uhr`;
 	const phoneLine = input.phone?.trim() ? `\nTelefon: ${input.phone.trim()}` : '';
 	const descriptionLabel = input.incidentTypes.length > 1 ? 'Beschreibung:' : 'Beschreibung: ';
+	// Direkt vor der Grußformel, damit die Bestätigung als Abschluss der Anzeige gelesen wird.
+	const legalDeclaration = input.legalDeclaration?.trim();
+	const legalDeclarationSection = legalDeclaration ? `\n${legalDeclaration}\n` : '';
 
 	const introLine =
 		input.incidentTypes.length > 1
@@ -100,7 +103,7 @@ Art des Verstoßes: ${incidentLabels}
 ${descriptionLabel}${incidentDescriptions}
 ${impairmentsSection}${endangeredPersonsSection}${notesSection}${previousReportsSection}
 ${photoLine}
-
+${legalDeclarationSection}
 Mit freundlichen Grüßen
 ${input.firstName} ${input.lastName}`;
 

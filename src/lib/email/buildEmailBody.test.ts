@@ -329,3 +329,27 @@ Max Mustermann`;
 		);
 	});
 });
+
+describe('buildEmailBody: Belehrung', () => {
+	const declaration = 'Ich wurde nach § 105 OWiG in Verbindung mit § 469 StPO belehrt.';
+
+	it('setzt die Belehrung als eigenen Absatz zwischen Fotohinweis und Grußformel', () => {
+		const { body } = buildEmailBody({ ...baseInput, legalDeclaration: declaration });
+		expect(body).toContain(
+			`Ein Beweisfoto ist dieser E-Mail beigefügt.\n\n${declaration}\n\nMit freundlichen Grüßen`
+		);
+	});
+
+	it('lässt ohne Belehrung keinen leeren Absatz stehen', () => {
+		const { body } = buildEmailBody(baseInput);
+		expect(body).toContain(
+			'Ein Beweisfoto ist dieser E-Mail beigefügt.\n\nMit freundlichen Grüßen'
+		);
+	});
+
+	it('übergeht eine Belehrung aus Leerzeichen', () => {
+		expect(buildEmailBody({ ...baseInput, legalDeclaration: '  ' }).body).toBe(
+			buildEmailBody(baseInput).body
+		);
+	});
+});

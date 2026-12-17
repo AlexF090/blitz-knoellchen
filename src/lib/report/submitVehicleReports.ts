@@ -69,7 +69,8 @@ const buildStoredEmail = ({
 				photoCount,
 				vehicleIndex,
 				vehicleTotal: form.vehicles.length,
-				previousReports: sanitizePreviousReports(previousReports)
+				previousReports: sanitizePreviousReports(previousReports),
+				legalDeclaration: city.legalDeclaration
 			})
 		);
 	} catch (error) {
