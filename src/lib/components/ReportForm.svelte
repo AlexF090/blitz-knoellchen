@@ -35,7 +35,8 @@
 	import { createProfileStore } from '#lib/profile/profileStore.svelte.ts';
 	import { PHOTO_WARNINGS, pruneWarnings } from '#lib/report/photoWarnings.ts';
 	import { sendVehicleReport } from '#lib/report/sendClient.ts';
-	import type { VehicleSendResult } from '#lib/report/sendResults.ts';
+	import { prepareVehiclesForResume } from '#lib/history/draftResume.ts';
+	import { describeSkippedVehicles, type VehicleSendResult } from '#lib/report/sendResults.ts';
 	import { submitVehicleReports } from '#lib/report/submitVehicleReports.ts';
 	import {
 		buttonDestructive,
@@ -133,6 +134,8 @@
 	let vehicleGeocodeWarnings = $state<Record<string, string>>({});
 	/** Fahrzeug-id -> `true`, wenn die Karte zugeklappt ist; fehlende Einträge gelten als offen. */
 	let collapsedVehicles = $state<Record<string, boolean>>({});
+	/** Angaben, die beim Fortsetzen des Entwurfs entfernt wurden und neu gewählt werden müssen. */
+	let resumeNotices = $state<string[]>([]);
 	let sendError = $state<string | null>(null);
 	let sendResults = $state<VehicleSendResult[]>([]);
 	let submitting = $state(false);
@@ -287,7 +290,9 @@
 
 	/** Übernimmt den wartenden Entwurf ins Formular und stellt die Ansicht wieder her. */
 	const resumeDraft = async (draft: LoadedDraft) => {
-		form.vehicles = draft.vehicles;
+		const resumed = prepareVehiclesForResume(draft.vehicles);
+		form.vehicles = resumed.vehicles;
+		resumeNotices = resumed.notices;
 		form.photos = draft.photos;
 		collapsedVehicles = Object.fromEntries(
 			draft.ui.collapsedVehicleIds.map((vehicleId) => [vehicleId, true])
@@ -628,6 +633,7 @@
 		checkedVehicleIds = null;
 		photoProcessingError = null;
 		photoProgress = null;
+		resumeNotices = [];
 	};
 
 	/**
@@ -811,8 +817,12 @@
 
 			const failedCount = results.filter((r) => !r.ok).length;
 			if (failedCount === results.length) {
-				sendError =
-					'Der Versand ist fehlgeschlagen. Deine Angaben bleiben erhalten — bitte erneut versuchen.';
+				sendError = [
+					'Der Versand ist fehlgeschlagen. Deine Angaben bleiben erhalten — bitte erneut versuchen.',
+					describeSkippedVehicles(results)
+				]
+					.filter(Boolean)
+					.join(' ');
 				return;
 			}
 
@@ -853,6 +863,16 @@
 </script>
 
 {#snippet alerts()}
+	{#if resumeNotices.length > 0}
+		<ul
+			role="status"
+			class="flex list-none flex-col gap-1 rounded-group bg-warning-bg px-4 py-3 font-medium text-warning-fg"
+		>
+			{#each resumeNotices as notice, index (index)}
+				<li>{notice}</li>
+			{/each}
+		</ul>
+	{/if}
 	{#if sendError}
 		<p
 			role="alert"
@@ -872,7 +892,7 @@
 				.filter((r) => !r.ok)
 				.map((r) => r.licensePlate)
 				.join(', ')}. Bitte erneut auf „Absenden" klicken, um es für die verbleibenden Fahrzeuge
-			erneut zu versuchen.
+			erneut zu versuchen. {describeSkippedVehicles(sendResults)}
 		</p>
 	{/if}
 {/snippet}

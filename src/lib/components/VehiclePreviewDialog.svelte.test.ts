@@ -63,8 +63,9 @@ const expectedEmail = (vehicle: VehicleEntry, index = 0, total = 1) =>
 	city.buildEmailBody(
 		buildEmailTemplateInput({
 			profile,
+			city: CITIES.koeln,
 			vehicle,
-			incidentTypes: resolveVehicleIncidentTypes(city, vehicle),
+			incidentTypes: resolveVehicleIncidentTypes(vehicle),
 			photoCount: vehicle.photoIds.length,
 			vehicleIndex: index + 1,
 			vehicleTotal: total

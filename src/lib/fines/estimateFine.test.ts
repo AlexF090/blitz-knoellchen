@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CITIES } from '#lib/config/cities.ts';
+import { INCIDENT_TYPES } from '#lib/config/cities.ts';
 import {
 	estimateFine,
 	findCatalogNumber,
@@ -149,7 +149,7 @@ describe('formatFineRange', () => {
 
 describe('Regelsätze der Konfiguration', () => {
 	it('hat für jede Verstoßart steigende Stufen', () => {
-		for (const type of CITIES.koeln.incidentTypes) {
+		for (const type of INCIDENT_TYPES) {
 			for (const schedule of [type.fines.stopping, type.fines.parking]) {
 				if (!schedule) continue;
 				expect(schedule.obstruction ?? schedule.base).toBeGreaterThanOrEqual(schedule.base);
@@ -161,7 +161,7 @@ describe('Regelsätze der Konfiguration', () => {
 	});
 
 	it('kennt bei reinen Parkverstößen keinen Halte-Satz', () => {
-		for (const type of CITIES.koeln.incidentTypes.filter((type) => type.parkingOnly)) {
+		for (const type of INCIDENT_TYPES.filter((type) => type.parkingOnly)) {
 			expect(type.fines.stopping).toBeUndefined();
 		}
 	});

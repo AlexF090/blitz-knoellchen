@@ -880,6 +880,57 @@ describe('ReportForm', () => {
 		await expect.poll(() => document.activeElement?.id).toBe('incidentTypeIds-veh-1');
 	});
 
+	it('verlangt bei einem Entwurf mit veralteter Verstoßart eine neue Auswahl', async () => {
+		setDefaultMocks();
+		mockedGetProfile.mockResolvedValue(validProfile);
+		mockDraft({
+			vehicles: [makeVehicle({ id: 'veh-1', incidentTypeIds: ['kreuzung'] })],
+			photos: [makePhoto('photo-1')]
+		});
+
+		await renderForm();
+		await resumeDraft();
+		await expect.element(page.getByLabelText('Kennzeichen')).toBeInTheDocument();
+
+		await submitForm();
+
+		expect(mockedSendVehicleReport).not.toHaveBeenCalled();
+		await expect.poll(() => document.activeElement?.id).toBe('incidentTypeIds-veh-1');
+	});
+
+	it('weist beim Fortsetzen auf entfernte Verstoßarten und eine unbekannte Bußgeldstelle hin', async () => {
+		setDefaultMocks();
+		mockedGetProfile.mockResolvedValue(validProfile);
+		mockDraft({
+			vehicles: [makeVehicle({ id: 'veh-1', incidentTypeIds: ['kreuzung'], cityId: 'mars' })],
+			photos: [makePhoto('photo-1')]
+		});
+
+		await renderForm();
+		await resumeDraft();
+
+		const notice = page
+			.getByRole('status')
+			.filter({ hasText: 'gibt es in dieser Form nicht mehr' });
+		await expect.element(notice).toBeInTheDocument();
+		await expect.element(notice).toMatchTextContent('Bitte wähle sie neu aus.');
+		await expect
+			.element(notice)
+			.toMatchTextContent('Die gespeicherte Bußgeldstelle gibt es nicht.');
+	});
+
+	it('zeigt keinen Hinweis, wenn der Entwurf unverändert übernommen wird', async () => {
+		setDefaultMocks();
+		mockedGetProfile.mockResolvedValue(validProfile);
+		mockDraft({ vehicles: [makeVehicle({ id: 'veh-1' })], photos: [makePhoto('photo-1')] });
+
+		await renderForm();
+		await resumeDraft();
+		await expect.element(page.getByLabelText('Kennzeichen')).toBeInTheDocument();
+
+		expect(document.body.textContent).not.toContain('gibt es in dieser Form nicht mehr');
+	});
+
 	it('scrollt bei fehlender Fotoauswahl zum Fahrzeugblock, wenn kein Feld fokussierbar ist', async () => {
 		setDefaultMocks();
 		mockedGetProfile.mockResolvedValue(validProfile);

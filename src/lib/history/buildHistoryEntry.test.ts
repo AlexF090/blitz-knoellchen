@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CITIES } from '#lib/config/cities.ts';
+import { INCIDENT_TYPES } from '#lib/config/cities.ts';
 import { createEmptyVehicle } from '#lib/validation/emptyForm.ts';
 import { buildHistoryEntry } from './buildHistoryEntry';
 
@@ -101,7 +101,7 @@ describe('buildHistoryEntry', () => {
 				incidentTypeIds: ['gehweg'],
 				timeMode: 'parkverstoss'
 			},
-			incidentTypes: CITIES.koeln.incidentTypes.filter((type) => type.id === 'gehweg'),
+			incidentTypes: INCIDENT_TYPES.filter((type) => type.id === 'gehweg'),
 			photos: []
 		});
 
@@ -130,7 +130,7 @@ describe('buildHistoryEntry', () => {
 			subject: 'Betreff',
 			body: 'Text'
 		};
-		const gehweg = CITIES.koeln.incidentTypes.filter((type) => type.id === 'gehweg');
+		const gehweg = INCIDENT_TYPES.filter((type) => type.id === 'gehweg');
 		const build = (vehicle: ReturnType<typeof createEmptyVehicle>, withEmail = true) =>
 			buildHistoryEntry({
 				id: 'entry-5',

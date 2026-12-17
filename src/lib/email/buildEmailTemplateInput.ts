@@ -1,3 +1,4 @@
+import { INCIDENT_TYPES } from '#lib/config/cities.ts';
 import type { City, EmailTemplateInput, IncidentType } from '#lib/config/cities.ts';
 import {
 	ENDANGERED_PERSON_OPTIONS,
@@ -33,8 +34,8 @@ export interface BuildEmailTemplateInputOptions {
 	vehicleTotal: number;
 	/** Frühere Meldungen, die in der E-Mail genannt werden sollen; leer = nicht erwähnen. */
 	previousReports?: PreviousReport[];
-	/** Belehrung der zuständigen Stadt; fehlt bei Städten, die keine verlangen. */
-	legalDeclaration?: string;
+	/** Zuständige Stadt; ihre Belehrung (sofern vorhanden) steht in der E-Mail. */
+	city: City;
 }
 
 /** Flacht Profil- und Fahrzeugdaten zu der von der E-Mail-Vorlage erwarteten Struktur ab. */
@@ -81,15 +82,13 @@ export const buildEmailTemplateInput = (
 		).map((option) => option.emailText),
 		endangeredPersonsNote: effectiveEndangeredPersonsNote(opts.vehicle),
 		previousReports: opts.previousReports,
-		legalDeclaration: opts.legalDeclaration,
+		legalDeclaration: opts.city.legalDeclaration,
 		photoCount: opts.photoCount,
 		vehicleIndex: opts.vehicleIndex,
 		vehicleTotal: opts.vehicleTotal
 	};
 };
 
-/** Löst die am Fahrzeug gespeicherten Verstoßart-Ids zu den Verstoßarten der Stadt auf. */
-export const resolveVehicleIncidentTypes = (
-	city: Pick<City, 'incidentTypes'>,
-	vehicle: VehicleEntry
-): IncidentType[] => city.incidentTypes.filter((t) => vehicle.incidentTypeIds.includes(t.id));
+/** Löst die am Fahrzeug gespeicherten Verstoßart-Ids zu den auswählbaren Verstoßarten auf. */
+export const resolveVehicleIncidentTypes = (vehicle: VehicleEntry): IncidentType[] =>
+	INCIDENT_TYPES.filter((type) => vehicle.incidentTypeIds.includes(type.id));

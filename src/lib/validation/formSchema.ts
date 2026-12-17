@@ -106,8 +106,8 @@ export interface VehicleEntry {
 	locationPostcode: string;
 	locationCity: string;
 	/**
-	 * Manuell gewählte Stadt, an deren Bußgeldstelle die Anzeige geht. Fehlt sie, gilt die Stadt
-	 * der Tatort-PLZ (s. `resolveVehicleCity`); ältere Entwürfe haben das Feld nie.
+	 * Manuell gewählte Stadt, an deren Bußgeldstelle die Anzeige geht. Fehlt sie (Auswahl
+	 * „Automatisch“), gilt die Stadt der Tatort-PLZ (s. `resolveVehicleCity`).
 	 */
 	cityId?: string;
 	/**

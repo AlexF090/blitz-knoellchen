@@ -77,7 +77,7 @@ export const POST: RequestHandler = async ({ request, getClientAddress }) => {
 	if (!city) {
 		return Response.json({ error: 'Keine zuständige Bußgeldstelle.' }, { status: 400 });
 	}
-	const incidentTypes = resolveVehicleIncidentTypes(city, vehicle);
+	const incidentTypes = resolveVehicleIncidentTypes(vehicle);
 	if (incidentTypes.length !== vehicle.incidentTypeIds.length) {
 		return Response.json({ error: 'Unbekannte Verstoßart.' }, { status: 400 });
 	}
@@ -91,7 +91,7 @@ export const POST: RequestHandler = async ({ request, getClientAddress }) => {
 			vehicleIndex,
 			vehicleTotal,
 			previousReports: parsed.previousReports,
-			legalDeclaration: city.legalDeclaration
+			city
 		})
 	);
 

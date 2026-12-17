@@ -1,4 +1,4 @@
-import { CITIES } from '#lib/config/cities.ts';
+import { CITIES, INCIDENT_TYPES } from '#lib/config/cities.ts';
 import type { HistoryEntry } from '#lib/history/db.ts';
 import { createEmptyForm, createEmptyVehicle } from '#lib/validation/emptyForm.ts';
 import type { PhotoEntry, ReportFormData } from '#lib/validation/formSchema.ts';
@@ -161,7 +161,7 @@ describe('submitVehicleReports', () => {
 	it('löst die Bezeichnungen der Verstoßarten aus der Stadt-Konfiguration auf', async () => {
 		const send = vi.fn().mockResolvedValue(true);
 		const form = formWith([vehicleWith('v1', 'K-AB1234', [])], []);
-		const expectedLabel = CITIES.koeln.incidentTypes.find((type) => type.id === 'gehweg')?.label;
+		const expectedLabel = INCIDENT_TYPES.find((type) => type.id === 'gehweg')?.label;
 
 		const { results, saved } = run(form, send);
 		await results;
@@ -360,6 +360,7 @@ describe('submitVehicleReports', () => {
 	});
 
 	it('sendet ein Fahrzeug ohne zuständige Stadt nicht, die übrigen schon', async () => {
+		vi.spyOn(console, 'error').mockImplementation(() => {});
 		const send = vi.fn().mockResolvedValue(true);
 		const form = formWith(
 			[
@@ -372,14 +373,20 @@ describe('submitVehicleReports', () => {
 		const { results, saved } = run(form, send);
 
 		expect(await results).toEqual([
-			{ vehicleId: 'v1', licensePlate: 'BM-AB1234', ok: false },
+			{
+				vehicleId: 'v1',
+				licensePlate: 'BM-AB1234',
+				ok: false,
+				skipReason: 'Zur Tatort-PLZ gibt es keine zuständige Bußgeldstelle.'
+			},
 			expect.objectContaining({ vehicleId: 'v2', ok: true })
 		]);
 		expect(send).toHaveBeenCalledTimes(1);
 		expect(saved.map((entry) => entry.licensePlate)).toEqual(['K-CD5678']);
 	});
 
-	it('sendet nicht, wenn für die Stadt kein Empfänger bekannt ist', async () => {
+	it('sendet nicht, wenn für die Stadt kein Empfänger bekannt ist, und nennt den Grund', async () => {
+		const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
 		const send = vi.fn().mockResolvedValue(true);
 
 		const results = await submitVehicleReports({
@@ -393,6 +400,8 @@ describe('submitVehicleReports', () => {
 		});
 
 		expect(results.map((result) => result.ok)).toEqual([false]);
+		expect(results[0].skipReason).toBe('Für die Bußgeldstelle Köln ist kein Empfänger hinterlegt.');
+		expect(consoleError).toHaveBeenCalledOnce();
 		expect(send).not.toHaveBeenCalled();
 	});
 

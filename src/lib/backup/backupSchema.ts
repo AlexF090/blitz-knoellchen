@@ -5,6 +5,7 @@ import type {
 	HistorySentEmail,
 	UserProfile
 } from '#lib/history/db.ts';
+import { CITY_ID_OF_ENTRIES_WITHOUT_CITY } from '#lib/config/cities.ts';
 import { findCityById } from '#lib/config/resolveCity.ts';
 import { blobToDataUrl, dataUrlToBlob, isBase64DataUrl } from '#lib/backup/blobBase64.ts';
 import { ISO_DATE_PATTERN, TIME_OF_DAY_PATTERN } from '#lib/validation/dateTimePatterns.ts';
@@ -15,8 +16,8 @@ export const BACKUP_FORMAT = 'blitz-knoellchen-backup';
 export const BACKUP_VERSION = 1;
 
 /**
- * Ein Vorfall in der Sicherungsdatei. Sicherungen aus der Zeit vor mehreren Städten tragen keine
- * Stadt; der Export schreibt sie immer.
+ * Ein Vorfall in der Sicherungsdatei. Die Stadt ist beim Lesen optional: Fehlt sie, gilt
+ * `CITY_ID_OF_ENTRIES_WITHOUT_CITY`. Der Export schreibt sie immer.
  */
 export interface SerializedHistoryIncident extends Omit<HistoryIncident, 'cityId'> {
 	cityId?: string;
@@ -148,10 +149,12 @@ const isSerializedEntry = (value: unknown): value is SerializedHistoryEntry =>
 	Array.isArray(value.thumbnails) &&
 	value.thumbnails.every(isImageDataUrl);
 
-// Vor mehreren Städten ging jede Anzeige an die Bußgeldstelle Köln.
+// Jeder Vorfall im Speicher hat eine Stadt; fehlt sie in der Datei, gilt die Standardstadt.
 const deserializeEntry = ({ incident, ...entry }: SerializedHistoryEntry): HistoryEntry => ({
 	...entry,
-	...(incident ? { incident: { ...incident, cityId: incident.cityId ?? 'koeln' } } : {}),
+	...(incident
+		? { incident: { ...incident, cityId: incident.cityId ?? CITY_ID_OF_ENTRIES_WITHOUT_CITY } }
+		: {}),
 	thumbnails: entry.thumbnails.map(dataUrlToBlob)
 });
 

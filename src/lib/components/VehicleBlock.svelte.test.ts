@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { tick } from 'svelte';
 import { render } from 'vitest-browser-svelte';
-import { CITIES } from '#lib/config/cities.ts';
+import { CITIES, INCIDENT_TYPES } from '#lib/config/cities.ts';
 import {
 	buildEmailTemplateInput,
 	resolveVehicleIncidentTypes
@@ -97,7 +97,7 @@ const baseProps = () => ({
 	index: 0,
 	total: 1,
 	pool: [makePhoto('photo-1')] as PhotoEntry[],
-	incidentTypes: city.incidentTypes,
+	incidentTypes: INCIDENT_TYPES,
 	maxPhotos: 3,
 	profile,
 	recipientEmailFor: (cityId: string) => `buergeramt@${cityId}.example.org`,
@@ -692,8 +692,9 @@ describe('VehicleBlock', () => {
 		const expected = city.buildEmailBody(
 			buildEmailTemplateInput({
 				profile,
+				city: CITIES.koeln,
 				vehicle,
-				incidentTypes: resolveVehicleIncidentTypes(city, vehicle),
+				incidentTypes: resolveVehicleIncidentTypes(vehicle),
 				photoCount: vehicle.photoIds.length,
 				vehicleIndex: 1,
 				vehicleTotal: 1

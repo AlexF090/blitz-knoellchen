@@ -1,15 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { CITIES } from '#lib/config/cities.ts';
+import { INCIDENT_TYPES } from '#lib/config/cities.ts';
 import { ENDANGERED_PERSON_OPTIONS, IMPAIRMENT_OPTIONS } from '#lib/config/impactOptions.ts';
 import { buildFineHints } from './fineHints.ts';
 
 describe('buildFineHints', () => {
-	const hints = buildFineHints(CITIES.koeln.incidentTypes);
+	const hints = buildFineHints(INCIDENT_TYPES);
 
 	it('nennt für jeden Verstoß eine Spanne', () => {
-		expect(Object.keys(hints.incidentTypes)).toEqual(
-			CITIES.koeln.incidentTypes.map((type) => type.id)
-		);
+		expect(Object.keys(hints.incidentTypes)).toEqual(INCIDENT_TYPES.map((type) => type.id));
 		expect(hints.incidentTypes.gehweg).toBe('ca. 50–80 €');
 		expect(hints.incidentTypes.einfahrt).toBe('ca. 10–15 €');
 	});

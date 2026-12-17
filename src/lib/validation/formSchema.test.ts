@@ -473,7 +473,7 @@ describe('validateVehicle: timeMode', () => {
 		expect(errors.endTime).toBeUndefined();
 	});
 
-	it.each(['parkverbot', 'schwerbehindert', 'kreuzung'])(
+	it.each(['parkverbot', 'schwerbehindert', 'kreuzung-davor'])(
 		'verlangt bei „%s“ einen Parkverstoß statt eines Halteverstoßes',
 		(incidentTypeId) => {
 			const vehicle = makeVehicle({ incidentTypeIds: ['gehweg', incidentTypeId] }, []);
@@ -482,7 +482,7 @@ describe('validateVehicle: timeMode', () => {
 	);
 
 	it('nennt alle gewählten reinen Parkverstöße in der Meldung', () => {
-		const vehicle = makeVehicle({ incidentTypeIds: ['parkverbot', 'kreuzung'] }, []);
+		const vehicle = makeVehicle({ incidentTypeIds: ['parkverbot', 'kreuzung-davor'] }, []);
 		expect(validateVehicle(vehicle, []).timeMode).toBe(
 			'„Parken im Parkverbot“ und „Parken bis 5 m vor einer Kreuzung oder Einmündung“ sind nur als Parkverstoß anzeigbar: Bitte „Parkverstoß“ mit Zeitraum wählen.'
 		);

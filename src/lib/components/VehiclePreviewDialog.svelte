@@ -64,12 +64,12 @@
 			buildEmailTemplateInput({
 				profile,
 				vehicle,
-				incidentTypes: resolveVehicleIncidentTypes(city, vehicle),
+				incidentTypes: resolveVehicleIncidentTypes(vehicle),
 				photoCount: vehicle.photoIds.length,
 				vehicleIndex: index + 1,
 				vehicleTotal: total,
 				previousReports: vehicle.mentionPreviousReports ? previousReports : [],
-				legalDeclaration: city.legalDeclaration
+				city
 			})
 		);
 	});

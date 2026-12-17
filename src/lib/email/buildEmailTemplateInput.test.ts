@@ -1,4 +1,4 @@
-import type { IncidentType } from '#lib/config/cities.ts';
+import type { City, IncidentType } from '#lib/config/cities.ts';
 import type { ProfileFields, VehicleEntry } from '#lib/validation/formSchema.ts';
 import { CITIES } from '#lib/config/cities.ts';
 import { describe, expect, it } from 'vitest';
@@ -68,6 +68,7 @@ describe('buildEmailTemplateInput', () => {
 	it('mappt Profil- und Fahrzeugdaten in ein EmailTemplateInput', () => {
 		const input = buildEmailTemplateInput({
 			profile,
+			city: CITIES.koeln,
 			vehicle,
 			incidentTypes: [incidentTypes[0]],
 			photoCount: 1,
@@ -112,6 +113,7 @@ describe('buildEmailTemplateInput', () => {
 	it('normalisiert das Kennzeichen wie der Server, damit der Mailtext übereinstimmt', () => {
 		const input = buildEmailTemplateInput({
 			profile,
+			city: CITIES.koeln,
 			vehicle: { ...vehicle, licensePlate: 'k ab 1234' },
 			incidentTypes,
 			photoCount: 1,
@@ -125,6 +127,7 @@ describe('buildEmailTemplateInput', () => {
 	it('reicht vehicleIndex/vehicleTotal für mehrere Fahrzeuge durch', () => {
 		const input = buildEmailTemplateInput({
 			profile,
+			city: CITIES.koeln,
 			vehicle,
 			incidentTypes,
 			photoCount: 2,
@@ -149,6 +152,7 @@ describe('buildEmailTemplateInput Halte-/Parkwortlaut', () => {
 	const build = (timeMode: VehicleEntry['timeMode']) =>
 		buildEmailTemplateInput({
 			profile,
+			city: CITIES.koeln,
 			vehicle: { ...vehicle, timeMode },
 			incidentTypes: [sidewalk],
 			photoCount: 1,
@@ -179,6 +183,7 @@ describe('buildEmailTemplateInput Halte-/Parkwortlaut', () => {
 	it('nutzt das Formular-Label, wenn kein emailLabel gesetzt ist', () => {
 		const input = buildEmailTemplateInput({
 			profile,
+			city: CITIES.koeln,
 			vehicle,
 			incidentTypes: [incidentTypes[1]],
 			photoCount: 1,
@@ -193,6 +198,7 @@ describe('buildEmailTemplateInput TBNR', () => {
 	const build = (overrides: Partial<VehicleEntry>) =>
 		buildEmailTemplateInput({
 			profile,
+			city: CITIES.koeln,
 			vehicle: { ...vehicle, ...overrides },
 			incidentTypes: [incidentTypes[0]],
 			photoCount: 1,
@@ -221,6 +227,7 @@ describe('buildEmailTemplateInput Auswirkungen', () => {
 	it('löst Behinderungs- und Personen-ids zu E-Mail-Texten auf', () => {
 		const input = buildEmailTemplateInput({
 			profile,
+			city: CITIES.koeln,
 			vehicle: {
 				...vehicle,
 				impairmentIds: ['gehweg-blockiert', 'sicht-verdeckt', 'unbekannt'],
@@ -242,16 +249,41 @@ describe('buildEmailTemplateInput Auswirkungen', () => {
 });
 
 describe('resolveVehicleIncidentTypes', () => {
-	it('filtert die Verstoßarten der Stadt auf die am Fahrzeug ausgewählten IDs', () => {
-		const result = resolveVehicleIncidentTypes({ incidentTypes }, vehicle);
-		expect(result).toEqual([incidentTypes[0]]);
+	it('filtert die auswählbaren Verstoßarten auf die am Fahrzeug ausgewählten IDs', () => {
+		const result = resolveVehicleIncidentTypes({ ...vehicle, incidentTypeIds: ['gehweg'] });
+		expect(result.map((type) => type.id)).toEqual(['gehweg']);
 	});
 
 	it('liefert eine leere Liste, wenn keine Verstoßart ausgewählt ist', () => {
-		const result = resolveVehicleIncidentTypes(
-			{ incidentTypes },
-			{ ...vehicle, incidentTypeIds: [] }
-		);
-		expect(result).toEqual([]);
+		expect(resolveVehicleIncidentTypes({ ...vehicle, incidentTypeIds: [] })).toEqual([]);
+	});
+
+	it('übergeht veraltete und unbekannte ids', () => {
+		const result = resolveVehicleIncidentTypes({
+			...vehicle,
+			incidentTypeIds: ['kreuzung', 'fussgaengerueberweg', 'unbekannt', 'gehweg']
+		});
+		expect(result.map((type) => type.id)).toEqual(['gehweg']);
+	});
+});
+
+describe('buildEmailTemplateInput Belehrung', () => {
+	const build = (city: City) =>
+		buildEmailTemplateInput({
+			profile,
+			city,
+			vehicle,
+			incidentTypes,
+			photoCount: 1,
+			vehicleIndex: 1,
+			vehicleTotal: 1
+		});
+
+	it('übernimmt die Belehrung der Stadt', () => {
+		expect(build(CITIES.siegburg).legalDeclaration).toBe(CITIES.siegburg.legalDeclaration);
+	});
+
+	it('lässt die Belehrung weg, wenn die Stadt keine verlangt', () => {
+		expect(build(CITIES.koeln).legalDeclaration).toBeUndefined();
 	});
 });

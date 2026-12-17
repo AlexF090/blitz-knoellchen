@@ -478,6 +478,47 @@ describe('IncidentLocationFieldset Gültig-Zustand', () => {
 			await expect.element(citySelect()).not.toHaveAttribute('aria-describedby');
 		});
 
+		it('verwirft eine manuelle Wahl, wenn die neue PLZ in einer anderen Stadt liegt, und meldet den Wechsel', async () => {
+			const vehicle = makeVehicle('v-city-6', { locationPostcode: '53111', cityId: 'koeln' });
+			await render(IncidentLocationFieldset, { vehicle });
+
+			await userEvent.fill(page.getByLabelText('PLZ'), '53721');
+
+			expect(vehicle.cityId).toBeUndefined();
+			await expect.element(citySelect()).toHaveValue('');
+			const notice = page.getByRole('status').filter({
+				hasText: 'Bußgeldstelle wegen der PLZ auf Siegburg gewechselt.'
+			});
+			await expect.element(notice).toBeInTheDocument();
+			await expect
+				.element(citySelect())
+				.toHaveAttribute('aria-describedby', 'cityId-v-city-6-switched');
+		});
+
+		it('lässt die manuelle Wahl bei unvollständiger oder passender PLZ stehen', async () => {
+			const vehicle = makeVehicle('v-city-7', { locationPostcode: '53111', cityId: 'bonn' });
+			await render(IncidentLocationFieldset, { vehicle });
+
+			await userEvent.fill(page.getByLabelText('PLZ'), '537');
+			await userEvent.fill(page.getByLabelText('PLZ'), '53113');
+
+			expect(vehicle.cityId).toBe('bonn');
+			await expect.element(page.getByText('wegen der PLZ')).not.toBeInTheDocument();
+		});
+
+		it('erlaubt nach dem Wechsel wieder eine manuelle Wahl und nimmt den Hinweis zurück', async () => {
+			const vehicle = makeVehicle('v-city-8', { locationPostcode: '53111', cityId: 'koeln' });
+			await render(IncidentLocationFieldset, { vehicle });
+			await userEvent.fill(page.getByLabelText('PLZ'), '53721');
+			const notice = page.getByText('Bußgeldstelle wegen der PLZ auf Siegburg gewechselt.');
+			await expect.element(notice).toBeInTheDocument();
+
+			await userEvent.selectOptions(citySelect(), 'koeln');
+
+			expect(vehicle.cityId).toBe('koeln');
+			await expect.element(notice).not.toBeInTheDocument();
+		});
+
 		it('meldet eine unbekannte Bußgeldstelle nach dem Absende-Versuch', async () => {
 			const vehicle = makeVehicle('v-city-5', { locationPostcode: '53111', cityId: 'berlin' });
 			await render(IncidentLocationFieldset, {

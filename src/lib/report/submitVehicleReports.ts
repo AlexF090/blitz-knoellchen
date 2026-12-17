@@ -1,6 +1,5 @@
 import type { AppMode } from '#lib/appMode.svelte.ts';
 import type { City } from '#lib/config/cities.ts';
-import { resolveVehicleCity } from '#lib/config/resolveCity.ts';
 import { withAttachmentSpacing } from '#lib/email/attachmentSpacing.ts';
 import {
 	buildEmailTemplateInput,
@@ -11,6 +10,7 @@ import { buildHistoryEntry } from '#lib/history/buildHistoryEntry.ts';
 import type { HistoryEntry } from '#lib/history/db.ts';
 import type { PhotoEntry, ReportFormData, VehicleEntry } from '#lib/validation/formSchema.ts';
 import { normalizeLicensePlate } from '#lib/validation/formSchema.ts';
+import { resolveVehicleRecipient } from './resolveVehicleRecipient';
 import { buildSendFormData } from './sendFormData';
 import type { VehicleSendResult } from './sendResults';
 
@@ -70,7 +70,7 @@ const buildStoredEmail = ({
 				vehicleIndex,
 				vehicleTotal: form.vehicles.length,
 				previousReports: sanitizePreviousReports(previousReports),
-				legalDeclaration: city.legalDeclaration
+				city
 			})
 		);
 	} catch (error) {
@@ -103,13 +103,17 @@ export const submitVehicleReports = async ({
 	for (const [index, vehicle] of form.vehicles.entries()) {
 		// Die Validierung lässt kein Fahrzeug ohne zuständige Stadt durch; falls doch, wird es nicht
 		// gesendet statt an eine falsche Bußgeldstelle.
-		const city = resolveVehicleCity(vehicle);
-		const recipientEmail = city ? recipientEmailFor(city.id) : null;
+		const { city, email: recipientEmail } = resolveVehicleRecipient(vehicle, recipientEmailFor);
 		if (!city || !recipientEmail) {
+			const skipReason = city
+				? `Für die Bußgeldstelle ${city.label} ist kein Empfänger hinterlegt.`
+				: 'Zur Tatort-PLZ gibt es keine zuständige Bußgeldstelle.';
+			console.error('Fahrzeug wird nicht gesendet', { vehicleId: vehicle.id, skipReason });
 			results.push({
 				vehicleId: vehicle.id,
 				licensePlate: normalizeLicensePlate(vehicle.licensePlate, vehicle.licensePlateCountry),
-				ok: false
+				ok: false,
+				skipReason
 			});
 			continue;
 		}
@@ -156,7 +160,7 @@ export const submitVehicleReports = async ({
 		// Die E-Mail ist bereits raus: Ein Fehler beim Schreiben der Historie darf den Versand nicht
 		// als gescheitert erscheinen lassen, sonst verschickt ein erneuter Klick die Anzeige doppelt.
 		try {
-			const incidentTypes = resolveVehicleIncidentTypes(city, vehicle);
+			const incidentTypes = resolveVehicleIncidentTypes(vehicle);
 			const { subject, body } = buildStoredEmail({
 				city,
 				form,

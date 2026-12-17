@@ -1,4 +1,5 @@
 import type { AppMode } from '#lib/appMode.svelte.ts';
+import { findOwnValue } from './findOwnValue.ts';
 
 /** Empfänger einer Stadt je Modus. */
 export interface RecipientEmailPair {
@@ -14,4 +15,4 @@ export const findRecipientEmail = (
 	recipientEmails: RecipientEmails,
 	cityId: string,
 	mode: AppMode
-): string | null => (Object.hasOwn(recipientEmails, cityId) ? recipientEmails[cityId][mode] : null);
+): string | null => findOwnValue(recipientEmails, cityId)?.[mode] ?? null;

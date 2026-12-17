@@ -77,7 +77,7 @@ export interface GeoRectangle {
 	north: number;
 }
 
-/** Stadtspezifische Konfiguration: Zuständigkeitsgebiet, Verstoßarten und E-Mail-Vorlage. */
+/** Stadtspezifische Konfiguration: Zuständigkeitsgebiet, E-Mail-Vorlage und Belehrung. */
 export interface City {
 	id: string;
 	label: string;
@@ -85,7 +85,6 @@ export interface City {
 	postcodes: ReadonlySet<string>;
 	/** Umriss des Stadtgebiets für die Adresssuche. */
 	autocompleteRectangle: GeoRectangle;
-	incidentTypes: IncidentType[];
 	buildEmailBody: (input: EmailTemplateInput) => { subject: string; body: string };
 	/**
 	 * Belehrung, die der Melder vor dem Absenden ausdrücklich bestätigt und die in der E-Mail
@@ -100,9 +99,12 @@ export interface City {
 // Dauer steht in der Anzeige, die Behörde ordnet die Stufe selbst zu.
 // Wo der Katalog für denselben Ort zwei Tatbestandsfamilien kennt (beschilderter oder
 // unbeschilderter Radweg, auf oder vor dem Fußgängerüberweg), gibt es je Familie eine eigene
-// Verstoßart, damit die TBNR in der Anzeige stimmt. Bestehende ids behalten ihre Bedeutung, weil
-// Entwürfe und Historie sie speichern.
-/** Verstoßarten aller Städte; StVO und Bußgeldkatalog gelten bundesweit. */
+// Verstoßart, damit die TBNR in der Anzeige stimmt. Eine id behält ihre Bedeutung, weil Entwürfe
+// und Historie sie speichern; eine präzisere Fassung bekommt eine neue id.
+/**
+ * Die auswählbaren Verstoßarten, für alle Städte gleich: StVO und Bußgeldkatalog gelten
+ * bundesweit.
+ */
 export const INCIDENT_TYPES: IncidentType[] = [
 	{
 		id: 'halteverbot',
@@ -245,7 +247,7 @@ export const INCIDENT_TYPES: IncidentType[] = [
 		}
 	},
 	{
-		id: 'radweg',
+		id: 'radweg-beschildert',
 		label: 'Halten/Parken auf dem Radweg (beschildert)',
 		emailLabel: '{noun} auf dem Radweg',
 		description: 'Das Fahrzeug {verb} auf dem Radweg und behinderte den Radverkehr.',
@@ -287,7 +289,7 @@ export const INCIDENT_TYPES: IncidentType[] = [
 		}
 	},
 	{
-		id: 'fussgaengerueberweg',
+		id: 'fussgaengerueberweg-auf',
 		label: 'Halten/Parken auf einem Fußgängerüberweg',
 		emailLabel: '{noun} auf einem Fußgängerüberweg',
 		description: 'Das Fahrzeug {verb} auf einem Fußgängerüberweg.',
@@ -323,7 +325,7 @@ export const INCIDENT_TYPES: IncidentType[] = [
 		}
 	},
 	{
-		id: 'kreuzung',
+		id: 'kreuzung-davor',
 		label: 'Parken bis 5 m vor einer Kreuzung oder Einmündung',
 		parkingOnly: true,
 		description:
@@ -412,10 +414,6 @@ export const INCIDENT_TYPES: IncidentType[] = [
 	}
 ];
 
-/** Alle unterstützten Städte, nachschlagbar per `city.id`. */
-// Bewusst ohne recipientEmail: diese Datei wird auch clientseitig importiert (das Formular
-// braucht incidentTypes/label), $app/env/private ist dort verboten — der Empfänger lebt
-// darum in cities.server.ts.
 const parsePostcodes = (list: string): ReadonlySet<string> => new Set(list.trim().split(/\s+/));
 
 // PLZ-Listen: OpenPLZ API (openplzapi.org, Ortsname der PLZ), Stand Dezember 2026. Bewusst
@@ -423,7 +421,13 @@ const parsePostcodes = (list: string): ReadonlySet<string> => new Set(list.trim(
 // Frechen, Brühl oder Sankt Augustin enthalten. Nicht aufgenommen sind 51373 (Leverkusen) und
 // 51467 (Bergisch Gladbach), die nur ein bis zwei Kölner Straßen umfassen: Für diese Ränder gibt
 // es die manuelle Auswahl der Bußgeldstelle. Rechtecke: Verwaltungsgrenzen laut Nominatim.
-export const CITIES: Record<string, City> = {
+/**
+ * Alle unterstützten Städte, nachschlagbar per `city.id`.
+ */
+// Bewusst ohne recipientEmail: diese Datei wird auch clientseitig importiert (das Formular
+// braucht incidentTypes/label), $app/env/private ist dort verboten — der Empfänger lebt
+// darum in cities.server.ts.
+export const CITIES = {
 	koeln: {
 		id: 'koeln',
 		label: 'Köln',
@@ -434,7 +438,6 @@ export const CITIES: Record<string, City> = {
 			51069 51103 51105 51107 51109 51143 51145 51147 51149
 		`),
 		autocompleteRectangle: { west: 6.7725, south: 50.8304, east: 7.162, north: 51.085 },
-		incidentTypes: INCIDENT_TYPES,
 		buildEmailBody
 	},
 	bonn: {
@@ -445,7 +448,6 @@ export const CITIES: Record<string, City> = {
 			53177 53179 53225 53227 53229
 		`),
 		autocompleteRectangle: { west: 7.0225, south: 50.6327, east: 7.2107, north: 50.7744 },
-		incidentTypes: INCIDENT_TYPES,
 		buildEmailBody
 	},
 	siegburg: {
@@ -453,14 +455,70 @@ export const CITIES: Record<string, City> = {
 		label: 'Siegburg',
 		postcodes: parsePostcodes('53721'),
 		autocompleteRectangle: { west: 7.1742, south: 50.7798, east: 7.3105, north: 50.828 },
-		incidentTypes: INCIDENT_TYPES,
 		buildEmailBody,
 		// Sinngemäß nach dem Formular „Fremdanzeige“ der Stadt Siegburg (Stand 2026-12-16), das eine
 		// Belehrung über die Kostenfolge und die Bestätigung der Angaben verlangt.
 		legalDeclaration:
 			'Ich wurde darüber belehrt, dass mir nach § 105 Abs. 1 OWiG in Verbindung mit § 469 StPO die Kosten des Verfahrens und die notwendigen Auslagen der Betroffenen auferlegt werden können, wenn ich vorsätzlich oder leichtfertig eine unwahre Anzeige erstatte. Ich bestätige ausdrücklich, dass meine Angaben wahr sind, und bin bereit, sie im Fall einer Hauptverhandlung als Zeugin oder Zeuge zu bestätigen.'
 	}
+} satisfies Record<string, City>;
+
+/** Die ids aller unterstützten Städte. */
+export type CityId = keyof typeof CITIES;
+
+/**
+ * Stadt, die Historie-Einträge und Sicherungsdateien ohne gespeicherte Stadt erhalten, damit
+ * jeder Vorfall im Speicher eine Stadt hat.
+ */
+export const CITY_ID_OF_ENTRIES_WITHOUT_CITY: CityId = 'koeln';
+
+const findIncidentType = (id: string): IncidentType => {
+	const type = INCIDENT_TYPES.find((candidate) => candidate.id === id);
+	if (!type) throw new Error(`Unbekannte Verstoßart ${id}`);
+	return type;
 };
+
+/**
+ * Verstoßarten mit gröberer Bedeutung, die nicht auswählbar sind. Entwürfe und Historie
+ * speichern ihre ids weiter und zeigen Label, Beschreibung und Bußgeld-Schätzung unverändert an.
+ * Die Regelsätze samt TBNR stammen vom nächstliegenden Nachfolger, damit der Typ vollständig
+ * ist; eine Anzeige mit einer veralteten id geht nicht hinaus, weil sie keiner einzelnen
+ * Tatbestandsfamilie zuzuordnen ist.
+ */
+export const LEGACY_INCIDENT_TYPES: IncidentType[] = [
+	{
+		id: 'fussgaengerueberweg',
+		label: 'Halten/Parken auf oder vor einem Fußgängerüberweg (Mindestabstand 5 m)',
+		emailLabel: '{noun} auf oder vor einem Fußgängerüberweg',
+		description: 'Das Fahrzeug {verb} auf einem Fußgängerüberweg oder weniger als 5 m davor.',
+		fines: findIncidentType('fussgaengerueberweg-auf').fines
+	},
+	{
+		id: 'radweg',
+		label: 'Halten/Parken auf dem Radweg',
+		emailLabel: '{noun} auf dem Radweg',
+		description: 'Das Fahrzeug {verb} auf dem Radweg und behinderte den Radverkehr.',
+		fines: findIncidentType('radweg-beschildert').fines
+	},
+	{
+		id: 'kreuzung',
+		label: 'Parken im Kreuzungsbereich',
+		parkingOnly: true,
+		description:
+			'Das Fahrzeug parkte im Kreuzungsbereich und beeinträchtigte die Sicht bzw. den Verkehrsfluss.',
+		fines: findIncidentType('kreuzung-davor').fines
+	}
+];
+
+/** Alle Verstoßarten, die Entwürfe und Historie auflösen können: auswählbare und veraltete. */
+export const KNOWN_INCIDENT_TYPES: IncidentType[] = [...INCIDENT_TYPES, ...LEGACY_INCIDENT_TYPES];
+
+/**
+ * Entfernt veraltete Verstoßart-ids aus einem gespeicherten Entwurf. Sie sind nicht
+ * auswählbar und ließen sich im Formular weder erkennen noch abwählen; der Melder wählt neu.
+ */
+export const withoutLegacyIncidentTypeIds = (incidentTypeIds: string[]): string[] =>
+	incidentTypeIds.filter((id) => !LEGACY_INCIDENT_TYPES.some((type) => type.id === id));
 
 /** Liefert die gewählten Verstoßarten, bei denen nur das Parken verboten ist. */
 export const findParkingOnlyIncidentTypes = (incidentTypeIds: string[]): IncidentType[] =>

@@ -1,5 +1,6 @@
 import { joinGermanList } from '#lib/format/joinGermanList.ts';
 import { CITIES, type City } from './cities.ts';
+import { findOwnValue } from './findOwnValue.ts';
 
 /** Was die Stadt eines Fahrzeugs bestimmt: Tatort-PLZ und eine optionale manuelle Auswahl. */
 export interface CityResolutionFields {
@@ -15,8 +16,7 @@ export const findCityByPostcode = (postcode: string): City | null => {
 };
 
 /** Liefert die Stadt per id, oder `null`, wenn es sie nicht gibt. */
-export const findCityById = (cityId: string): City | null =>
-	Object.hasOwn(CITIES, cityId) ? CITIES[cityId] : null;
+export const findCityById = (cityId: string): City | null => findOwnValue<City>(CITIES, cityId);
 
 /**
  * Bestimmt die Stadt, an deren Bußgeldstelle die Anzeige eines Fahrzeugs geht. Eine manuelle

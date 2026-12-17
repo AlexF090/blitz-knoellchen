@@ -4,7 +4,7 @@
 	 * und Verstöße. Zugeklappt zeigt sie nur noch die Zusammenfassung.
 	 */
 	import type { IncidentType } from '#lib/config/cities.ts';
-	import { resolveVehicleCity } from '#lib/config/resolveCity.ts';
+	import { resolveVehicleRecipient } from '#lib/report/resolveVehicleRecipient.ts';
 	import {
 		ENDANGERED_PERSON_OPTIONS,
 		ENDANGERMENT_NOTICE,
@@ -120,8 +120,9 @@
 	}: Props = $props();
 
 	/** Stadt, an deren Bußgeldstelle die Anzeige geht; `null` außerhalb aller Städte. */
-	const city = $derived(resolveVehicleCity(vehicle));
-	const recipientEmail = $derived(city ? recipientEmailFor(city.id) : null);
+	const recipient = $derived(resolveVehicleRecipient(vehicle, recipientEmailFor));
+	const city = $derived(recipient.city);
+	const recipientEmail = $derived(recipient.email);
 
 	provideSubmitAttempt({
 		get attempted() {

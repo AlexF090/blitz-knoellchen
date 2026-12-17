@@ -1,17 +1,22 @@
 import { describe, expect, it } from 'vitest';
 import { buildEmailBody } from '#lib/email/buildEmailBody.ts';
-import { CITIES, INCIDENT_TYPES, findParkingOnlyIncidentTypes } from './cities';
+import {
+	CITIES,
+	INCIDENT_TYPES,
+	KNOWN_INCIDENT_TYPES,
+	LEGACY_INCIDENT_TYPES,
+	findParkingOnlyIncidentTypes,
+	withoutLegacyIncidentTypeIds
+} from './cities';
 
 describe('CITIES', () => {
-	it('hat für jede Stadt eindeutige incidentTypes-IDs', () => {
-		for (const city of Object.values(CITIES)) {
-			const ids = city.incidentTypes.map((type) => type.id);
-			expect(new Set(ids).size).toBe(ids.length);
-		}
+	it('hat eindeutige Verstoßart-IDs über auswählbare und veraltete Verstoßarten', () => {
+		const ids = KNOWN_INCIDENT_TYPES.map((type) => type.id);
+		expect(new Set(ids).size).toBe(ids.length);
 	});
 
 	it('zeigt die häufigsten Verstöße zuerst', () => {
-		expect(CITIES.koeln.incidentTypes.slice(0, 4).map((type) => type.id)).toEqual([
+		expect(INCIDENT_TYPES.slice(0, 4).map((type) => type.id)).toEqual([
 			'halteverbot',
 			'parkverbot',
 			'gehweg',
@@ -24,16 +29,14 @@ describe('CITIES', () => {
 	});
 
 	it('definiert für jede Verstoßart ein Label und eine Beschreibung', () => {
-		for (const type of CITIES.koeln.incidentTypes) {
+		for (const type of INCIDENT_TYPES) {
 			expect(type.label.length).toBeGreaterThan(0);
 			expect(type.description.length).toBeGreaterThan(0);
 		}
 	});
 
 	it('formuliert Halteverbots-Verstöße passend zum Halte- oder Parkverstoß', () => {
-		const haltingBanTypes = CITIES.koeln.incidentTypes.filter((type) =>
-			type.label.startsWith('Halten/Parken')
-		);
+		const haltingBanTypes = INCIDENT_TYPES.filter((type) => type.label.startsWith('Halten/Parken'));
 		expect(haltingBanTypes.map((type) => type.id)).toEqual([
 			'halteverbot',
 			'gehweg',
@@ -41,9 +44,9 @@ describe('CITIES', () => {
 			'zweite-reihe',
 			'feuerwehrzufahrt',
 			'feuerwehrzufahrt-halteverbot',
-			'radweg',
+			'radweg-beschildert',
 			'radweg-unbeschildert',
-			'fussgaengerueberweg',
+			'fussgaengerueberweg-auf',
 			'fussgaengerueberweg-davor',
 			'sorgfalt-behinderung'
 		]);
@@ -55,7 +58,7 @@ describe('CITIES', () => {
 
 	it('verwendet in Verstoßarten nur bekannte Platzhalter', () => {
 		const knownPlaceholders = ['{verb}', '{noun}'];
-		for (const type of CITIES.koeln.incidentTypes) {
+		for (const type of INCIDENT_TYPES) {
 			const texts = [type.label, type.emailLabel ?? '', type.description];
 			for (const placeholder of texts.flatMap((text) => text.match(/\{[^}]*\}/g) ?? [])) {
 				expect(knownPlaceholders).toContain(placeholder);
@@ -64,20 +67,18 @@ describe('CITIES', () => {
 	});
 
 	it('markiert genau die Verstoßarten ohne Halteverbot als reine Parkverstöße', () => {
-		const parkingOnlyIds = CITIES.koeln.incidentTypes
-			.filter((type) => type.parkingOnly)
-			.map((type) => type.id);
+		const parkingOnlyIds = INCIDENT_TYPES.filter((type) => type.parkingOnly).map((type) => type.id);
 		expect(parkingOnlyIds).toEqual([
 			'parkverbot',
 			'schwerbehindert',
-			'kreuzung',
+			'kreuzung-davor',
 			'kreuzung-hinter',
 			'einfahrt',
 			'bewohnerparken',
 			'parkscheibe',
 			'parkflaechenmarkierung'
 		]);
-		for (const type of CITIES.koeln.incidentTypes.filter((type) => type.parkingOnly)) {
+		for (const type of INCIDENT_TYPES.filter((type) => type.parkingOnly)) {
 			expect(type.description).toContain('parkte');
 			expect(type.description).not.toContain('{verb}');
 		}
@@ -90,12 +91,6 @@ describe('INCIDENT_TYPES', () => {
 			.filter((schedule) => schedule !== undefined)
 			.map((schedule) => ({ id: type.id, schedule }))
 	);
-
-	it('gilt für jede Stadt gleich', () => {
-		for (const city of Object.values(CITIES)) {
-			expect(city.incidentTypes).toBe(INCIDENT_TYPES);
-		}
-	});
 
 	it('hat für jede Stufe mit Betrag eine sechsstellige TBNR und umgekehrt', () => {
 		for (const { id, schedule } of schedules) {
@@ -115,13 +110,49 @@ describe('INCIDENT_TYPES', () => {
 	});
 });
 
+describe('LEGACY_INCIDENT_TYPES', () => {
+	it('trägt die gröbere Bedeutung von kreuzung, fussgaengerueberweg und radweg', () => {
+		const label = (id: string) => LEGACY_INCIDENT_TYPES.find((type) => type.id === id)?.label;
+		expect(label('kreuzung')).toBe('Parken im Kreuzungsbereich');
+		expect(label('fussgaengerueberweg')).toBe(
+			'Halten/Parken auf oder vor einem Fußgängerüberweg (Mindestabstand 5 m)'
+		);
+		expect(label('radweg')).toBe('Halten/Parken auf dem Radweg');
+	});
+
+	it('ist nicht auswählbar, aber über KNOWN_INCIDENT_TYPES auflösbar', () => {
+		for (const legacy of LEGACY_INCIDENT_TYPES) {
+			expect(
+				INCIDENT_TYPES.some((type) => type.id === legacy.id),
+				legacy.id
+			).toBe(false);
+			expect(KNOWN_INCIDENT_TYPES).toContain(legacy);
+		}
+	});
+
+	it('führt die präzisen Nachfolger unter neuen ids', () => {
+		const ids = INCIDENT_TYPES.map((type) => type.id);
+		expect(ids).toEqual(
+			expect.arrayContaining(['kreuzung-davor', 'fussgaengerueberweg-auf', 'radweg-beschildert'])
+		);
+	});
+});
+
+describe('withoutLegacyIncidentTypeIds', () => {
+	it('entfernt nur veraltete ids und behält Reihenfolge und unbekannte ids', () => {
+		expect(
+			withoutLegacyIncidentTypeIds(['kreuzung', 'gehweg', 'radweg', 'kreuzung-davor'])
+		).toEqual(['gehweg', 'kreuzung-davor']);
+	});
+});
+
 describe('findParkingOnlyIncidentTypes', () => {
 	it('liefert nur die gewählten reinen Parkverstöße', () => {
 		expect(
-			findParkingOnlyIncidentTypes(['gehweg', 'einfahrt', 'kreuzung', 'parkverbot']).map(
+			findParkingOnlyIncidentTypes(['gehweg', 'einfahrt', 'kreuzung-davor', 'parkverbot']).map(
 				(type) => type.id
 			)
-		).toEqual(['parkverbot', 'kreuzung', 'einfahrt']);
+		).toEqual(['parkverbot', 'kreuzung-davor', 'einfahrt']);
 	});
 
 	it('liefert eine leere Liste ohne reine Parkverstöße oder bei unbekannten ids', () => {

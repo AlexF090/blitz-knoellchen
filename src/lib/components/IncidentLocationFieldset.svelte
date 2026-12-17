@@ -6,6 +6,7 @@
 	 */
 	import { Camera, ChevronDown } from '@lucide/svelte';
 	import { CITIES } from '#lib/config/cities.ts';
+	import { describeCitySelect, describeCitySwitchForPostcode } from '#lib/config/citySelection.ts';
 	import { describeCityOverrideMismatch, findCityByPostcode } from '#lib/config/resolveCity.ts';
 	import { applyAddressSuggestion } from '#lib/geocode/applyAddressSuggestion.ts';
 	import { triggerHaptic } from '#lib/haptics/vibrate.ts';
@@ -96,18 +97,25 @@
 	const postcodeCity = $derived(findCityByPostcode(vehicle.locationPostcode));
 	const cityOverrideMismatch = $derived(describeCityOverrideMismatch(vehicle));
 
-	// Fehler und Hinweis können gleichzeitig stehen; der Screenreader liest beide vor.
-	const describeCitySelect = (shownError: string | undefined) =>
-		[
-			shownError ? `cityId-${vehicle.id}-error` : '',
-			cityOverrideMismatch ? `cityId-${vehicle.id}-hint` : ''
-		]
-			.filter(Boolean)
-			.join(' ') || undefined;
+	// Hinweis auf den Wechsel zur Stadt der PLZ; er bleibt stehen, bis der Melder die Auswahl selbst
+	// ändert oder eine weitere PLZ-Änderung keinen Wechsel mehr auslöst.
+	let citySwitchNotice = $state<string | null>(null);
+	let previousPostcode = vehicle.locationPostcode;
+
+	// Die PLZ ändert sich per Eingabe, Adressvorschlag oder Foto-Standort; ein Effekt am Wert deckt
+	// alle Wege ab. Eine manuelle Wahl, die nicht zur neuen PLZ passt, gilt als überholt.
+	$effect(() => {
+		const postcode = vehicle.locationPostcode;
+		if (postcode === previousPostcode) return;
+		previousPostcode = postcode;
+		citySwitchNotice = describeCitySwitchForPostcode(vehicle);
+		if (citySwitchNotice) vehicle.cityId = undefined;
+	});
 
 	/** Leere Auswahl heißt „automatisch“: Dann gilt die Stadt der PLZ, und `cityId` fehlt. */
 	const selectCity = (cityId: string) => {
 		vehicle.cityId = cityId === '' ? undefined : cityId;
+		citySwitchNotice = null;
 	};
 
 	/** Schaltet zwischen Zeitraum (Parkverstoß) und Einzelzeitpunkt (Halteverstoß) um. */
@@ -269,7 +277,11 @@
 					name="cityId-{vehicle.id}"
 					value={vehicle.cityId ?? ''}
 					aria-invalid={Boolean(context.shownError)}
-					aria-describedby={describeCitySelect(context.shownError)}
+					aria-describedby={describeCitySelect(vehicle.id, {
+						hasError: Boolean(context.shownError),
+						hasMismatchHint: Boolean(cityOverrideMismatch),
+						hasSwitchNotice: Boolean(citySwitchNotice)
+					})}
 					onfocus={context.onfocus}
 					onblur={context.onblur}
 					onchange={(event) => {
@@ -300,6 +312,13 @@
 			class="mt-1.5 text-base font-medium text-warning-fg"
 		>
 			{cityOverrideMismatch}
+		</p>{/if}
+	{#if citySwitchNotice}<p
+			id="cityId-{vehicle.id}-switched"
+			role="status"
+			class="mt-1.5 text-base font-medium text-warning-fg"
+		>
+			{citySwitchNotice}
 		</p>{/if}
 
 	{#snippet summary()}

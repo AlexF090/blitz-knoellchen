@@ -1,6 +1,5 @@
 import type { PhotoEntry, VehicleEntry } from '#lib/validation/formSchema.ts';
 import { ENDANGERED_PERSON_OPTIONS, IMPAIRMENT_OPTIONS } from '#lib/config/impactOptions.ts';
-import { findCityById } from '#lib/config/resolveCity.ts';
 import type { DraftUiState, LoadedDraft } from './db';
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -27,7 +26,8 @@ const isValidVehicle = (value: unknown): value is VehicleEntry => {
 		(value.timeMode === 'halteverstoss' || value.timeMode === 'parkverstoss') &&
 		typeof value.locationStreet === 'string' &&
 		typeof value.locationPostcode === 'string' &&
-		typeof value.locationCity === 'string'
+		typeof value.locationCity === 'string' &&
+		(value.cityId === undefined || typeof value.cityId === 'string')
 	);
 };
 
@@ -104,10 +104,8 @@ export const parseStoredDraft = (
 	if (!Array.isArray(photos) || !photos.every(isValidPhoto)) return undefined;
 	if (now - savedAt > maxAgeMs) return undefined;
 
-	const normalizedVehicles = vehicles.map(({ cityId, ...vehicle }) => ({
+	const normalizedVehicles = vehicles.map((vehicle) => ({
 		...vehicle,
-		// Eine nicht (mehr) bekannte Stadt fällt auf die Automatik über die PLZ zurück.
-		...(typeof cityId === 'string' && findCityById(cityId) ? { cityId } : {}),
 		impairmentIds: knownIds(vehicle.impairmentIds, IMPAIRMENT_OPTIONS),
 		endangeredPersonIds: knownIds(vehicle.endangeredPersonIds, ENDANGERED_PERSON_OPTIONS),
 		endangeredPersonsNote:

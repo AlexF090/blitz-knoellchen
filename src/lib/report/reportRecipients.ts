@@ -1,4 +1,5 @@
-import { resolveVehicleCity, type CityResolutionFields } from '#lib/config/resolveCity.ts';
+import type { CityResolutionFields } from '#lib/config/resolveCity.ts';
+import { resolveVehicleRecipient } from './resolveVehicleRecipient.ts';
 
 /** Eine Empfänger-Adresse und die Städte, deren Anzeigen an sie gehen. */
 export interface ReportRecipient {
@@ -17,8 +18,7 @@ export const listReportRecipients = (
 ): ReportRecipient[] => {
 	const recipients = new Map<string, ReportRecipient>();
 	for (const vehicle of vehicles) {
-		const city = resolveVehicleCity(vehicle);
-		const email = city ? recipientEmailFor(city.id) : null;
+		const { city, email } = resolveVehicleRecipient(vehicle, recipientEmailFor);
 		if (!city || !email) continue;
 		const recipient = recipients.get(email) ?? { email, cityLabels: [] };
 		if (!recipient.cityLabels.includes(city.label)) recipient.cityLabels.push(city.label);
