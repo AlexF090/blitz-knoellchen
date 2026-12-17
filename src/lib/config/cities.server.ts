@@ -1,16 +1,25 @@
-import { RECIPIENT_EMAIL_DEMO, RECIPIENT_EMAIL_LIVE } from '$app/env/private';
+import {
+	RECIPIENT_EMAIL_DEMO,
+	RECIPIENT_EMAIL_LIVE_BONN,
+	RECIPIENT_EMAIL_LIVE_KOELN,
+	RECIPIENT_EMAIL_LIVE_SIEGBURG
+} from '$app/env/private';
 import type { AppMode } from '#lib/appMode.svelte.ts';
 
 export type { AppMode };
 
 // Getrennt von cities.ts, weil $app/env/private niemals von clientseitigem Code importiert
-// werden darf (SvelteKit lehnt das beim Build ab). Ein zweiter Städte-Eintrag würde hier zwei
-// weitere env-gestützte Zeilen bekommen.
+// werden darf (SvelteKit lehnt das beim Build ab). Im Demo-Modus gehen alle Städte an dieselbe
+// Test-Adresse.
 const DEMO_RECIPIENT_EMAILS: Record<string, string> = {
-	koeln: RECIPIENT_EMAIL_DEMO
+	koeln: RECIPIENT_EMAIL_DEMO,
+	bonn: RECIPIENT_EMAIL_DEMO,
+	siegburg: RECIPIENT_EMAIL_DEMO
 };
 const LIVE_RECIPIENT_EMAILS: Record<string, string> = {
-	koeln: RECIPIENT_EMAIL_LIVE
+	koeln: RECIPIENT_EMAIL_LIVE_KOELN,
+	bonn: RECIPIENT_EMAIL_LIVE_BONN,
+	siegburg: RECIPIENT_EMAIL_LIVE_SIEGBURG
 };
 
 /**
@@ -19,7 +28,7 @@ const LIVE_RECIPIENT_EMAILS: Record<string, string> = {
  */
 export const getRecipientEmail = (cityId: string, mode: AppMode): string => {
 	const table = mode === 'live' ? LIVE_RECIPIENT_EMAILS : DEMO_RECIPIENT_EMAILS;
-	const email = table[cityId];
+	const email = Object.hasOwn(table, cityId) ? table[cityId] : undefined;
 	if (!email) throw new Error(`Keine ${mode}-Empfänger-E-Mail für Stadt "${cityId}" konfiguriert.`);
 	return email;
 };

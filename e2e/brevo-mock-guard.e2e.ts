@@ -27,7 +27,9 @@ test('Brevo-Mock lehnt echte Behördenadressen ab', async () => {
 test('Brevo-Mock nimmt die Platzhalter-Empfänger an', async () => {
 	for (const recipient of [
 		TEST_ENVIRONMENT.RECIPIENT_EMAIL_DEMO,
-		TEST_ENVIRONMENT.RECIPIENT_EMAIL_LIVE
+		TEST_ENVIRONMENT.RECIPIENT_EMAIL_LIVE_KOELN,
+		TEST_ENVIRONMENT.RECIPIENT_EMAIL_LIVE_BONN,
+		TEST_ENVIRONMENT.RECIPIENT_EMAIL_LIVE_SIEGBURG
 	]) {
 		const response = await sendToMock(recipient);
 		expect(response.status, recipient).toBe(201);

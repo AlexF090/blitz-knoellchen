@@ -130,8 +130,10 @@ in `.gitignore` und darf nie committet werden.
    (Gmail, GMX, iCloud …) funktioniert nicht: ohne eigenen DNS-Zugriff scheitert die
    DMARC-Alignment-Prüfung bei strengen Empfängern. Begründung im ADR „E-Mail-Versand über Brevo"
    in [`docs/architektur.md`](./docs/architektur.md).
-3. `RECIPIENT_EMAIL_DEMO` auf eine eigene Test-Adresse setzen, `RECIPIENT_EMAIL_LIVE` auf die
-   tatsächliche Adresse der Bußgeldstelle (`bussgeldstelle@stadt-koeln.de`).
+3. `RECIPIENT_EMAIL_DEMO` auf eine eigene Test-Adresse setzen, die drei Live-Variablen auf die
+   Adressen der Bußgeldstellen: `RECIPIENT_EMAIL_LIVE_KOELN` (`bussgeldstelle@stadt-koeln.de`),
+   `RECIPIENT_EMAIL_LIVE_BONN` (`stvo@bonn.de`), `RECIPIENT_EMAIL_LIVE_SIEGBURG`
+   (`fremdanzeigen@siegburg.de`).
 
 ### Geoapify einrichten
 
@@ -190,13 +192,15 @@ Bindings (Rate-Limits) und Custom Domain stehen in `wrangler.jsonc`.
 
 ## Umgebungsvariablen
 
-| Variable               | Zweck                                                           |
-| ---------------------- | --------------------------------------------------------------- |
-| `BREVO_API_KEY`        | API-Key für den E-Mail-Versand über Brevo                       |
-| `EMAIL_FROM`           | Feste Absenderadresse (in Brevo authentifizierte eigene Domain) |
-| `RECIPIENT_EMAIL_DEMO` | Empfänger im Demo-Modus (eigene Test-Adresse)                   |
-| `RECIPIENT_EMAIL_LIVE` | Empfänger im Live-Modus (Bußgeldstelle Köln)                    |
-| `GEOAPIFY_API_KEY`     | API-Key für Reverse-Geocoding und Adress-Autocomplete           |
+| Variable                        | Zweck                                                           |
+| ------------------------------- | --------------------------------------------------------------- |
+| `BREVO_API_KEY`                 | API-Key für den E-Mail-Versand über Brevo                       |
+| `EMAIL_FROM`                    | Feste Absenderadresse (in Brevo authentifizierte eigene Domain) |
+| `RECIPIENT_EMAIL_DEMO`          | Empfänger im Demo-Modus (eigene Test-Adresse)                   |
+| `RECIPIENT_EMAIL_LIVE_KOELN`    | Empfänger im Live-Modus (Bußgeldstelle Köln)                    |
+| `RECIPIENT_EMAIL_LIVE_BONN`     | Empfänger im Live-Modus (Bußgeldstelle Bonn)                    |
+| `RECIPIENT_EMAIL_LIVE_SIEGBURG` | Empfänger im Live-Modus (Ordnungsamt Siegburg)                  |
+| `GEOAPIFY_API_KEY`              | API-Key für Reverse-Geocoding und Adress-Autocomplete           |
 
 ## Installation auf dem Smartphone
 

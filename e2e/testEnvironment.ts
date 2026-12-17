@@ -8,7 +8,9 @@
  */
 export const TEST_ENVIRONMENT = {
 	RECIPIENT_EMAIL_DEMO: 'demo-empfaenger@example.org',
-	RECIPIENT_EMAIL_LIVE: 'bussgeldstelle@example.org',
+	RECIPIENT_EMAIL_LIVE_KOELN: 'bussgeldstelle-koeln@example.org',
+	RECIPIENT_EMAIL_LIVE_BONN: 'bussgeldstelle-bonn@example.org',
+	RECIPIENT_EMAIL_LIVE_SIEGBURG: 'ordnungsamt-siegburg@example.org',
 	BREVO_API_KEY: 'test-dummy-key'
 } as const;
 

@@ -130,5 +130,5 @@ test('Live-Modus: Badge im Header und echte Bußgeldstelle-Adresse in der E-Mail
 
 	await page.getByRole('button', { name: 'Vorschau' }).click();
 
-	await expect(getPreviewRecipient(page)).toHaveText(TEST_ENVIRONMENT.RECIPIENT_EMAIL_LIVE);
+	await expect(getPreviewRecipient(page)).toHaveText(TEST_ENVIRONMENT.RECIPIENT_EMAIL_LIVE_KOELN);
 });

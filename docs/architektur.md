@@ -1194,15 +1194,17 @@ nicht:
 
 ## Umgebungsvariablen
 
-| Variable                | Zweck                                                                                                                |
-| ----------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| `BREVO_API_KEY`         | API-Key für den E-Mail-Versand über Brevo.                                                                           |
-| `EMAIL_FROM`            | Feste Absenderadresse (bei Brevo verifizierter Einzel-Sender oder Domain). Produktion: `blitz-knoellchen@appool.de`. |
-| `RECIPIENT_EMAIL_DEMO`  | Empfänger im Demo-Modus (interne Test-Adresse), s. ADR "Live-Modus als Standard" oben.                               |
-| `RECIPIENT_EMAIL_LIVE`  | Empfänger im Live-Modus (Bußgeldstelle Köln, `bussgeldstelle@stadt-koeln.de`).                                       |
-| `GEOAPIFY_API_KEY`      | API-Key für Geoapify (Reverse-Geocoding und Adress-Autocomplete).                                                    |
-| `BREVO_API_URL`         | Optional, nur für E2E-Tests: leitet den Versand auf den lokalen Brevo-Mock um. Gehört nicht nach Cloudflare.         |
-| `SEND_LIMIT_PER_MINUTE` | Optional, nur für E2E-Tests: ersetzt das Rate-Limit-Binding von `/api/send` durch einen Zähler im Speicher.          |
+| Variable                        | Zweck                                                                                                                |
+| ------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `BREVO_API_KEY`                 | API-Key für den E-Mail-Versand über Brevo.                                                                           |
+| `EMAIL_FROM`                    | Feste Absenderadresse (bei Brevo verifizierter Einzel-Sender oder Domain). Produktion: `blitz-knoellchen@appool.de`. |
+| `RECIPIENT_EMAIL_DEMO`          | Empfänger im Demo-Modus (interne Test-Adresse), s. ADR "Live-Modus als Standard" oben.                               |
+| `RECIPIENT_EMAIL_LIVE_KOELN`    | Empfänger im Live-Modus für Köln (`bussgeldstelle@stadt-koeln.de`).                                                  |
+| `RECIPIENT_EMAIL_LIVE_BONN`     | Empfänger im Live-Modus für Bonn (`stvo@bonn.de`).                                                                   |
+| `RECIPIENT_EMAIL_LIVE_SIEGBURG` | Empfänger im Live-Modus für Siegburg (`fremdanzeigen@siegburg.de`).                                                  |
+| `GEOAPIFY_API_KEY`              | API-Key für Geoapify (Reverse-Geocoding und Adress-Autocomplete).                                                    |
+| `BREVO_API_URL`                 | Optional, nur für E2E-Tests: leitet den Versand auf den lokalen Brevo-Mock um. Gehört nicht nach Cloudflare.         |
+| `SEND_LIMIT_PER_MINUTE`         | Optional, nur für E2E-Tests: ersetzt das Rate-Limit-Binding von `/api/send` durch einen Zähler im Speicher.          |
 
 Alle Variablen sind in `src/env.ts` per `defineEnvVars` deklariert und werden zur Laufzeit
 gelesen. In Produktion stehen sie als Secrets am Worker (`wrangler secret put`), lokal in `.env`

@@ -46,7 +46,10 @@ export default defineConfig({
 			env: {
 				// Ohne .dev.vars liest wrangler dev nur .env; in der CI stehen die Werte in der
 				// Prozessumgebung (s. ci.yml).
-				CLOUDFLARE_INCLUDE_PROCESS_ENV: 'true'
+				CLOUDFLARE_INCLUDE_PROCESS_ENV: 'true',
+				// Auch der lokale Build verlangt alle Pflicht-Variablen; gesetzte Prozessvariablen haben
+				// Vorrang vor .env, so braucht der Testlauf keine echten Werte.
+				...TEST_ENVIRONMENT
 			}
 		}
 	],
