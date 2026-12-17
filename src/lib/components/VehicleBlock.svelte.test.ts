@@ -1470,5 +1470,63 @@ describe('VehicleBlock', () => {
 			expect(vehicle.cityId).toBe('koeln');
 			await expect.element(page.getByText(switchNotice)).not.toBeInTheDocument();
 		});
+
+		it('übernimmt Hinweis und PLZ-Stand vom Aufrufer, damit ein Neuaufbau der Karte nichts verliert', async () => {
+			const vehicle = $state(makeCompleteVehicle({ locationPostcode: '53721' }));
+			await render(VehicleBlock, {
+				...baseProps(),
+				vehicle,
+				open: true,
+				citySwitch: { postcode: '53721', notice: switchNotice }
+			});
+
+			await expect
+				.element(page.getByRole('status').filter({ hasText: switchNotice }))
+				.toBeVisible();
+			expect(vehicle.cityId).toBeUndefined();
+		});
+
+		it('erkennt einen PLZ-Wechsel, der zwischen zwei Aufbauten der Karte geschah', async () => {
+			const vehicle = $state(makeCompleteVehicle({ locationPostcode: '53721', cityId: 'koeln' }));
+			await render(VehicleBlock, {
+				...baseProps(),
+				vehicle,
+				open: true,
+				citySwitch: { postcode: '53111', notice: null }
+			});
+
+			await vi.waitFor(() => expect(vehicle.cityId).toBeUndefined());
+			await expect
+				.element(page.getByRole('status').filter({ hasText: switchNotice }))
+				.toBeVisible();
+		});
+	});
+
+	describe('Bußgeldstelle ohne Empfänger', () => {
+		const missingNotice =
+			'Für Köln ist kein Empfänger hinterlegt. Diese Anzeige kann nicht gesendet werden.';
+
+		it('nennt den fehlenden Empfänger am Auswahlfeld und verknüpft den Hinweis', async () => {
+			const vehicle = $state(makeCompleteVehicle());
+			await render(VehicleBlock, {
+				...baseProps(),
+				vehicle,
+				open: true,
+				recipientEmailFor: () => null
+			});
+			await userEvent.click(page.getByRole('button', { name: /^Tatort/ }));
+
+			await expect
+				.element(page.getByRole('combobox', { name: 'Bußgeldstelle' }))
+				.toHaveAccessibleDescription(missingNotice);
+		});
+
+		it('schweigt, wenn die Bußgeldstelle einen Empfänger hat', async () => {
+			const vehicle = $state(makeCompleteVehicle());
+			await render(VehicleBlock, { ...baseProps(), vehicle, open: true });
+			await userEvent.click(page.getByRole('button', { name: /^Tatort/ }));
+
+			await expect.element(page.getByText('kein Empfänger hinterlegt')).not.toBeInTheDocument();
+		});
 	});
 });

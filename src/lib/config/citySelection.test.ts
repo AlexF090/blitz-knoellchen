@@ -1,9 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
 	applyPostcodeChange,
-	citySelectMessageIds,
 	describeCityOverrideMismatch,
-	describeCitySelect,
 	describeCitySwitchForPostcode
 } from './citySelection';
 
@@ -39,23 +37,6 @@ describe('describeCitySwitchForPostcode', () => {
 		expect(describeCitySwitchForPostcode({ locationPostcode: '53111', cityId: 'berlin' })).toBe(
 			'Bußgeldstelle wegen der PLZ auf Bonn gewechselt.'
 		);
-	});
-});
-
-describe('describeCitySelect', () => {
-	it('liefert undefined ohne sichtbare Meldung', () => {
-		expect(
-			describeCitySelect('v1', { hasError: false, hasMismatchHint: false, hasSwitchNotice: false })
-		).toBeUndefined();
-	});
-
-	it('verweist auf alle sichtbaren Meldungen in fester Reihenfolge', () => {
-		expect(
-			describeCitySelect('v1', { hasError: true, hasMismatchHint: true, hasSwitchNotice: true })
-		).toBe('cityId-v1-error cityId-v1-hint cityId-v1-switched');
-		expect(
-			describeCitySelect('v1', { hasError: false, hasMismatchHint: false, hasSwitchNotice: true })
-		).toBe('cityId-v1-switched');
 	});
 });
 
@@ -109,16 +90,5 @@ describe('describeCityOverrideMismatch', () => {
 		expect(
 			describeCityOverrideMismatch({ locationPostcode: '53111', cityId: 'berlin' })
 		).toBeNull();
-	});
-});
-
-describe('citySelectMessageIds', () => {
-	it('leitet alle ids aus der id des Auswahlfelds ab', () => {
-		expect(citySelectMessageIds('v1')).toEqual({
-			select: 'cityId-v1',
-			error: 'cityId-v1-error',
-			hint: 'cityId-v1-hint',
-			switched: 'cityId-v1-switched'
-		});
 	});
 });

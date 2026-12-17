@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 import type { ComponentProps } from 'svelte';
@@ -381,7 +381,13 @@ describe('ReportForm', () => {
 		await expect
 			.element(page.getByText('Das Foto konnte nicht verarbeitet werden.'))
 			.toBeInTheDocument();
-		await expect.poll(() => page.getByRole('status').element().textContent).toBe('');
+		await expect
+			.poll(
+				() =>
+					page.getByLabelText('Beweisfotos *(Pflichtfeld)').getByRole('status').element()
+						.textContent
+			)
+			.toBe('');
 	});
 
 	it('übernimmt mehrere gleichzeitig gewählte Fotos in den Pool und ordnet höchstens drei dem Fahrzeug zu', async () => {
@@ -758,6 +764,40 @@ describe('ReportForm', () => {
 			citySelect().element().focus();
 
 			await expect.element(page.getByText(unknownCityNotice)).toBeInTheDocument();
+		});
+	});
+
+	describe('Wechsel der Bußgeldstelle über Breakpoints', () => {
+		const switchNotice = 'Bußgeldstelle wegen der PLZ auf Siegburg gewechselt.';
+		let originalViewport = { width: 0, height: 0 };
+
+		beforeEach(() => {
+			originalViewport = { width: window.innerWidth, height: window.innerHeight };
+		});
+
+		afterEach(async () => {
+			await page.viewport(originalViewport.width, originalViewport.height);
+		});
+
+		it('behält den Wechsel-Hinweis, wenn die Ansicht zwischen Mobil und Desktop wechselt', async () => {
+			await page.viewport(500, 900);
+			setDefaultMocks();
+			mockedGetProfile.mockResolvedValue(validProfile);
+			// Ohne Straße bleibt der Tatort-Block aufgeklappt, das PLZ-Feld ist also erreichbar.
+			mockDraft({
+				vehicles: [makeVehicle({ locationStreet: '', locationPostcode: '53111', cityId: 'bonn' })],
+				photos: [makePhoto('photo-1')]
+			});
+			await renderForm();
+			await resumeDraft();
+			await userEvent.fill(page.getByLabelText('PLZ'), '53721');
+			await expect.element(page.getByText(switchNotice)).toBeInTheDocument();
+
+			await page.viewport(1400, 900);
+
+			// Nur die Desktop-Ansicht hat die Zusammenfassung als eigene Spalte.
+			await expect.element(page.getByRole('complementary')).toBeInTheDocument();
+			await expect.element(page.getByText(switchNotice)).toBeInTheDocument();
 		});
 	});
 

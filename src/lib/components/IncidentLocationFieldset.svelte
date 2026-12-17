@@ -6,14 +6,11 @@
 	 */
 	import { Camera, ChevronDown } from '@lucide/svelte';
 	import { CITIES } from '#lib/config/cities.ts';
-	import {
-		citySelectMessageIds,
-		describeCityOverrideMismatch,
-		describeCitySelect
-	} from '#lib/config/citySelection.ts';
+	import { describeCityOverrideMismatch } from '#lib/config/citySelection.ts';
 	import { findCityByPostcode } from '#lib/config/resolveCity.ts';
 	import { applyAddressSuggestion } from '#lib/geocode/applyAddressSuggestion.ts';
 	import { triggerHaptic } from '#lib/haptics/vibrate.ts';
+	import { citySelectMessageIds, describeCitySelect } from '#lib/ui/citySelectDescription.ts';
 	import { fieldErrorBase, inputStatus, selectBase } from '#lib/ui/inputStyles.ts';
 	import type { PhotoEntry, VehicleEntry, VehicleErrors } from '#lib/validation/formSchema.ts';
 	import { decideLocationAutoCollapse, deriveLocationOrigin } from '#lib/report/locationOrigin.ts';
@@ -22,6 +19,7 @@
 	import { readSubmitAttempt } from '#lib/validation/submitAttempt.ts';
 	import { buildLocationSummary } from '#lib/report/vehicleSummary.ts';
 	import AddressAutocomplete from './AddressAutocomplete.svelte';
+	import CityStatusNotice from './CityStatusNotice.svelte';
 	import CollapsibleFieldset from './CollapsibleFieldset.svelte';
 	import FieldStatusIcon from './FieldStatusIcon.svelte';
 	import FormField from './FormField.svelte';
@@ -39,6 +37,11 @@
 		 * bei geschlossenem Tatort-Block und zugeklappter Karte gilt.
 		 */
 		citySwitchNotice?: string | null;
+		/**
+		 * Hinweis, wenn die Bußgeldstelle keinen Empfänger hat und die Anzeige nicht gesendet werden
+		 * kann; `null`, wenn sie einen hat oder die Stadt noch offen ist.
+		 */
+		missingRecipientNotice?: string | null;
 		/** Der Melder hat eine Bußgeldstelle gewählt (oder „Automatisch“). */
 		onCitySelected?: () => void;
 	}
@@ -49,6 +52,7 @@
 		geocodeWarning,
 		photo,
 		citySwitchNotice = null,
+		missingRecipientNotice = null,
 		onCitySelected
 	}: Props = $props();
 
@@ -132,13 +136,12 @@
 	};
 </script>
 
-{#snippet citySwitchNoticeText()}
-	{#if citySwitchNotice}<p
-			id={cityMessageIds.switched}
-			role="status"
-			class="mt-1.5 text-base font-medium text-warning-fg"
+{#snippet missingRecipientText()}
+	{#if missingRecipientNotice}<p
+			id={cityMessageIds.missingRecipient}
+			class="mt-1.5 text-base font-medium text-error-fg"
 		>
-			{citySwitchNotice}
+			{missingRecipientNotice}
 		</p>{/if}
 {/snippet}
 
@@ -294,7 +297,8 @@
 					aria-describedby={describeCitySelect(vehicle.id, {
 						hasError: Boolean(context.shownError),
 						hasMismatchHint: Boolean(cityOverrideMismatch),
-						hasSwitchNotice: Boolean(citySwitchNotice)
+						hasSwitchNotice: Boolean(citySwitchNotice),
+						hasMissingRecipientNotice: Boolean(missingRecipientNotice)
 					})}
 					onfocus={context.onfocus}
 					onblur={context.onblur}
@@ -320,18 +324,15 @@
 			</div>
 		{/snippet}
 	</FormField>
-	{#if cityOverrideMismatch}<p
-			id={cityMessageIds.hint}
-			role="status"
-			class="mt-1.5 text-base font-medium text-warning-fg"
-		>
-			{cityOverrideMismatch}
-		</p>{/if}
-	{@render citySwitchNoticeText()}
+	<CityStatusNotice id={cityMessageIds.hint} message={cityOverrideMismatch} class="mt-1.5" />
+	{@render missingRecipientText()}
+	<CityStatusNotice id={cityMessageIds.switched} message={citySwitchNotice} class="mt-1.5" />
 
 	{#snippet summary()}
-		<!-- Der Block klappt nach der Foto-Übernahme von selbst zu; der Hinweis bliebe sonst unsichtbar. -->
-		{@render citySwitchNoticeText()}
+		<!-- Der Block klappt nach der Foto-Übernahme von selbst zu; der Hinweis bliebe sonst unsichtbar.
+		     Nur die sichtbare Ansicht (Rumpf oder Zusammenfassung) trägt die Live-Region und die id. -->
+		{@render missingRecipientText()}
+		<CityStatusNotice id={cityMessageIds.switched} message={citySwitchNotice} class="mt-1.5" />
 		<div class="flex items-start gap-3">
 			<dl class="min-w-0 flex-1">
 				<dt class="sr-only">{locationSummary.address.label}</dt>

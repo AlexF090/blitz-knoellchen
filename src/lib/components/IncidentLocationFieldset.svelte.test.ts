@@ -120,7 +120,7 @@ describe('IncidentLocationFieldset', () => {
 		});
 
 		await expect
-			.element(page.getByRole('status'))
+			.element(page.getByRole('status').filter({ hasText: 'Adresse konnte' }))
 			.toHaveTextContent('Adresse konnte nicht ermittelt werden.');
 	});
 

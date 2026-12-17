@@ -48,14 +48,18 @@ export const describeCityOverrideMismatch = (vehicle: CityResolutionFields): str
 	return `Die PLZ ${vehicle.locationPostcode.trim()} gehört zu ${conflict.postcodeCity.label}. Die Anzeige geht trotzdem an die Bußgeldstelle ${conflict.chosenCity.label}.`;
 };
 
-/** Zustand der Bußgeldstellen-Wahl eines Fahrzeugs, den eine PLZ-Änderung fortschreibt. */
-export interface PostcodeChangeOutcome {
+/** Was zwischen zwei PLZ-Änderungen eines Fahrzeugs erhalten bleiben muss. */
+export interface CitySwitchState {
 	/** Die PLZ, gegen die die nächste Änderung geprüft wird. */
 	postcode: string;
-	/** Die Bußgeldstelle nach der Änderung; `undefined` heißt „automatisch“. */
-	cityId: string | undefined;
 	/** Der Hinweis auf einen Wechsel; `null`, wenn keiner (mehr) gilt. */
 	notice: string | null;
+}
+
+/** Zustand der Bußgeldstellen-Wahl eines Fahrzeugs, den eine PLZ-Änderung fortschreibt. */
+export interface PostcodeChangeOutcome extends CitySwitchState {
+	/** Die Bußgeldstelle nach der Änderung; `undefined` heißt „automatisch“. */
+	cityId: string | undefined;
 }
 
 /**
@@ -78,53 +82,4 @@ export const applyPostcodeChange = (
 		cityId: notice ? undefined : vehicle.cityId,
 		notice
 	};
-};
-
-/** Die DOM-ids der Meldungen unter dem Auswahlfeld „Bußgeldstelle“ eines Fahrzeugs. */
-export interface CitySelectMessageIds {
-	select: string;
-	/** Fehlermeldung; folgt der Konvention von `FormField` (`<Feld-id>-error`). */
-	error: string;
-	/** Hinweis auf eine Wahl, die nicht zur PLZ passt. */
-	hint: string;
-	/** Hinweis auf den Wechsel zur Stadt der PLZ. */
-	switched: string;
-}
-
-/** Liefert alle DOM-ids der Auswahl, damit Komponente und `aria-describedby` dieselben nutzen. */
-export const citySelectMessageIds = (vehicleId: string): CitySelectMessageIds => {
-	const select = `cityId-${vehicleId}`;
-	return {
-		select,
-		error: `${select}-error`,
-		hint: `${select}-hint`,
-		switched: `${select}-switched`
-	};
-};
-
-/** Welche Meldungen das Auswahlfeld „Bußgeldstelle“ gerade zeigt. */
-export interface CitySelectMessages {
-	hasError: boolean;
-	hasMismatchHint: boolean;
-	hasSwitchNotice: boolean;
-}
-
-/**
- * Setzt `aria-describedby` des Auswahlfelds aus den sichtbaren Meldungen zusammen. Fehler und
- * Hinweise können gleichzeitig stehen; der Screenreader liest alle vor.
- */
-export const describeCitySelect = (
-	vehicleId: string,
-	{ hasError, hasMismatchHint, hasSwitchNotice }: CitySelectMessages
-): string | undefined => {
-	const ids = citySelectMessageIds(vehicleId);
-	return (
-		[
-			hasError ? ids.error : '',
-			hasMismatchHint ? ids.hint : '',
-			hasSwitchNotice ? ids.switched : ''
-		]
-			.filter(Boolean)
-			.join(' ') || undefined
-	);
 };

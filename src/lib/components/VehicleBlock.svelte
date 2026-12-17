@@ -5,8 +5,11 @@
 	 */
 	import { untrack } from 'svelte';
 	import type { CityId, IncidentType } from '#lib/config/cities.ts';
-	import { applyPostcodeChange } from '#lib/config/citySelection.ts';
-	import { resolveVehicleRecipient } from '#lib/report/resolveVehicleRecipient.ts';
+	import { applyPostcodeChange, type CitySwitchState } from '#lib/config/citySelection.ts';
+	import {
+		describeMissingRecipient,
+		resolveVehicleRecipient
+	} from '#lib/report/resolveVehicleRecipient.ts';
 	import {
 		ENDANGERED_PERSON_OPTIONS,
 		ENDANGERMENT_NOTICE,
@@ -45,6 +48,7 @@
 	import { Check, Eye, Pencil, Trash2 } from '@lucide/svelte';
 	import { fade } from 'svelte/transition';
 	import CheckboxGroupFieldset from './CheckboxGroupFieldset.svelte';
+	import CityStatusNotice from './CityStatusNotice.svelte';
 	import ConfirmDialog from './ConfirmDialog.svelte';
 	import FieldError from './FieldError.svelte';
 	import FineEstimateNote from './FineEstimateNote.svelte';
@@ -101,6 +105,11 @@
 		open?: boolean;
 		/** Der Melder hat die Bußgeldstelle dieses Fahrzeugs gewählt (auch „Automatisch“). */
 		onCitySelected?: () => void;
+		/**
+		 * PLZ-Stand und Wechsel-Hinweis der Bußgeldstelle. Der Aufrufer hält ihn, weil er einen
+		 * Neuaufbau der Karte (Wechsel zwischen Desktop- und Mobilansicht) überstehen muss.
+		 */
+		citySwitch?: CitySwitchState;
 	}
 
 	let {
@@ -121,7 +130,8 @@
 		onPhotoToggled,
 		onPhotoReplaced,
 		open = $bindable(true),
-		onCitySelected
+		onCitySelected,
+		citySwitch = $bindable()
 	}: Props = $props();
 
 	/** Stadt, an deren Bußgeldstelle die Anzeige geht; `null` außerhalb aller Städte. */
@@ -129,23 +139,26 @@
 	const city = $derived(recipient.city);
 	const recipientEmail = $derived(recipient.email);
 
+	const missingRecipientNotice = $derived(describeMissingRecipient(recipient));
+
 	// Hinweis auf den Wechsel zur Stadt der PLZ. Er lebt hier statt im Tatort-Block, weil die PLZ
 	// auch bei zugeklappter Karte wechselt (z. B. verspätete Foto-Adresse) und der Hinweis das
 	// Zuklappen überstehen muss. Er endet mit der nächsten PLZ-Änderung oder wenn der Melder die
 	// Bußgeldstelle selbst wählt.
-	let citySwitchNotice = $state<string | null>(null);
-	let previousPostcode = vehicle.locationPostcode;
+	const citySwitchNotice = $derived(citySwitch?.notice ?? null);
 
 	// Die PLZ ändert sich per Eingabe, Adressvorschlag oder Foto-Standort; ein Effekt am Wert deckt
 	// alle Wege ab. Die Regeln stehen in `applyPostcodeChange`.
 	$effect(() => {
+		const state = untrack(() => citySwitch);
 		const outcome = applyPostcodeChange(
 			vehicle,
-			previousPostcode,
-			untrack(() => citySwitchNotice)
+			state?.postcode ?? vehicle.locationPostcode,
+			state?.notice ?? null
 		);
-		previousPostcode = outcome.postcode;
-		citySwitchNotice = outcome.notice;
+		if (state?.postcode !== outcome.postcode || state.notice !== outcome.notice) {
+			citySwitch = { postcode: outcome.postcode, notice: outcome.notice };
+		}
 		if (vehicle.cityId !== outcome.cityId) vehicle.cityId = outcome.cityId;
 	});
 
@@ -424,11 +437,7 @@
 				{/snippet}
 			</SummaryList>
 		</div>
-		{#if citySwitchNotice}
-			<p role="status" class="mt-2 px-4 text-base font-medium text-warning-fg">
-				{citySwitchNotice}
-			</p>
-		{/if}
+		<CityStatusNotice message={citySwitchNotice} class="mt-2 px-4" />
 		{#if hasShownFieldError}
 			<p role="alert" class="mt-2 px-4 text-base font-medium text-error-fg">
 				Angaben unvollständig
@@ -520,8 +529,9 @@
 				{geocodeWarning}
 				photo={firstPhoto}
 				{citySwitchNotice}
+				{missingRecipientNotice}
 				onCitySelected={() => {
-					citySwitchNotice = null;
+					if (citySwitch) citySwitch = { ...citySwitch, notice: null };
 					onCitySelected?.();
 				}}
 			/>

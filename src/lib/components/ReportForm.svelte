@@ -8,6 +8,7 @@
 	import { estimateFees, sumFineEstimatesWithFees } from '#lib/fines/estimateFees.ts';
 	import { estimateVehicleFine } from '#lib/fines/estimateVehicleFine.ts';
 	import { INCIDENT_TYPES, type CityId } from '#lib/config/cities.ts';
+	import type { CitySwitchState } from '#lib/config/citySelection.ts';
 	import { findRecipientEmail, type RecipientEmails } from '#lib/config/recipientEmails.ts';
 	import {
 		listCitiesWithoutRecipient,
@@ -159,6 +160,8 @@
 	let vehicleGeocodeWarnings = $state<Record<string, string>>({});
 	/** Fahrzeug-id -> `true`, wenn die Karte zugeklappt ist; fehlende Einträge gelten als offen. */
 	let collapsedVehicles = $state<Record<string, boolean>>({});
+	/** Fahrzeug-id -> PLZ-Stand und Wechsel-Hinweis der Bußgeldstelle; überlebt den Neuaufbau der Karten. */
+	let citySwitches = $state<Record<string, CitySwitchState>>({});
 	/** Angaben, die beim Fortsetzen des Entwurfs entfernt wurden und neu gewählt werden müssen. */
 	let resumeNotices = $state<ResumeNotice[]>([]);
 	// Ein Hinweis entfällt, sobald der Melder die betroffene Angabe neu gesetzt hat, und bleibt
@@ -328,6 +331,7 @@
 		collapsedVehicles = Object.fromEntries(
 			draft.ui.collapsedVehicleIds.map((vehicleId) => [vehicleId, true])
 		);
+		citySwitches = {};
 		vehicleGeocodeWarnings = draft.ui.geocodeWarnings;
 		pendingDraft = undefined;
 		draftStatus = 'active';
@@ -642,11 +646,14 @@
 			?.scrollIntoView({ behavior: scrollBehavior(), block: 'start' });
 	};
 
-	/** Verwirft die Zuklapp-Zustände von Karten, die es nicht mehr gibt. */
-	const pruneCollapsedVehicles = () => {
-		collapsedVehicles = Object.fromEntries(
-			Object.entries(collapsedVehicles).filter(([vehicleId]) => vehicleIds.includes(vehicleId))
-		);
+	/** Verwirft Zuklapp- und Hinweis-Zustände von Karten, die es nicht mehr gibt. */
+	const pruneVehicleViewState = () => {
+		const keepKnownVehicles = <Value,>(states: Record<string, Value>) =>
+			Object.fromEntries(
+				Object.entries(states).filter(([vehicleId]) => vehicleIds.includes(vehicleId))
+			);
+		collapsedVehicles = keepKnownVehicles(collapsedVehicles);
+		citySwitches = keepKnownVehicles(citySwitches);
 	};
 
 	/**
@@ -685,7 +692,7 @@
 			sendError = null;
 			sendResults = [];
 		}
-		pruneCollapsedVehicles();
+		pruneVehicleViewState();
 		// errors.vehicles hängt an der Fahrzeug-POSITION, nicht an der id (s. VehicleBlock
 		// errors={errors.vehicles?.[index]}) — ohne Neuindizierung verschieben sich die Fehler
 		// auf die verbleibenden Fahrzeuge.
@@ -714,6 +721,7 @@
 		form = createEmptyForm();
 		vehicleGeocodeWarnings = {};
 		collapsedVehicles = {};
+		citySwitches = {};
 		sendError = null;
 		sendResults = [];
 		submitting = false;
@@ -872,7 +880,7 @@
 				startNewReport();
 				form = { ...form, photos: [], vehicles: [] };
 			}
-			pruneCollapsedVehicles();
+			pruneVehicleViewState();
 			vehicleGeocodeWarnings = pruneWarnings(vehicleGeocodeWarnings, form.vehicles);
 			// Ersetzt einen ausstehenden Autosave und schreibt sofort: Ein leeres Formular löscht
 			// den Entwurf, sonst bleibt der Rest für den erneuten Versuch gespeichert.
@@ -885,16 +893,18 @@
 </script>
 
 {#snippet alerts()}
-	{#if resumeNotices.length > 0}
-		<ul
-			role="status"
-			class="flex list-none flex-col gap-1 rounded-group bg-warning-bg px-4 py-3 font-medium text-warning-fg"
-		>
-			{#each resumeNotices as notice (`${notice.vehicleId}-${notice.field}-${notice.message}`)}
-				<li>{notice.message}</li>
-			{/each}
-		</ul>
-	{/if}
+	<!-- Die Live-Region steht dauerhaft im DOM, nur ihr Inhalt wechselt; leer belegt sie keinen Platz. -->
+	<div role="status" class="empty:sr-only">
+		{#if resumeNotices.length > 0}
+			<ul
+				class="flex list-none flex-col gap-1 rounded-group bg-warning-bg px-4 py-3 font-medium text-warning-fg"
+			>
+				{#each resumeNotices as notice (`${notice.vehicleId}-${notice.field}-${notice.message}`)}
+					<li>{notice.message}</li>
+				{/each}
+			</ul>
+		{/if}
+	</div>
 	{#if sendError}
 		<p
 			role="alert"
@@ -993,6 +1003,7 @@
 						phone: form.phone
 					}}
 					{recipientEmailFor}
+					bind:citySwitch={citySwitches[vehicle.id]}
 					onCitySelected={() =>
 						(resumeNotices = dismissResumeNotices(resumeNotices, vehicle.id, 'cityId'))}
 					{historyEntries}
