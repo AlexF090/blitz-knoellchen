@@ -14,6 +14,7 @@ import {
 	DRAFT_MAX_AGE_MS,
 	type DraftUiState,
 	type HistoryEntry,
+	type HistoryIncident,
 	type UserProfile
 } from './db';
 import type { PhotoEntry, VehicleEntry } from '#lib/validation/formSchema.ts';
@@ -67,6 +68,27 @@ const makePhoto = (overrides: Partial<PhotoEntry> = {}): PhotoEntry => ({
 	date: null,
 	time: null,
 	...overrides
+});
+
+const makeIncident = (): HistoryIncident => ({
+	cityId: 'bonn',
+	timeMode: 'halteverstoss',
+	date: '2026-12-01',
+	time: '18:15',
+	location: { street: 'Domkloster', postcode: '50667', city: 'Köln' },
+	licensePlateCountry: 'D',
+	licensePlate: 'K-AB1234',
+	vehicleType: 'PKW',
+	make: 'VW',
+	color: 'Rot',
+	incidentTypeIds: [],
+	incidentTypeLabels: [],
+	impairmentIds: [],
+	impairmentLabels: [],
+	endangeredPersonIds: [],
+	endangeredPersonLabels: [],
+	mentionPreviousReports: false,
+	email: { recipient: 'demo@example.org', mode: 'demo', subject: 'S', body: 'B' }
 });
 
 const makeEntry = (overrides: Partial<HistoryEntry> = {}): HistoryEntry => {
@@ -160,6 +182,37 @@ describe('Migration von Version 3', () => {
 
 		expect(draft?.vehicles).toEqual([vehicle]);
 		expect(draft?.photos.map((p) => [p.id, p.blob.size])).toEqual([[photo.id, 1]]);
+	});
+});
+
+describe('Migration von Version 4', () => {
+	it('ordnet Einträge ohne Stadt der Bußgeldstelle Köln zu und lässt Einträge ohne Vorfall unverändert', async () => {
+		await deleteDB('blitz-knoellchen');
+		const legacyDb = await openDB('blitz-knoellchen', 4, {
+			upgrade(db) {
+				const store = db.createObjectStore('entries', { keyPath: 'id' });
+				store.createIndex('by-timestamp', 'timestamp');
+				db.createObjectStore('profile', { keyPath: 'id' });
+				db.createObjectStore('draft', { keyPath: 'id' });
+				db.createObjectStore('draftPhotos', { keyPath: 'id' });
+			}
+		});
+		const incidentWithoutCity: Partial<HistoryIncident> = makeIncident();
+		delete incidentWithoutCity.cityId;
+		await legacyDb.put('entries', {
+			...makeEntry({ id: 'mit-vorfall', timestamp: 2 }),
+			incident: incidentWithoutCity
+		});
+		await legacyDb.put('entries', makeEntry({ id: 'ohne-vorfall', timestamp: 1 }));
+		legacyDb.close();
+
+		const entries = await listEntries();
+
+		expect(entries.map((entry) => [entry.id, entry.incident?.cityId])).toEqual([
+			['mit-vorfall', 'koeln'],
+			['ohne-vorfall', undefined]
+		]);
+		expect(entries[1]).not.toHaveProperty('incident');
 	});
 });
 

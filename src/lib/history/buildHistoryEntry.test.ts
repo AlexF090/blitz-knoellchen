@@ -26,6 +26,7 @@ describe('buildHistoryEntry', () => {
 			firstName: 'Max',
 			lastName: 'Mustermann',
 			vehicle,
+			cityId: 'koeln',
 			incidentTypes: [
 				{
 					id: 'gehweg',
@@ -53,6 +54,7 @@ describe('buildHistoryEntry', () => {
 			timestamp: 1700000000000,
 			firstName: 'Max',
 			lastName: 'Mustermann',
+			cityId: 'koeln',
 			vehicle: {
 				...createEmptyVehicle('vehicle-1'),
 				impairmentIds: ['gehweg-blockiert'],
@@ -74,6 +76,7 @@ describe('buildHistoryEntry', () => {
 			timestamp: 1700000000000,
 			firstName: 'Max',
 			lastName: 'Mustermann',
+			cityId: 'koeln',
 			vehicle: {
 				...createEmptyVehicle('vehicle-1'),
 				endangeredPersonIds: [],
@@ -92,6 +95,7 @@ describe('buildHistoryEntry', () => {
 			timestamp: 1700000000000,
 			firstName: 'Max',
 			lastName: 'Mustermann',
+			cityId: 'koeln',
 			vehicle: {
 				...createEmptyVehicle('vehicle-1'),
 				incidentTypeIds: ['gehweg'],
@@ -111,6 +115,7 @@ describe('buildHistoryEntry', () => {
 			firstName: 'Max',
 			lastName: 'Mustermann',
 			vehicle: createEmptyVehicle('vehicle-1'),
+			cityId: 'koeln',
 			incidentTypes: [],
 			photos: []
 		});
@@ -133,6 +138,7 @@ describe('buildHistoryEntry', () => {
 				firstName: 'Max',
 				lastName: 'Mustermann',
 				vehicle,
+				cityId: 'koeln',
 				incidentTypes: gehweg,
 				photos: [
 					{
@@ -169,6 +175,7 @@ describe('buildHistoryEntry', () => {
 			});
 
 			expect(incident).toEqual({
+				cityId: 'koeln',
 				timeMode: 'halteverstoss',
 				date: '2026-12-03',
 				time: '18:15',

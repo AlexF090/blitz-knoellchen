@@ -16,6 +16,7 @@ const entry = (overrides: Partial<HistoryEntry> = {}): HistoryEntry => ({
 });
 
 const incident = (overrides: Partial<HistoryIncident> = {}): HistoryIncident => ({
+	cityId: 'koeln',
 	timeMode: 'halteverstoss',
 	date: '2026-12-01',
 	time: '18:15',

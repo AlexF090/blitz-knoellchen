@@ -173,6 +173,7 @@ export const submitVehicleReports = async ({
 					firstName: form.firstName,
 					lastName: form.lastName,
 					vehicle,
+					cityId: city.id,
 					incidentTypes,
 					photos: vehiclePhotos,
 					sentEmail: { recipient: recipientEmail, mode, subject, body: withAttachmentSpacing(body) }

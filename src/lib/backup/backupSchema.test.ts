@@ -147,6 +147,7 @@ describe('serializeBackup / parseBackup', () => {
 
 	describe('Historie-Vorfall in der Sicherung', () => {
 		const incident: HistoryIncident = {
+			cityId: 'bonn',
 			timeMode: 'parkverstoss',
 			date: '2026-12-03',
 			time: '18:15',
@@ -198,6 +199,25 @@ describe('serializeBackup / parseBackup', () => {
 		])('lehnt einen Eintrag mit %s ab', (_name, brokenIncident) => {
 			const result = parseBackup(
 				validFile({ history: [serializedEntry({ incident: brokenIncident })] })
+			);
+			expect(result.ok).toBe(false);
+		});
+
+		it('ordnet Vorfälle aus Sicherungen ohne Stadt der Bußgeldstelle Köln zu', () => {
+			const incidentWithoutCity: Partial<HistoryIncident> = { ...incident };
+			delete incidentWithoutCity.cityId;
+			const result = parseBackup(
+				validFile({ history: [serializedEntry({ incident: incidentWithoutCity })] })
+			);
+
+			expect(result.ok).toBe(true);
+			if (!result.ok) return;
+			expect(result.history[0].incident).toEqual({ ...incident, cityId: 'koeln' });
+		});
+
+		it('lehnt einen Vorfall mit unbekannter Stadt ab', () => {
+			const result = parseBackup(
+				validFile({ history: [serializedEntry({ incident: { ...incident, cityId: 'berlin' } })] })
 			);
 			expect(result.ok).toBe(false);
 		});

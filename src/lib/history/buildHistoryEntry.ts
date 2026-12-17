@@ -22,6 +22,8 @@ export interface BuildHistoryEntryInput {
 	firstName: string;
 	lastName: string;
 	vehicle: VehicleEntry;
+	/** Stadt, an deren Bußgeldstelle die Anzeige ging. */
+	cityId: string;
 	incidentTypes: IncidentType[];
 	photos: PhotoEntry[];
 	/** Die tatsächlich versendete E-Mail; ohne sie bleibt der Eintrag ohne `incident`. */
@@ -35,6 +37,7 @@ export const buildHistoryEntry = ({
 	firstName,
 	lastName,
 	vehicle,
+	cityId,
 	incidentTypes,
 	photos,
 	sentEmail
@@ -50,6 +53,7 @@ export const buildHistoryEntry = ({
 	const incidentTypeLabels = incidentTypes.map((type) => type.label);
 	const firstPhotoGps = photos[0]?.gps;
 	const incident: HistoryIncident | undefined = sentEmail && {
+		cityId,
 		timeMode: vehicle.timeMode,
 		date: vehicle.date,
 		time: vehicle.time,

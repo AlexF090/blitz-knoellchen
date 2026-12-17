@@ -354,6 +354,7 @@ describe('submitVehicleReports', () => {
 			'live-bonn@example.org',
 			'live-siegburg@example.org'
 		]);
+		expect(saved.map((entry) => entry.incident?.cityId)).toEqual(['koeln', 'bonn', 'siegburg']);
 		expect(saved[2].incident?.email.body).toContain('§ 105 Abs. 1 OWiG');
 		expect(saved[0].incident?.email.body).not.toContain('§ 105 Abs. 1 OWiG');
 	});

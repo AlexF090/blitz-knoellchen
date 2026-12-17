@@ -5,6 +5,7 @@ import type {
 	HistorySentEmail,
 	UserProfile
 } from '#lib/history/db.ts';
+import { findCityById } from '#lib/config/resolveCity.ts';
 import { blobToDataUrl, dataUrlToBlob, isBase64DataUrl } from '#lib/backup/blobBase64.ts';
 import { ISO_DATE_PATTERN, TIME_OF_DAY_PATTERN } from '#lib/validation/dateTimePatterns.ts';
 
@@ -13,8 +14,17 @@ export const BACKUP_FORMAT = 'blitz-knoellchen-backup';
 /** Aktuelle Version des Dateiformats; höhere Versionen kennt diese App-Version nicht. */
 export const BACKUP_VERSION = 1;
 
+/**
+ * Ein Vorfall in der Sicherungsdatei. Sicherungen aus der Zeit vor mehreren Städten tragen keine
+ * Stadt; der Export schreibt sie immer.
+ */
+export interface SerializedHistoryIncident extends Omit<HistoryIncident, 'cityId'> {
+	cityId?: string;
+}
+
 /** Ein Historie-Eintrag in der Sicherungsdatei: Vorschaubilder als Data-URLs statt Blobs. */
-export interface SerializedHistoryEntry extends Omit<HistoryEntry, 'thumbnails'> {
+export interface SerializedHistoryEntry extends Omit<HistoryEntry, 'thumbnails' | 'incident'> {
+	incident?: SerializedHistoryIncident;
 	thumbnails: string[];
 }
 
@@ -88,8 +98,9 @@ const isSentEmail = (value: unknown): value is HistorySentEmail =>
 	isString(value.subject) &&
 	isString(value.body);
 
-const isHistoryIncident = (value: unknown): value is HistoryIncident =>
+const isHistoryIncident = (value: unknown): value is SerializedHistoryIncident =>
 	isRecord(value) &&
+	isOptional(value.cityId, (cityId) => isString(cityId) && findCityById(cityId) !== null) &&
 	(value.timeMode === 'halteverstoss' || value.timeMode === 'parkverstoss') &&
 	isString(value.date) &&
 	ISO_DATE_PATTERN.test(value.date) &&
@@ -137,8 +148,10 @@ const isSerializedEntry = (value: unknown): value is SerializedHistoryEntry =>
 	Array.isArray(value.thumbnails) &&
 	value.thumbnails.every(isImageDataUrl);
 
-const deserializeEntry = (entry: SerializedHistoryEntry): HistoryEntry => ({
+// Vor mehreren Städten ging jede Anzeige an die Bußgeldstelle Köln.
+const deserializeEntry = ({ incident, ...entry }: SerializedHistoryEntry): HistoryEntry => ({
 	...entry,
+	...(incident ? { incident: { ...incident, cityId: incident.cityId ?? 'koeln' } } : {}),
 	thumbnails: entry.thumbnails.map(dataUrlToBlob)
 });
 

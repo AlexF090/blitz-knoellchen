@@ -1,4 +1,10 @@
-import { openDB, type DBSchema, type IDBPDatabase } from 'idb';
+import {
+	openDB,
+	type DBSchema,
+	type IDBPDatabase,
+	type IDBPTransaction,
+	type StoreNames
+} from 'idb';
 import { joinPhotoBlobs, parseStoredDraft } from './draftSchema';
 import type { FineRange } from '#lib/fines/estimateFine.ts';
 import type { PhotoEntry, VehicleEntry } from '#lib/validation/formSchema.ts';
@@ -13,6 +19,8 @@ export interface HistorySentEmail {
 
 /** Der vollständige Vorfall zum Versandzeitpunkt; fehlt bei Einträgen älterer App-Versionen. */
 export interface HistoryIncident {
+	/** Stadt, an deren Bußgeldstelle die Anzeige ging (`City.id`). */
+	cityId: string;
 	timeMode: 'halteverstoss' | 'parkverstoss';
 	/** Tatdatum als ISO-Datum (JJJJ-MM-TT). */
 	date: string;
@@ -164,9 +172,26 @@ export const DRAFT_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 
 let dbPromise: Promise<IDBPDatabase<BlitzKnoellchenDB>> | undefined;
 
+/**
+ * Ordnet Einträge ohne Stadt der Bußgeldstelle Köln zu: Bevor es mehrere Städte gab, ging jede
+ * Anzeige dorthin.
+ */
+const assignEntriesWithoutCityToKoeln = async (
+	transaction: IDBPTransaction<BlitzKnoellchenDB, StoreNames<BlitzKnoellchenDB>[], 'versionchange'>
+) => {
+	let cursor = await transaction.objectStore(STORE_NAME).openCursor();
+	while (cursor) {
+		const entry = cursor.value;
+		if (entry.incident && !entry.incident.cityId) {
+			await cursor.update({ ...entry, incident: { ...entry.incident, cityId: 'koeln' } });
+		}
+		cursor = await cursor.continue();
+	}
+};
+
 const getDb = () => {
-	dbPromise ??= openDB<BlitzKnoellchenDB>(DB_NAME, 4, {
-		upgrade(db, oldVersion) {
+	dbPromise ??= openDB<BlitzKnoellchenDB>(DB_NAME, 5, {
+		upgrade(db, oldVersion, _newVersion, transaction) {
 			if (oldVersion < 1) {
 				const store = db.createObjectStore(STORE_NAME, { keyPath: 'id' });
 				store.createIndex('by-timestamp', 'timestamp');
@@ -177,9 +202,16 @@ const getDb = () => {
 			if (oldVersion < 3) {
 				db.createObjectStore(DRAFT_STORE_NAME, { keyPath: 'id' });
 			}
-			// `upgrade` läuft nur für Stände unterhalb der aktuellen Version 4: Der Store der
-			// jüngsten Version existiert hier nie, eine Versionsprüfung wäre ein toter Zweig.
-			db.createObjectStore(DRAFT_PHOTO_STORE_NAME, { keyPath: 'id' });
+			if (oldVersion < 4) {
+				db.createObjectStore(DRAFT_PHOTO_STORE_NAME, { keyPath: 'id' });
+			}
+			// `upgrade` läuft nur für Stände unterhalb der aktuellen Version 5, die Umstellung also
+			// immer. Ein Fehler bricht die Upgrade-Transaktion ab; die Datenbank bleibt dann auf dem
+			// alten Stand, und der nächste Zugriff versucht es erneut.
+			assignEntriesWithoutCityToKoeln(transaction).catch((error: unknown) => {
+				console.error('Historie-Einträge ließen sich keiner Stadt zuordnen', error);
+				transaction.abort();
+			});
 		},
 		// Eine andere Verbindung will die Datenbank upgraden oder löschen, z.B. eine neuere
 		// App-Version in einem zweiten Tab. Ohne Freigabe wartet sie unbegrenzt auf diese hier.
