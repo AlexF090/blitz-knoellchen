@@ -67,10 +67,22 @@ export interface EmailTemplateInput {
 	vehicleTotal?: number;
 }
 
-/** Stadtspezifische Konfiguration: auswählbare Verstoßarten und E-Mail-Vorlage. */
+/** Rechteck in WGS84-Koordinaten (Grad). */
+export interface GeoRectangle {
+	west: number;
+	south: number;
+	east: number;
+	north: number;
+}
+
+/** Stadtspezifische Konfiguration: Zuständigkeitsgebiet, Verstoßarten und E-Mail-Vorlage. */
 export interface City {
 	id: string;
 	label: string;
+	/** Postleitzahlen des Stadtgebiets; eine Tatort-PLZ daraus ordnet das Fahrzeug der Stadt zu. */
+	postcodes: ReadonlySet<string>;
+	/** Umriss des Stadtgebiets für die Adresssuche. */
+	autocompleteRectangle: GeoRectangle;
 	incidentTypes: IncidentType[];
 	buildEmailBody: (input: EmailTemplateInput) => { subject: string; body: string };
 }
@@ -397,10 +409,43 @@ export const INCIDENT_TYPES: IncidentType[] = [
 // Bewusst ohne recipientEmail: diese Datei wird auch clientseitig importiert (das Formular
 // braucht incidentTypes/label), $app/env/private ist dort verboten — der Empfänger lebt
 // darum in cities.server.ts.
+const parsePostcodes = (list: string): ReadonlySet<string> => new Set(list.trim().split(/\s+/));
+
+// PLZ-Listen: OpenPLZ API (openplzapi.org, Ortsname der PLZ), Stand Dezember 2026. Bewusst
+// einzeln statt als Bereich, weil die 50xxx- und 53xxx-Bereiche auch Nachbarorte wie Hürth,
+// Frechen, Brühl oder Sankt Augustin enthalten. Nicht aufgenommen sind 51373 (Leverkusen) und
+// 51467 (Bergisch Gladbach), die nur ein bis zwei Kölner Straßen umfassen: Für diese Ränder gibt
+// es die manuelle Auswahl der Bußgeldstelle. Rechtecke: Verwaltungsgrenzen laut Nominatim.
 export const CITIES: Record<string, City> = {
 	koeln: {
 		id: 'koeln',
 		label: 'Köln',
+		postcodes: parsePostcodes(`
+			50667 50668 50670 50672 50674 50676 50677 50678 50679 50733 50735 50737
+			50739 50765 50767 50769 50823 50825 50827 50829 50858 50859 50931 50933
+			50935 50937 50939 50968 50969 50996 50997 50999 51061 51063 51065 51067
+			51069 51103 51105 51107 51109 51143 51145 51147 51149
+		`),
+		autocompleteRectangle: { west: 6.7725, south: 50.8304, east: 7.162, north: 51.085 },
+		incidentTypes: INCIDENT_TYPES,
+		buildEmailBody
+	},
+	bonn: {
+		id: 'bonn',
+		label: 'Bonn',
+		postcodes: parsePostcodes(`
+			53111 53113 53115 53117 53119 53121 53123 53125 53127 53129 53173 53175
+			53177 53179 53225 53227 53229
+		`),
+		autocompleteRectangle: { west: 7.0225, south: 50.6327, east: 7.2107, north: 50.7744 },
+		incidentTypes: INCIDENT_TYPES,
+		buildEmailBody
+	},
+	siegburg: {
+		id: 'siegburg',
+		label: 'Siegburg',
+		postcodes: parsePostcodes('53721'),
+		autocompleteRectangle: { west: 7.1742, south: 50.7798, east: 7.3105, north: 50.828 },
 		incidentTypes: INCIDENT_TYPES,
 		buildEmailBody
 	}
