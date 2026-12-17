@@ -1,4 +1,4 @@
-import type { IncidentType } from '#lib/config/cities.ts';
+import type { CityId, IncidentType } from '#lib/config/cities.ts';
 import {
 	ENDANGERED_PERSON_OPTIONS,
 	IMPAIRMENT_OPTIONS,
@@ -23,7 +23,7 @@ export interface BuildHistoryEntryInput {
 	lastName: string;
 	vehicle: VehicleEntry;
 	/** Stadt, an deren Bußgeldstelle die Anzeige ging. */
-	cityId: string;
+	cityId: CityId;
 	incidentTypes: IncidentType[];
 	photos: PhotoEntry[];
 	/** Die tatsächlich versendete E-Mail; ohne sie bleibt der Eintrag ohne `incident`. */

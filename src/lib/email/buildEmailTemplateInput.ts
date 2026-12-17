@@ -1,5 +1,9 @@
-import { INCIDENT_TYPES } from '#lib/config/cities.ts';
-import type { City, EmailTemplateInput, IncidentType } from '#lib/config/cities.ts';
+import {
+	INCIDENT_TYPES,
+	type City,
+	type EmailTemplateInput,
+	type IncidentType
+} from '#lib/config/cities.ts';
 import {
 	ENDANGERED_PERSON_OPTIONS,
 	IMPAIRMENT_OPTIONS,

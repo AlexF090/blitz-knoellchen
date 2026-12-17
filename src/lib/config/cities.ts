@@ -432,8 +432,8 @@ const parsePostcodes = (list: string): ReadonlySet<string> => new Set(list.trim(
 // 51467 (Bergisch Gladbach), die nur ein bis zwei Kölner Straßen umfassen: Für diese Ränder gibt
 // es die manuelle Auswahl der Bußgeldstelle. Rechtecke: Verwaltungsgrenzen laut Nominatim.
 // Bewusst ohne recipientEmail: diese Datei wird auch clientseitig importiert (das Formular
-// braucht incidentTypes/label), $app/env/private ist dort verboten — der Empfänger lebt
-// darum in cities.server.ts.
+// braucht das label), $app/env/private ist dort verboten — der Empfänger lebt darum in
+// cities.server.ts.
 /** Alle unterstützten Städte, nachschlagbar per `city.id`. */
 export const CITIES = {
 	koeln: {
