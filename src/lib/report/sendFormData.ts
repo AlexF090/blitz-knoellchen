@@ -136,7 +136,7 @@ export const parseSendFormData = (formData: FormData): ParsedSendFormData => {
 			vehicleType: String(formData.get('vehicleType') ?? ''),
 			make: String(formData.get('make') ?? ''),
 			color: String(formData.get('color') ?? ''),
-			incidentTypeIds: formData.getAll('incidentTypeIds').map(String),
+			incidentTypeIds: getUniqueStrings(formData, 'incidentTypeIds'),
 			impairmentIds: getUniqueStrings(formData, 'impairmentIds'),
 			endangeredPersonIds: getUniqueStrings(formData, 'endangeredPersonIds'),
 			endangeredPersonsNote: String(formData.get('endangeredPersonsNote') ?? '') || undefined,

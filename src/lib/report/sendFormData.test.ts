@@ -129,6 +129,14 @@ describe('buildSendFormData / parseSendFormData round trip', () => {
 		expect(parsed.vehicle.endangeredPersonIds).toEqual(['radfahrende']);
 	});
 
+	it('liest Verstoßart-ids dedupliziert', () => {
+		const formData = new FormData();
+		formData.append('incidentTypeIds', 'gehweg');
+		formData.append('incidentTypeIds', 'gehweg');
+		formData.append('incidentTypeIds', 'kreuzung');
+		expect(parseSendFormData(formData).vehicle.incidentTypeIds).toEqual(['gehweg', 'kreuzung']);
+	});
+
 	it('übermittelt frühere Meldungen als JSON und bereinigt sie beim Lesen', () => {
 		const previousReports = [
 			{ date: '2026-12-03', time: '18:15', location: 'Domkloster 4', source: 'incident' as const }
