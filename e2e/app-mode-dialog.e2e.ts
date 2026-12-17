@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { chooseAppMode } from './helpers/appMode';
 import { test, expect } from './fixtures';
 import { expandLocationSection } from './helpers/locationSection';
+import { TEST_ENVIRONMENT } from './testEnvironment';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const FIXTURE = path.join(__dirname, 'fixtures/photo-with-gps.jpg');
@@ -77,8 +78,7 @@ test('Demo-Modus: Badge im Header und Test-Adresse in der E-Mail-Vorschau', asyn
 	const recipient = getPreviewRecipient(page);
 	await expect(recipient).toBeVisible();
 	const recipientText = (await recipient.textContent())?.trim();
-	expect(recipientText).toMatch(/^\S+@\S+\.\S+$/);
-	expect(recipientText).not.toBe('bussgeldstelle@stadt-koeln.de');
+	expect(recipientText).toBe(TEST_ENVIRONMENT.RECIPIENT_EMAIL_DEMO);
 });
 
 test('Nach hartem Reload bleibt die Wahl innerhalb der Session erhalten', async ({ page }) => {
@@ -130,8 +130,5 @@ test('Live-Modus: Badge im Header und echte Bußgeldstelle-Adresse in der E-Mail
 
 	await page.getByRole('button', { name: 'Vorschau' }).click();
 
-	// In CI ist RECIPIENT_EMAIL_LIVE eine Dummy-Adresse (s. ci.yml) statt der echten
-	// Bußgeldstelle-Adresse — der Test prüft die konfigurierte Adresse, nicht einen Literal-Wert.
-	const expectedRecipient = process.env.RECIPIENT_EMAIL_LIVE ?? 'bussgeldstelle@stadt-koeln.de';
-	await expect(getPreviewRecipient(page)).toHaveText(expectedRecipient);
+	await expect(getPreviewRecipient(page)).toHaveText(TEST_ENVIRONMENT.RECIPIENT_EMAIL_LIVE);
 });

@@ -7,6 +7,7 @@
 // Express/Fastify o.ä. keinen Mehrwert böte (s. docs/architektur.md, Coding-Konventionen:
 // "jede zusätzliche Dependency muss begründet werden").
 import { createServer } from 'node:http';
+import { isPlaceholderEmail } from '../testEnvironment.ts';
 
 const PORT = Number(process.env.BREVO_MOCK_PORT ?? 4175);
 
@@ -59,6 +60,22 @@ const server = createServer(async (req, res) => {
 			// Ungültiges JSON wird unten wie ein leerer Body behandelt (kein Marker-Treffer, Erfolg).
 		}
 		requests.push({ receivedAt: Date.now(), body });
+
+		// Letzte Sicherung, falls ein Testlauf doch echte Empfänger aus der lokalen .env bekommt: Der
+		// Mock nimmt nur reservierte Testadressen an, die Anzeige scheitert dann sichtbar und der
+		// Test schlägt fehl, statt eine Bußgeldstelle-Adresse still als „gesendet“ durchzuwinken.
+		const recipientEmails = ['to', 'cc', 'bcc'].flatMap((field) =>
+			Array.isArray(body?.[field]) ? body[field].map((entry) => entry?.email) : []
+		);
+		const realRecipients = recipientEmails.filter((email) => !isPlaceholderEmail(email));
+		if (realRecipients.length > 0) {
+			console.error(`[e2e mock] Abgelehnt, keine Testadresse: ${realRecipients.join(', ')}`);
+			sendJson(res, 403, {
+				code: 'e2e_real_recipient_blocked',
+				message: 'Brevo-Mock nimmt nur Adressen auf example.org/example.com an'
+			});
+			return;
+		}
 
 		const candidateEmails = [
 			body?.sender?.email,
