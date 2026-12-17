@@ -78,9 +78,6 @@ export const POST: RequestHandler = async ({ request, getClientAddress }) => {
 		return Response.json({ error: 'Keine zuständige Bußgeldstelle.' }, { status: 400 });
 	}
 	const incidentTypes = resolveVehicleIncidentTypes(vehicle);
-	if (incidentTypes.length !== vehicle.incidentTypeIds.length) {
-		return Response.json({ error: 'Unbekannte Verstoßart.' }, { status: 400 });
-	}
 
 	const { subject, body } = city.buildEmailBody(
 		buildEmailTemplateInput({
@@ -107,6 +104,20 @@ export const POST: RequestHandler = async ({ request, getClientAddress }) => {
 		return Response.json({ error: 'Nur JPEG-Fotos sind erlaubt.' }, { status: 400 });
 	}
 
+	// Eine leere Empfänger-Variable sperrt nur diese Stadt; die Seite zeigt sie dort schon vorher
+	// als nicht erreichbar, hier greift der Schutz für direkte Aufrufe.
+	const recipientEmail = getRecipientEmail(city.id, mode);
+	if (!recipientEmail) {
+		console.error('Empfänger-E-Mail nicht konfiguriert, Versand abgelehnt', {
+			cityId: city.id,
+			mode
+		});
+		return Response.json(
+			{ error: `Für die Bußgeldstelle ${city.label} ist kein Empfänger hinterlegt.` },
+			{ status: 503 }
+		);
+	}
+
 	const attachment = photos.map((photo, index) => ({
 		name: photo.fileName,
 		content: photoBytes[index].toBase64()
@@ -122,7 +133,7 @@ export const POST: RequestHandler = async ({ request, getClientAddress }) => {
 			},
 			body: JSON.stringify({
 				sender: { email: EMAIL_FROM },
-				to: [{ email: getRecipientEmail(city.id, mode) }],
+				to: [{ email: recipientEmail }],
 				replyTo: { email: data.email },
 				bcc: [{ email: data.email }],
 				subject,

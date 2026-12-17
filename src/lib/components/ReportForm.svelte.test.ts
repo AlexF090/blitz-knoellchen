@@ -665,6 +665,21 @@ describe('ReportForm', () => {
 			expect(mockedSendVehicleReport).not.toHaveBeenCalled();
 		});
 
+		it('fragt nach dem Entfernen des Siegburger Fahrzeugs bei einem neuen Siegburger Fahrzeug erneut', async () => {
+			// Ohne Straße bleibt der Tatort-Block aufgeklappt, die Auswahl ist also erreichbar.
+			await renderWithVehicle(makeVehicle({ id: 'veh-1', locationStreet: '' }));
+			const citySelect = page.getByRole('combobox', { name: 'Bußgeldstelle' });
+			await userEvent.selectOptions(citySelect, 'siegburg');
+			await userEvent.click(declarationCheckbox());
+			await expect.element(declarationCheckbox()).toBeChecked();
+
+			await userEvent.selectOptions(citySelect, 'bonn');
+			await expect.element(declarationCheckbox()).not.toBeInTheDocument();
+			await userEvent.selectOptions(citySelect, 'siegburg');
+
+			await expect.element(declarationCheckbox()).not.toBeChecked();
+		});
+
 		it('sendet mit Bestätigung und überträgt sie an den Server', async () => {
 			await renderWithVehicle(siegburgVehicle());
 
@@ -917,6 +932,25 @@ describe('ReportForm', () => {
 		await expect
 			.element(notice)
 			.toMatchTextContent('Die gespeicherte Bußgeldstelle gibt es nicht.');
+	});
+
+	it('nimmt den Hinweis zur Bußgeldstelle zurück, sobald eine gewählt ist', async () => {
+		setDefaultMocks();
+		mockedGetProfile.mockResolvedValue(validProfile);
+		// Ohne Straße bleibt der Tatort-Block aufgeklappt, die Auswahl ist also erreichbar.
+		mockDraft({
+			vehicles: [makeVehicle({ id: 'veh-1', locationStreet: '', cityId: 'mars' })],
+			photos: [makePhoto('photo-1')]
+		});
+
+		await renderForm();
+		await resumeDraft();
+		const notice = page.getByText('Die gespeicherte Bußgeldstelle gibt es nicht.');
+		await expect.element(notice).toBeInTheDocument();
+
+		await userEvent.selectOptions(page.getByRole('combobox', { name: 'Bußgeldstelle' }), 'bonn');
+
+		await expect.element(notice).not.toBeInTheDocument();
 	});
 
 	it('zeigt keinen Hinweis, wenn der Entwurf unverändert übernommen wird', async () => {

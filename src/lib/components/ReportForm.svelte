@@ -9,7 +9,10 @@
 	import { estimateVehicleFine } from '#lib/fines/estimateVehicleFine.ts';
 	import { INCIDENT_TYPES } from '#lib/config/cities.ts';
 	import { findRecipientEmail, type RecipientEmails } from '#lib/config/recipientEmails.ts';
-	import { listReportRecipients } from '#lib/report/reportRecipients.ts';
+	import {
+		listCitiesWithoutRecipient,
+		listReportRecipients
+	} from '#lib/report/reportRecipients.ts';
 	import { appendCoordinatesNote } from '#lib/geocode/appendCoordinatesNote.ts';
 	import { applyAddressSuggestion } from '#lib/geocode/applyAddressSuggestion.ts';
 	import { fetchAddress } from '#lib/geocode/client.ts';
@@ -35,7 +38,11 @@
 	import { createProfileStore } from '#lib/profile/profileStore.svelte.ts';
 	import { PHOTO_WARNINGS, pruneWarnings } from '#lib/report/photoWarnings.ts';
 	import { sendVehicleReport } from '#lib/report/sendClient.ts';
-	import { prepareVehiclesForResume } from '#lib/history/draftResume.ts';
+	import {
+		findPendingResumeNotices,
+		prepareVehiclesForResume,
+		type ResumeNotice
+	} from '#lib/history/draftResume.ts';
 	import { describeSkippedVehicles, type VehicleSendResult } from '#lib/report/sendResults.ts';
 	import { submitVehicleReports } from '#lib/report/submitVehicleReports.ts';
 	import {
@@ -61,7 +68,10 @@
 		type VehicleOverviewEntry
 	} from '#lib/validation/missingFields.ts';
 	import { ChevronRight, TriangleAlert } from '@lucide/svelte';
-	import { findRequiredLegalDeclarations } from '#lib/config/resolveCity.ts';
+	import {
+		findRequiredLegalDeclarations,
+		keepLegalDeclarationConfirmation
+	} from '#lib/config/resolveCity.ts';
 	import Checkbox from './Checkbox.svelte';
 	import FieldError from './FieldError.svelte';
 	import {
@@ -108,6 +118,16 @@
 		form.vehicles.map((vehicle) => estimateFees(estimateVehicleFine(vehicle, INCIDENT_TYPES)))
 	);
 	const vehicleIds = $derived(form.vehicles.map((vehicle) => vehicle.id));
+	// Die Bestätigung gehört zur Belehrung einer Stadt: Geht kein Fahrzeug mehr dorthin, entfällt sie.
+	$effect(() => {
+		const stillConfirmed = keepLegalDeclarationConfirmation(
+			form.legalDeclarationConfirmed,
+			form.vehicles
+		);
+		if (stillConfirmed !== form.legalDeclarationConfirmed) {
+			form.legalDeclarationConfirmed = stillConfirmed;
+		}
+	});
 	let errors = $state<FormErrors>({});
 	let photosCardElement = $state<HTMLDivElement | undefined>(undefined);
 	let photoProgress = $state<PhotoQueueProgress | null>(null);
@@ -135,7 +155,9 @@
 	/** Fahrzeug-id -> `true`, wenn die Karte zugeklappt ist; fehlende Einträge gelten als offen. */
 	let collapsedVehicles = $state<Record<string, boolean>>({});
 	/** Angaben, die beim Fortsetzen des Entwurfs entfernt wurden und neu gewählt werden müssen. */
-	let resumeNotices = $state<string[]>([]);
+	let resumeNotices = $state<ResumeNotice[]>([]);
+	// Ein Hinweis entfällt, sobald der Melder die betroffene Angabe neu gesetzt hat.
+	const pendingResumeNotices = $derived(findPendingResumeNotices(resumeNotices, form.vehicles));
 	let sendError = $state<string | null>(null);
 	let sendResults = $state<VehicleSendResult[]>([]);
 	let submitting = $state(false);
@@ -620,8 +642,9 @@
 
 	/**
 	 * Beginnt eine neue Meldung: Laufende Foto-Verarbeitung und Adresssuchen enden, Fehler und
-	 * Absende-Versuch sind vergessen und der Foto-Bereich wird neu aufgebaut. Formularfelder, Profil
-	 * und Entwurf bleiben Sache des Aufrufers.
+	 * Absende-Versuch sind vergessen, die Bestätigung der Belehrung gilt nur für eine Meldung und
+	 * der Foto-Bereich wird neu aufgebaut. Übrige Formularfelder, Profil und Entwurf bleiben Sache
+	 * des Aufrufers.
 	 */
 	const startNewReport = () => {
 		photoQueueAbort?.abort();
@@ -634,6 +657,7 @@
 		photoProcessingError = null;
 		photoProgress = null;
 		resumeNotices = [];
+		form.legalDeclarationConfirmed = false;
 	};
 
 	/**
@@ -842,13 +866,7 @@
 
 			if (form.vehicles.length === 0) {
 				startNewReport();
-				// Die Bestätigung gilt nur für diesen Versand; die nächste Anzeige fragt erneut.
-				form = {
-					...form,
-					photos: [],
-					vehicles: [],
-					legalDeclarationConfirmed: false
-				};
+				form = { ...form, photos: [], vehicles: [] };
 			}
 			pruneCollapsedVehicles();
 			vehicleGeocodeWarnings = pruneWarnings(vehicleGeocodeWarnings, form.vehicles);
@@ -863,13 +881,13 @@
 </script>
 
 {#snippet alerts()}
-	{#if resumeNotices.length > 0}
+	{#if pendingResumeNotices.length > 0}
 		<ul
 			role="status"
 			class="flex list-none flex-col gap-1 rounded-group bg-warning-bg px-4 py-3 font-medium text-warning-fg"
 		>
-			{#each resumeNotices as notice, index (index)}
-				<li>{notice}</li>
+			{#each pendingResumeNotices as notice, index (index)}
+				<li>{notice.message}</li>
 			{/each}
 		</ul>
 	{/if}
@@ -1024,10 +1042,7 @@
 						aria-describedby={shownLegalDeclarationError
 							? `legal-declaration-text ${LEGAL_DECLARATION_ELEMENT_ID}-error`
 							: 'legal-declaration-text'}
-						bind:checked={
-							() => form.legalDeclarationConfirmed ?? false,
-							(checked) => (form.legalDeclarationConfirmed = checked)
-						}
+						bind:checked={form.legalDeclarationConfirmed}
 					/>
 					Ich habe die Belehrung gelesen und bestätige sie.
 				</label>
@@ -1202,6 +1217,7 @@
 	vehicles={form.vehicles}
 	incidentTypes={INCIDENT_TYPES}
 	recipients={listReportRecipients(form.vehicles, recipientEmailFor)}
+	citiesWithoutRecipient={listCitiesWithoutRecipient(form.vehicles, recipientEmailFor)}
 	mode={appMode.current}
 	onConfirm={sendReports}
 />

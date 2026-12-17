@@ -19,6 +19,8 @@
 		incidentTypes: IncidentType[];
 		/** Empfänger je Adresse; mehrere, wenn die Fahrzeuge an verschiedene Städte gehen. */
 		recipients: ReportRecipient[];
+		/** Bußgeldstellen ohne hinterlegten Empfänger; deren Anzeigen werden nicht gesendet. */
+		citiesWithoutRecipient: string[];
 		mode: AppMode;
 		onConfirm: () => void;
 	}
@@ -28,6 +30,7 @@
 		vehicles,
 		incidentTypes,
 		recipients,
+		citiesWithoutRecipient,
 		mode,
 		onConfirm
 	}: Props = $props();
@@ -70,6 +73,12 @@
 					{/each}
 				</ul>
 			</div>
+		{/if}
+		{#if citiesWithoutRecipient.length > 0}
+			<p role="alert" class="text-lg font-semibold text-error-fg">
+				Für {citiesWithoutRecipient.join(', ')} ist kein Empfänger hinterlegt. Diese Anzeigen werden nicht
+				gesendet.
+			</p>
 		{/if}
 		{#each vehicles as vehicle, index (vehicle.id)}
 			<section

@@ -94,7 +94,11 @@
 		<div class="mt-3 flex flex-col gap-3 text-lg">
 			<div>
 				<p class="text-base font-medium text-ink-muted">An</p>
-				<p class="text-ink">{recipientEmail}</p>
+				{#if recipientEmail}
+					<p class="text-ink">{recipientEmail}</p>
+				{:else}
+					<p class="text-error-fg">Für diese Bußgeldstelle ist kein Empfänger hinterlegt.</p>
+				{/if}
 			</div>
 			<p class="text-base text-ink-muted">
 				Eine Kopie geht zusätzlich an deine eigene Adresse{profile.email

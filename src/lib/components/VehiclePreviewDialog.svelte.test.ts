@@ -107,6 +107,14 @@ describe('VehiclePreviewDialog', () => {
 		expect(dialog.querySelector('pre')?.textContent).toBe(email.body);
 	});
 
+	it('nennt statt der Adresse, dass kein Empfänger hinterlegt ist', async () => {
+		await renderOpened({ ...baseProps(), vehicle: makeCompleteVehicle(), recipientEmail: null });
+
+		await expect
+			.element(page.getByText('Für diese Bußgeldstelle ist kein Empfänger hinterlegt.'))
+			.toBeInTheDocument();
+	});
+
 	it('nennt Behinderung und gefährdete Personen in der Vorschau', async () => {
 		const vehicle = makeCompleteVehicle({
 			incidentTypeIds: ['gehweg'],

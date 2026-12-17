@@ -1,10 +1,10 @@
 import type { AppMode } from '#lib/appMode.svelte.ts';
 import { findOwnValue } from './findOwnValue.ts';
 
-/** Empfänger einer Stadt je Modus. */
+/** Empfänger einer Stadt je Modus; `null`, wenn die Adresse nicht konfiguriert ist. */
 export interface RecipientEmailPair {
-	demo: string;
-	live: string;
+	demo: string | null;
+	live: string | null;
 }
 
 /** Empfänger aller Städte, nachschlagbar per `city.id`; vom Server an die Seite übergeben. */

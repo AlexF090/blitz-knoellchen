@@ -1,6 +1,6 @@
 import type { VehicleEntry } from '#lib/validation/formSchema.ts';
 import { describe, expect, it } from 'vitest';
-import { prepareVehiclesForResume } from './draftResume.ts';
+import { findPendingResumeNotices, prepareVehiclesForResume } from './draftResume.ts';
 
 const vehicle = (overrides: Partial<VehicleEntry> = {}): VehicleEntry => ({
 	id: 'v1',
@@ -36,7 +36,14 @@ describe('prepareVehiclesForResume', () => {
 		]);
 		expect(vehicles[0].incidentTypeIds).toEqual(['gehweg']);
 		expect(notices).toEqual([
-			expect.stringMatching(/^Die Verstoßart „.+“ gibt es in dieser Form nicht mehr\. Bitte wähle/)
+			{
+				vehicleId: 'v1',
+				field: 'incidentTypeIds',
+				remainingIds: ['gehweg'],
+				message: expect.stringMatching(
+					/^Die Verstoßart „.+“ gibt es in dieser Form nicht mehr\. Bitte wähle/
+				)
+			}
 		]);
 	});
 
@@ -44,7 +51,11 @@ describe('prepareVehiclesForResume', () => {
 		const { vehicles, notices } = prepareVehiclesForResume([vehicle({ cityId: 'mars' })]);
 		expect(vehicles[0]).not.toHaveProperty('cityId');
 		expect(notices).toEqual([
-			'Die gespeicherte Bußgeldstelle gibt es nicht. Es gilt wieder „Automatisch“.'
+			{
+				vehicleId: 'v1',
+				field: 'cityId',
+				message: 'Die gespeicherte Bußgeldstelle gibt es nicht. Es gilt wieder „Automatisch“.'
+			}
 		]);
 	});
 
@@ -53,7 +64,9 @@ describe('prepareVehiclesForResume', () => {
 			vehicle(),
 			vehicle({ id: 'v2', cityId: 'mars' })
 		]);
-		expect(notices).toEqual([expect.stringMatching(/^Fahrzeug 2: /)]);
+		expect(notices.map((notice) => notice.message)).toEqual([
+			expect.stringMatching(/^Fahrzeug 2: /)
+		]);
 	});
 
 	it('verändert die übergebenen Fahrzeuge nicht', () => {
@@ -61,5 +74,40 @@ describe('prepareVehiclesForResume', () => {
 		prepareVehiclesForResume([original]);
 		expect(original.cityId).toBe('mars');
 		expect(original.incidentTypeIds).toEqual(['kreuzung']);
+	});
+});
+
+describe('findPendingResumeNotices', () => {
+	const resumed = (draftVehicles: VehicleEntry[]) => prepareVehiclesForResume(draftVehicles);
+
+	it('behält Hinweise, solange die Angabe nicht neu gesetzt ist', () => {
+		const { vehicles, notices } = resumed([
+			vehicle({ incidentTypeIds: ['kreuzung'], cityId: 'mars' })
+		]);
+		expect(findPendingResumeNotices(notices, vehicles)).toEqual(notices);
+	});
+
+	it('entfernt den Verstoßart-Hinweis, sobald andere Verstoßarten gewählt sind', () => {
+		const { vehicles, notices } = resumed([vehicle({ incidentTypeIds: ['kreuzung', 'gehweg'] })]);
+		const afterChoice = [{ ...vehicles[0], incidentTypeIds: ['gehweg', 'halteverbot'] }];
+		expect(findPendingResumeNotices(notices, afterChoice)).toEqual([]);
+	});
+
+	it('behält den Verstoßart-Hinweis, wenn die Auswahl nur umsortiert ist', () => {
+		const { vehicles, notices } = resumed([
+			vehicle({ incidentTypeIds: ['kreuzung', 'gehweg', 'halteverbot'] })
+		]);
+		const reordered = [{ ...vehicles[0], incidentTypeIds: ['halteverbot', 'gehweg'] }];
+		expect(findPendingResumeNotices(notices, reordered)).toEqual(notices);
+	});
+
+	it('entfernt den Bußgeldstellen-Hinweis, sobald eine Bußgeldstelle gewählt ist', () => {
+		const { vehicles, notices } = resumed([vehicle({ cityId: 'mars' })]);
+		expect(findPendingResumeNotices(notices, [{ ...vehicles[0], cityId: 'bonn' }])).toEqual([]);
+	});
+
+	it('entfernt Hinweise zu einem entfernten Fahrzeug', () => {
+		const { notices } = resumed([vehicle({ cityId: 'mars' })]);
+		expect(findPendingResumeNotices(notices, [])).toEqual([]);
 	});
 });

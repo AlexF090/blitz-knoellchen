@@ -1,8 +1,19 @@
 import { EMAIL_FROM } from '$app/env/private';
+import type { AppMode } from '#lib/appMode.svelte.ts';
 import { CITIES } from '#lib/config/cities.ts';
 import { getRecipientEmail } from '#lib/config/cities.server.ts';
 import type { RecipientEmails } from '#lib/config/recipientEmails.ts';
 import type { PageServerLoad } from './$types';
+
+// Eine leere Empfänger-Variable sperrt nur ihre Stadt: Sie landet als `null` in der Tabelle, der
+// Fehler steht im Server-Log (ohne Adressen), und alle anderen Städte bleiben nutzbar.
+const lookupRecipientEmail = (cityId: string, mode: AppMode): string | null => {
+	const email = getRecipientEmail(cityId, mode);
+	if (!email) {
+		console.error('Empfänger-E-Mail nicht konfiguriert, Stadt ist gesperrt', { cityId, mode });
+	}
+	return email;
+};
 
 // Bewusster, expliziter Server->Client-Datenfluss über eine load-Funktion (statt eines direkten
 // $app/env/private-Imports in Client-Code, den SvelteKit ohnehin ablehnt) — die E-Mail-Vorschau
@@ -15,7 +26,7 @@ export const load: PageServerLoad = () => {
 	const recipientEmails: RecipientEmails = Object.fromEntries(
 		Object.values(CITIES).map((city) => [
 			city.id,
-			{ demo: getRecipientEmail(city.id, 'demo'), live: getRecipientEmail(city.id, 'live') }
+			{ demo: lookupRecipientEmail(city.id, 'demo'), live: lookupRecipientEmail(city.id, 'live') }
 		])
 	);
 	return { recipientEmails, senderEmail: EMAIL_FROM };

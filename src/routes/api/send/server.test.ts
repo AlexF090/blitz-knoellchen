@@ -18,7 +18,7 @@ vi.mock('#lib/server/rateLimiters.ts', () => ({
 	getSendRateLimiter: () => ({ tryConsume: (key: string) => tryConsumeMock(key) })
 }));
 
-const getRecipientEmailMock = vi.fn((cityId: string, mode: string) => {
+const getRecipientEmailMock = vi.fn((cityId: string, mode: string): string | null => {
 	void cityId;
 	void mode;
 	return 'empfaenger@example.com';
@@ -113,7 +113,8 @@ describe('POST /api/send', () => {
 		const response = await POST(buildEvent(formData));
 
 		expect(response.status).toBe(400);
-		await expect(response.json()).resolves.toEqual({ error: 'Unbekannte Verstoßart.' });
+		const body = await response.json();
+		expect(body.errors.vehicles[0].incidentTypeIds).toBe('Unbekannte Verstoßart.');
 	});
 
 	it.each(['kreuzung', 'fussgaengerueberweg', 'radweg'])(
@@ -128,7 +129,8 @@ describe('POST /api/send', () => {
 			const response = await POST(buildEvent(formData));
 
 			expect(response.status).toBe(400);
-			await expect(response.json()).resolves.toEqual({ error: 'Unbekannte Verstoßart.' });
+			const body = await response.json();
+			expect(body.errors.vehicles[0].incidentTypeIds).toBe('Unbekannte Verstoßart.');
 			expect(fetchMock).not.toHaveBeenCalled();
 		}
 	);
@@ -367,6 +369,27 @@ describe('POST /api/send: zuständige Stadt', () => {
 
 		expect(response.status).toBe(200);
 		expect(getRecipientEmailMock).toHaveBeenCalledWith(cityId, 'demo');
+	});
+
+	it('antwortet 503 und sendet nicht, wenn die Stadt keinen Empfänger hat', async () => {
+		const fetchMock = stubBrevo();
+		const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+		getRecipientEmailMock.mockReturnValueOnce(null);
+
+		const response = await POST(
+			buildEvent(buildFormData({ locationPostcode: '53111', locationCity: 'Bonn' }))
+		);
+
+		expect(response.status).toBe(503);
+		await expect(response.json()).resolves.toEqual({
+			error: 'Für die Bußgeldstelle Bonn ist kein Empfänger hinterlegt.'
+		});
+		expect(fetchMock).not.toHaveBeenCalled();
+		expect(errorSpy).toHaveBeenCalledWith(expect.stringContaining('nicht konfiguriert'), {
+			cityId: 'bonn',
+			mode: 'demo'
+		});
+		errorSpy.mockRestore();
 	});
 
 	it('nennt bei Köln keine Belehrung in der Mail', async () => {

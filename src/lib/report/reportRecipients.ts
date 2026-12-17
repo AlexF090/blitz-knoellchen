@@ -26,3 +26,19 @@ export const listReportRecipients = (
 	}
 	return [...recipients.values()];
 };
+
+/**
+ * Nennt die Bußgeldstellen, für die ein Fahrzeug zuständig ist, die aber keinen Empfänger haben
+ * (leere Umgebungsvariable). Deren Fahrzeuge sendet `submitVehicleReports` nicht.
+ */
+export const listCitiesWithoutRecipient = (
+	vehicles: CityResolutionFields[],
+	recipientEmailFor: (cityId: string) => string | null
+): string[] => {
+	const labels = new Set<string>();
+	for (const vehicle of vehicles) {
+		const { city, email } = resolveVehicleRecipient(vehicle, recipientEmailFor);
+		if (city && !email) labels.add(city.label);
+	}
+	return [...labels];
+};

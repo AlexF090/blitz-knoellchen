@@ -25,12 +25,11 @@ const LIVE_RECIPIENT_EMAILS: Record<CityId, string> = {
 };
 
 /**
- * Liefert die Empfänger-Adresse der Bußgeldstelle für eine Stadt im jeweiligen Modus.
- * Wirft, wenn für die Kombination keine Adresse konfiguriert ist.
+ * Liefert die Empfänger-Adresse der Bußgeldstelle für eine Stadt im jeweiligen Modus, oder `null`,
+ * wenn für die Kombination keine Adresse gesetzt ist (unbekannte Stadt oder leere Variable).
+ * Ein leerer Wert sperrt nur diese Stadt; der Aufrufer meldet die fehlende Konfiguration.
  */
-export const getRecipientEmail = (cityId: string, mode: AppMode): string => {
+export const getRecipientEmail = (cityId: string, mode: AppMode): string | null => {
 	const table = mode === 'live' ? LIVE_RECIPIENT_EMAILS : DEMO_RECIPIENT_EMAILS;
-	const email = findOwnValue<string>(table, cityId);
-	if (!email) throw new Error(`Keine ${mode}-Empfänger-E-Mail für Stadt "${cityId}" konfiguriert.`);
-	return email;
+	return findOwnValue<string>(table, cityId) || null;
 };
