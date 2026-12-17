@@ -5,7 +5,7 @@ export interface VehicleSendResult {
 	vehicleId: string;
 	licensePlate: string;
 	ok: boolean;
-	/** Warum das Fahrzeug gar nicht erst gesendet wurde; fehlt bei Versand- und Speicherergebnissen. */
+	/** Warum das Fahrzeug dauerhaft nicht gesendet werden kann (eigene Sperre oder Ablehnung des Servers); fehlt bei Versandfehlern, die ein neuer Versuch beheben kann. */
 	skipReason?: string;
 }
 

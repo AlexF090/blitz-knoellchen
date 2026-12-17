@@ -3,6 +3,7 @@ import type { HistoryEntry } from '#lib/history/db.ts';
 import { createEmptyForm, createEmptyVehicle } from '#lib/validation/emptyForm.ts';
 import type { PhotoEntry, ReportFormData } from '#lib/validation/formSchema.ts';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { SendOutcome } from './sendClient.ts';
 import { submitVehicleReports, type SubmitVehicleReportsInput } from './submitVehicleReports';
 
 const photo = (id: string): PhotoEntry => ({
@@ -40,7 +41,7 @@ const formWith = (vehicles: ReportFormData['vehicles'], photos: PhotoEntry[]): R
 
 const run = (
 	form: ReportFormData,
-	send: (body: FormData) => Promise<boolean>,
+	send: (body: FormData) => Promise<SendOutcome>,
 	findPreviousReports?: SubmitVehicleReportsInput['findPreviousReports']
 ) => {
 	const saved: HistoryEntry[] = [];
@@ -68,7 +69,7 @@ describe('submitVehicleReports', () => {
 	});
 
 	it('sendet eine Anzeige pro Fahrzeug und schreibt jeden Erfolg in die Historie', async () => {
-		const send = vi.fn().mockResolvedValue(true);
+		const send = vi.fn().mockResolvedValue({ ok: true });
 		const form = formWith(
 			[vehicleWith('v1', 'K AB 1234', ['p1']), vehicleWith('v2', 'K-CD-5678', ['p2'])],
 			[photo('p1'), photo('p2')]
@@ -89,7 +90,7 @@ describe('submitVehicleReports', () => {
 		const bodies: FormData[] = [];
 		const send = vi.fn(async (body: FormData) => {
 			bodies.push(body);
-			return true;
+			return { ok: true };
 		});
 		const form = formWith(
 			[vehicleWith('v1', 'K-AB1234', []), vehicleWith('v2', 'K-CD5678', [])],
@@ -106,7 +107,7 @@ describe('submitVehicleReports', () => {
 		const bodies: FormData[] = [];
 		const send = vi.fn(async (body: FormData) => {
 			bodies.push(body);
-			return true;
+			return { ok: true };
 		});
 		const form = formWith(
 			[vehicleWith('v1', 'K-AB1234', ['p1', 'p3']), vehicleWith('v2', 'K-CD5678', ['p2'])],
@@ -123,7 +124,7 @@ describe('submitVehicleReports', () => {
 		const bodies: FormData[] = [];
 		const send = vi.fn(async (body: FormData) => {
 			bodies.push(body);
-			return true;
+			return { ok: true };
 		});
 		const form = formWith([vehicleWith('v1', 'K-AB1234', ['p1', 'geloescht'])], [photo('p1')]);
 
@@ -133,7 +134,7 @@ describe('submitVehicleReports', () => {
 	});
 
 	it('schreibt keinen Historien-Eintrag, wenn der Versand fehlschlägt', async () => {
-		const send = vi.fn().mockResolvedValue(false);
+		const send = vi.fn().mockResolvedValue({ ok: false });
 		const form = formWith([vehicleWith('v1', 'K-AB1234', ['p1'])], [photo('p1')]);
 
 		const { results, saved } = run(form, send);
@@ -142,8 +143,21 @@ describe('submitVehicleReports', () => {
 		expect(saved).toEqual([]);
 	});
 
+	it('übernimmt den Grund, den der Server für eine Ablehnung nennt, und speichert nichts', async () => {
+		const reason = 'Für die Bußgeldstelle Köln ist kein Empfänger hinterlegt.';
+		const send = vi.fn().mockResolvedValue({ ok: false, blockedReason: reason });
+		const form = formWith([vehicleWith('v1', 'K-AB1234', [])], []);
+
+		const { results, saved } = run(form, send);
+		const [result] = await results;
+
+		expect(result.ok).toBe(false);
+		expect(result.skipReason).toBe(reason);
+		expect(saved).toEqual([]);
+	});
+
 	it('sendet nach einem Fehlschlag die übrigen Fahrzeuge weiter', async () => {
-		const send = vi.fn().mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+		const send = vi.fn().mockResolvedValueOnce({ ok: false }).mockResolvedValueOnce({ ok: true });
 		const form = formWith(
 			[vehicleWith('v1', 'K-AB1234', []), vehicleWith('v2', 'K-CD5678', [])],
 			[]
@@ -159,7 +173,7 @@ describe('submitVehicleReports', () => {
 	});
 
 	it('löst die Bezeichnungen der Verstoßarten aus der Stadt-Konfiguration auf', async () => {
-		const send = vi.fn().mockResolvedValue(true);
+		const send = vi.fn().mockResolvedValue({ ok: true });
 		const form = formWith([vehicleWith('v1', 'K-AB1234', [])], []);
 		const expectedLabel = INCIDENT_TYPES.find((type) => type.id === 'gehweg')?.label;
 
@@ -171,7 +185,7 @@ describe('submitVehicleReports', () => {
 
 	it('meldet den Versand als erfolgreich, auch wenn das Schreiben der Historie scheitert', async () => {
 		const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
-		const send = vi.fn().mockResolvedValue(true);
+		const send = vi.fn().mockResolvedValue({ ok: true });
 		const form = formWith(
 			[vehicleWith('v1', 'K-AB1234', []), vehicleWith('v2', 'K-CD5678', [])],
 			[]
@@ -204,7 +218,7 @@ describe('submitVehicleReports', () => {
 			mode: 'demo',
 			send: async (body) => {
 				calls.push(`send:${body.get('vehicleIndex')}`);
-				return true;
+				return { ok: true };
 			},
 			saveHistoryEntry: async (entry) => {
 				calls.push(`history:${entry.licensePlate}`);
@@ -230,7 +244,7 @@ describe('submitVehicleReports', () => {
 		const bodies: FormData[] = [];
 		const send = vi.fn(async (body: FormData) => {
 			bodies.push(body);
-			return true;
+			return { ok: true };
 		});
 		const pool = ['p1', 'p2', 'p3', 'p4', 'p5', 'p6'].map(photo);
 		const form = formWith([vehicleWith('v1', 'K-AB1234', ['p2', 'p5'])], pool);
@@ -249,7 +263,7 @@ describe('submitVehicleReports', () => {
 	it('speichert den vollständigen Vorfall samt versendetem Mailtext in der Historie', async () => {
 		const { results, saved } = run(
 			formWith([vehicleWith('v1', 'K AB 1234', [])], []),
-			vi.fn().mockResolvedValue(true)
+			vi.fn().mockResolvedValue({ ok: true })
 		);
 		await results;
 
@@ -270,7 +284,7 @@ describe('submitVehicleReports', () => {
 				source: 'incident' as const
 			}
 		];
-		const send = vi.fn().mockResolvedValue(true);
+		const send = vi.fn().mockResolvedValue({ ok: true });
 		const findPreviousReports = vi.fn().mockResolvedValue(previous);
 		const optedIn = { ...vehicleWith('v1', 'K-AB1234', []), mentionPreviousReports: true };
 		const notOptedIn = vehicleWith('v2', 'K-CD5678', []);
@@ -290,7 +304,7 @@ describe('submitVehicleReports', () => {
 	it('sendet trotzdem, wenn die früheren Meldungen nicht ermittelt werden können', async () => {
 		const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
 		const failure = new Error('Datenbank nicht verfügbar');
-		const send = vi.fn().mockResolvedValue(true);
+		const send = vi.fn().mockResolvedValue({ ok: true });
 		const findPreviousReports = vi.fn().mockRejectedValue(failure);
 		const optedIn = { ...vehicleWith('v1', 'K-AB1234', []), mentionPreviousReports: true };
 
@@ -316,7 +330,7 @@ describe('submitVehicleReports', () => {
 
 		const { results, saved } = run(
 			formWith([optedIn], []),
-			vi.fn().mockResolvedValue(true),
+			vi.fn().mockResolvedValue({ ok: true }),
 			vi.fn().mockResolvedValue(previous)
 		);
 		await results;
@@ -340,7 +354,7 @@ describe('submitVehicleReports', () => {
 		await submitVehicleReports({
 			form: { ...form, legalDeclarationConfirmed: true },
 			mode: 'live',
-			send: vi.fn().mockResolvedValue(true),
+			send: vi.fn().mockResolvedValue({ ok: true }),
 			saveHistoryEntry: async (entry) => {
 				saved.push(entry);
 			},
@@ -361,7 +375,7 @@ describe('submitVehicleReports', () => {
 
 	it('sendet ein Fahrzeug ohne zuständige Stadt nicht, die übrigen schon', async () => {
 		vi.spyOn(console, 'error').mockImplementation(() => {});
-		const send = vi.fn().mockResolvedValue(true);
+		const send = vi.fn().mockResolvedValue({ ok: true });
 		const form = formWith(
 			[
 				{ ...vehicleWith('v1', 'BM-AB1234', []), locationPostcode: '50354' },
@@ -387,7 +401,7 @@ describe('submitVehicleReports', () => {
 
 	it('sendet nicht, wenn für die Stadt kein Empfänger bekannt ist, und nennt den Grund', async () => {
 		const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
-		const send = vi.fn().mockResolvedValue(true);
+		const send = vi.fn().mockResolvedValue({ ok: true });
 
 		const results = await submitVehicleReports({
 			form: formWith([vehicleWith('v1', 'K-AB1234', [])], []),
@@ -417,7 +431,7 @@ describe('submitVehicleReports', () => {
 		const results = await submitVehicleReports({
 			form,
 			mode: 'live',
-			send: vi.fn().mockResolvedValue(true),
+			send: vi.fn().mockResolvedValue({ ok: true }),
 			saveHistoryEntry: async (entry) => {
 				saved.push(entry);
 			},

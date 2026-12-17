@@ -147,7 +147,7 @@ const setDefaultMocks = () => {
 	mockedListEntries.mockResolvedValue([]);
 	mockedFetchAddress.mockResolvedValue(null);
 	mockedFetchAddressSuggestions.mockResolvedValue({ suggestions: [], failed: false });
-	mockedSendVehicleReport.mockResolvedValue(true);
+	mockedSendVehicleReport.mockResolvedValue({ ok: true });
 };
 
 const uploadPhotos = (...files: File[]) => {
@@ -495,7 +495,7 @@ describe('ReportForm', () => {
 		setDefaultMocks();
 		mockedGetProfile.mockResolvedValue(validProfile);
 		mockDraft({ vehicles: [makeVehicle({ id: 'veh-1' })], photos: [makePhoto('photo-1')] });
-		mockedSendVehicleReport.mockResolvedValue(false);
+		mockedSendVehicleReport.mockResolvedValue({ ok: false });
 		await renderForm();
 		await resumeDraft();
 		await submitForm();
@@ -569,7 +569,7 @@ describe('ReportForm', () => {
 			vehicles: [makeVehicle({ id: 'veh-1' })],
 			photos: [makePhoto('photo-1')]
 		});
-		mockedSendVehicleReport.mockResolvedValue(true);
+		mockedSendVehicleReport.mockResolvedValue({ ok: true });
 
 		await renderForm();
 		await resumeDraft();
@@ -594,7 +594,7 @@ describe('ReportForm', () => {
 			vehicles: [makeVehicle({ id: 'veh-1' })],
 			photos: [makePhoto('photo-1')]
 		});
-		mockedSendVehicleReport.mockResolvedValue(true);
+		mockedSendVehicleReport.mockResolvedValue({ ok: true });
 
 		await renderForm();
 		await resumeDraft();
@@ -636,7 +636,7 @@ describe('ReportForm', () => {
 			setDefaultMocks();
 			mockedGetProfile.mockResolvedValue(validProfile);
 			mockDraft({ vehicles: [vehicle], photos: [makePhoto('photo-1')] });
-			mockedSendVehicleReport.mockResolvedValue(true);
+			mockedSendVehicleReport.mockResolvedValue({ ok: true });
 			await renderForm();
 			await resumeDraft();
 			await expect.element(page.getByLabelText('Kennzeichen')).toHaveValue('K-AA1111');
@@ -827,7 +827,7 @@ describe('ReportForm', () => {
 			await expect
 				.element(confirmDialog)
 				.toMatchTextContent(
-					'Für Köln ist kein Empfänger hinterlegt. Es kann nichts gesendet werden.'
+					'Für die Bußgeldstelle Köln ist kein Empfänger hinterlegt. Es kann nichts gesendet werden.'
 				);
 			await expect
 				.element(confirmDialog.getByText('Geht an die Bußgeldstelle'))
@@ -835,6 +835,55 @@ describe('ReportForm', () => {
 			await expect
 				.element(confirmDialog.getByRole('button', { name: 'Jetzt senden' }))
 				.toBeDisabled();
+		});
+	});
+
+	describe('Moduswechsel während des Versands', () => {
+		afterEach(() => {
+			appMode.reset();
+		});
+
+		it('behält Modus und Empfänger des Versandstarts für alle Fahrzeuge', async () => {
+			appMode.set('live');
+			setDefaultMocks();
+			mockedGetProfile.mockResolvedValue(validProfile);
+			mockDraft({
+				vehicles: [
+					makeVehicle({ id: 'veh-1' }),
+					makeVehicle({
+						id: 'veh-2',
+						photoIds: ['photo-2'],
+						licensePlate: 'BN-BB2222',
+						locationPostcode: '53111',
+						locationCity: 'Bonn'
+					})
+				],
+				photos: [makePhoto('photo-1'), makePhoto('photo-2')]
+			});
+			// Der Melder wechselt in den Demo-Modus, während das erste Fahrzeug noch gesendet wird.
+			mockedSendVehicleReport.mockImplementationOnce(async () => {
+				appMode.set('demo');
+				return { ok: true };
+			});
+			mockedSendVehicleReport.mockResolvedValue({ ok: true });
+			await renderForm();
+			await resumeDraft();
+			await expect.element(page.getByLabelText('Kennzeichen').first()).toHaveValue('K-AA1111');
+			await userEvent.click(page.getByRole('button', { name: 'Absenden' }));
+
+			await userEvent.click(
+				page
+					.getByRole('dialog', { name: /absenden\?/ })
+					.getByRole('button', { name: 'Jetzt senden' })
+			);
+
+			await vi.waitFor(() => expect(mockedAddEntry).toHaveBeenCalledTimes(2));
+			const secondBody = mockedSendVehicleReport.mock.calls[1][0];
+			expect(secondBody.get('mode')).toBe('live');
+			expect(mockedAddEntry.mock.calls[1][0].incident?.email).toMatchObject({
+				recipient: 'live@stadt-bonn.example.org',
+				mode: 'live'
+			});
 		});
 	});
 
@@ -1137,7 +1186,9 @@ describe('ReportForm', () => {
 			],
 			photos: [makePhoto('photo-1'), makePhoto('photo-2')]
 		});
-		mockedSendVehicleReport.mockResolvedValueOnce(true).mockResolvedValueOnce(false);
+		mockedSendVehicleReport
+			.mockResolvedValueOnce({ ok: true })
+			.mockResolvedValueOnce({ ok: false });
 
 		await renderForm();
 		await resumeDraft();
@@ -1160,7 +1211,7 @@ describe('ReportForm', () => {
 			vehicles: [makeVehicle({ id: 'veh-1' })],
 			photos: [makePhoto('photo-1')]
 		});
-		mockedSendVehicleReport.mockResolvedValue(false);
+		mockedSendVehicleReport.mockResolvedValue({ ok: false });
 
 		await renderForm();
 		await resumeDraft();

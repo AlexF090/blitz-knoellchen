@@ -11,7 +11,11 @@ import { buildHistoryEntry } from '#lib/history/buildHistoryEntry.ts';
 import type { HistoryEntry } from '#lib/history/db.ts';
 import type { PhotoEntry, ReportFormData } from '#lib/validation/formSchema.ts';
 import { normalizeLicensePlate } from '#lib/validation/formSchema.ts';
-import { resolveVehicleRecipient } from './resolveVehicleRecipient.ts';
+import {
+	describeCitiesWithoutRecipient,
+	resolveVehicleRecipient
+} from './resolveVehicleRecipient.ts';
+import type { SendOutcome } from './sendClient.ts';
 import { buildSendFormData } from './sendFormData.ts';
 import type { VehicleSendResult } from './sendResults.ts';
 
@@ -21,7 +25,7 @@ export interface SubmitVehicleReportsInput {
 	mode: AppMode;
 	// Netzwerk-, Storage- und Zufallsquellen kommen von außen — analog zu buildHistoryEntry hält
 	// das die Funktion ohne Rendering und ohne Modul-Mocking testbar.
-	send: (body: FormData) => Promise<boolean>;
+	send: (body: FormData) => Promise<SendOutcome>;
 	saveHistoryEntry: (entry: HistoryEntry) => Promise<unknown>;
 	createId: () => string;
 	now: () => number;
@@ -106,7 +110,7 @@ export const submitVehicleReports = async ({
 		const { city, email: recipientEmail } = resolveVehicleRecipient(vehicle, recipientEmailFor);
 		if (!city || !recipientEmail) {
 			const skipReason = city
-				? `Für die Bußgeldstelle ${city.label} ist kein Empfänger hinterlegt.`
+				? describeCitiesWithoutRecipient([city.label])
 				: 'Zur Tatort-PLZ gibt es keine zuständige Bußgeldstelle.';
 			console.error('Fahrzeug wird nicht gesendet', { vehicleId: vehicle.id, skipReason });
 			results.push({
@@ -133,7 +137,7 @@ export const submitVehicleReports = async ({
 					)
 				: [];
 
-		const ok = await send(
+		const outcome = await send(
 			buildSendFormData({
 				profile: form,
 				vehicle,
@@ -152,10 +156,11 @@ export const submitVehicleReports = async ({
 		results.push({
 			vehicleId: vehicle.id,
 			licensePlate: normalizeLicensePlate(vehicle.licensePlate, vehicle.licensePlateCountry),
-			ok
+			ok: outcome.ok,
+			...(outcome.ok || !outcome.blockedReason ? {} : { skipReason: outcome.blockedReason })
 		});
 
-		if (!ok) continue;
+		if (!outcome.ok) continue;
 
 		// Die E-Mail ist bereits raus: Ein Fehler beim Schreiben der Historie darf den Versand nicht
 		// als gescheitert erscheinen lassen, sonst verschickt ein erneuter Klick die Anzeige doppelt.

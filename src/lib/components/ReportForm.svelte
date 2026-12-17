@@ -838,17 +838,21 @@
 		sendError = null;
 		sendResults = [];
 
+		// Der Modus gilt für den ganzen Versand: Wechselt er währenddessen, gehen alle Fahrzeuge
+		// weiter an Empfänger und Modus vom Start.
+		const mode = appMode.current;
+
 		try {
 			await saveProfileFields();
 
 			const results = await submitVehicleReports({
 				form,
-				mode: appMode.current,
+				mode,
 				send: sendVehicleReport,
 				saveHistoryEntry: addEntry,
 				createId: () => crypto.randomUUID(),
 				now: Date.now,
-				recipientEmailFor,
+				recipientEmailFor: (cityId) => findRecipientEmail(recipientEmails, cityId, mode),
 				// Die beim Öffnen geladene Historie: Meldungen dieses Versands zählen nicht mit.
 				findPreviousReports: (plate, country) =>
 					previousReportFinder.find(historyEntries, plate, country)
