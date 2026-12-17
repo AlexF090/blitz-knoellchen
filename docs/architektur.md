@@ -138,7 +138,7 @@ Feld bleiben gültig, und die Datenschutzerklärung nennt es.
 Jeder Vorfall im Speicher hat eine `cityId`. Fehlt sie, erhält er `CITY_ID_OF_ENTRIES_WITHOUT_CITY`
 (Köln, `src/lib/config/cities.ts`): Das IndexedDB-Upgrade auf Version 5 setzt sie bei allen
 Vorfällen ohne Stadt, und der Import einer Sicherung ohne Stadt tut dasselbe (`BACKUP_VERSION`
-bleibt 1). Eine unbekannte Stadt in einer Sicherung lässt den Import scheitern. Die Historie nennt
+bleibt 1). Eine leere `cityId` in einer Sicherung gilt wie eine fehlende; eine unbekannte Stadt (z. B. aus einer neueren App-Version) bleibt erhalten und lässt den Import nicht scheitern, die Historie zeigt sie mit festem Text (`describeHistoryCity`). Die Historie nennt
 die Bußgeldstelle je Eintrag.
 
 Scheitert die Zuordnung im Upgrade, bricht `db.ts` die Upgrade-Transaktion ab (ein
@@ -1251,21 +1251,30 @@ Suchrechteck (`autocompleteRectangle`), `buildEmailBody` und optional `legalDecl
   Region, die erst mit ihrem Inhalt entsteht, nicht ansagen (WCAG 4.1.3). Nur die jeweils sichtbare
   Ansicht (Rumpf, Zusammenfassung des Tatort-Blocks oder zugeklappte Karte) trägt eine Region, damit
   nichts doppelt angesagt wird und keine ids doppelt vorkommen.
-- **Bußgeldstelle ohne Empfänger** meldet der Tatort-Block schon an der Auswahl („Für Köln ist kein
+- **Bußgeldstelle ohne Empfänger** meldet der Tatort-Block schon an der Auswahl („Für die Bußgeldstelle Köln ist kein
   Empfänger hinterlegt. Diese Anzeige kann nicht gesendet werden.“, `describeMissingRecipient`,
-  per `aria-describedby` am Feld), nicht erst in Vorschau und Bestätigungsdialog.
+  per `aria-describedby` am Feld), nicht erst in Vorschau und Bestätigungsdialog. Auch die
+  zugeklappte Karte zeigt den Hinweis (eigene Live-Region, nur eine Ansicht gleichzeitig). Der Satz
+  „Für die Bußgeldstelle X ist kein Empfänger hinterlegt.“ kommt überall aus
+  `describeCitiesWithoutRecipient` (Tatort-Block, Vorschau, Bestätigungsdialog,
+  `submitVehicleReports`, `api/send`); Zusätze wie „Diese Anzeige kann nicht gesendet werden.“
+  hängt der jeweilige Kontext getrennt an.
 - **Empfänger und Stadt je Fahrzeug** bestimmt `resolveVehicleRecipient`
   (`src/lib/report/resolveVehicleRecipient.ts`) an einer Stelle; Vorschau, Bestätigungsdialog und
   Versand nutzen sie. Ein Fahrzeug ohne Stadt oder Empfänger sendet `submitVehicleReports` nicht;
   das Ergebnis trägt dann einen `skipReason`. Das Formular nennt ihn unter „Nicht gesendet“ und
   bittet nur für Fahrzeuge mit gescheitertem Versand um einen neuen Versuch (`describePartialSend`);
   wurden alle Fahrzeuge übersprungen, steht der Grund statt einer Wiederholungsaufforderung
-  (`describeNothingSent`).
+  (`describeNothingSent`). Antwortet `api/send` mit 503 und einem Grund, reicht `sendClient.ts`
+  ihn als `blockedReason` weiter (Antwort-Body als `unknown` geprüft); `submitVehicleReports`
+  macht daraus einen `skipReason`, sodass kein „erneut versuchen“ erscheint. Den Modus hält
+  `sendReports` beim Start des Versands fest und bindet den Empfänger daran, damit ein
+  Moduswechsel mitten im Versand Empfänger und Modus nicht auseinanderlaufen lässt.
 - **Entwurf mit entfernten Angaben:** Beim Fortsetzen entfernt `prepareVehiclesForResume`
   (`src/lib/history/draftResume.ts`) veraltete Verstoßart-ids und eine unbekannte manuelle
   Bußgeldstelle und meldet jede entfernte Angabe als Hinweis über dem Formular (dauerhafte Live-Region
   `role="status"`, nur der Inhalt wechselt).
-  Unbekannte ids nennt der Hinweis ohne Label. `findPendingResumeNotices` nimmt einen Hinweis zurück,
+  Unbekannte ids nennt der Hinweis ohne Label. Die Hinweise tragen keine Fahrzeugnummer; `describeResumeNotice` setzt „Fahrzeug N:“ bei mehreren Fahrzeugen aus der aktuellen Position ein, sie bleibt also nach dem Entfernen eines Fahrzeugs richtig. `findPendingResumeNotices` nimmt einen Hinweis zurück,
   sobald der Melder die Angabe neu gesetzt (eine Verstoßart gewählt, die nicht zum übrig gebliebenen
   Rest des Entwurfs gehörte; Bußgeldstelle) oder das Fahrzeug entfernt hat; bloßes Abwählen einer
   übrig gebliebenen Verstoßart erledigt den Hinweis nicht; das Formular ersetzt seine Liste durch das Ergebnis, ein erledigter Hinweis kehrt
@@ -1328,7 +1337,7 @@ Ordnungsamt Siegburg noch nicht geklärt.
 
 1. In `src/lib/config/cities.ts` einen Eintrag in `CITIES` mit PLZ-Liste (amtliche Quelle im
    Kommentar) und Suchrechteck ergänzen; `legalDeclaration` nur, wenn die Stadt eine verlangt.
-   `CityId` (aus `CITY_IDS`; `CITIES` muss genau diese Schlüssel führen) zwingt dazu, die Stadt in den Empfänger-Tabellen von
+   `CityId` (Union der Stadt-ids in `cities.ts`; `CITIES` muss genau diese Schlüssel führen) zwingt dazu, die Stadt in den Empfänger-Tabellen von
    `cities.server.ts` zu ergänzen: Sonst scheitert die Typprüfung.
 2. In `src/env.ts` eine Variable `RECIPIENT_EMAIL_LIVE_<STADT>` deklarieren und in
    `src/lib/config/cities.server.ts` eintragen; außerdem in `.env.example`, `.github/workflows/ci.yml`,
