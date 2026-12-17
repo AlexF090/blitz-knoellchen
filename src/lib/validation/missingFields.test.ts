@@ -9,7 +9,8 @@ import {
 	keepCheckedVehicleErrors,
 	listFormIssues,
 	listVehicleOverview,
-	selectCheckedIssues
+	selectCheckedIssues,
+	type FormIssue
 } from './missingFields.ts';
 
 describe('listFormIssues', () => {
@@ -163,6 +164,16 @@ describe('Belehrungs-Fehler nach dem Absende-Versuch', () => {
 
 	it('verlangt eine Belehrung nur von Fahrzeugen, deren Stadt sie verlangt', () => {
 		expect(isLegalDeclarationChecked([vehicles[0]], new Set(['koeln']))).toBe(false);
+	});
+
+	it('blendet andere Formularfelder nicht aus', () => {
+		const otherFormFieldIssue: FormIssue = {
+			message: 'Anderes Feld fehlt',
+			target: { type: 'formField', elementId: 'other-field' }
+		};
+		expect(
+			selectCheckedIssues([otherFormFieldIssue], vehicles, new Set()).map((issue) => issue.message)
+		).toEqual(['Anderes Feld fehlt']);
 	});
 });
 

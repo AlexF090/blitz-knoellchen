@@ -87,7 +87,9 @@ export const selectCheckedIssues = (
 	const legalDeclarationChecked = isLegalDeclarationChecked(vehicles, checkedVehicleIds);
 	return issues.filter(({ target }) => {
 		if (target.type === 'vehicleField') return checkedBlockIds.has(target.blockElementId);
-		if (target.type === 'formField') return legalDeclarationChecked;
+		if (target.type === 'formField' && target.elementId === LEGAL_DECLARATION_ELEMENT_ID) {
+			return legalDeclarationChecked;
+		}
 		return true;
 	});
 };
