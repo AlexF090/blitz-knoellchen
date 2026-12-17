@@ -18,3 +18,12 @@ export const resolveVehicleRecipient = (
 	const city = resolveVehicleCity(vehicle);
 	return { city, email: city ? recipientEmailFor(city.id) : null };
 };
+
+/**
+ * Hinweis für den Tatort-Block, wenn die zuständige Stadt keinen Empfänger hat und die Anzeige
+ * deshalb nicht gesendet werden kann; sonst `null`. Ohne Stadt meldet die Validierung.
+ */
+export const describeMissingRecipient = ({ city, email }: VehicleRecipient): string | null =>
+	city && !email
+		? `Für ${city.label} ist kein Empfänger hinterlegt. Diese Anzeige kann nicht gesendet werden.`
+		: null;

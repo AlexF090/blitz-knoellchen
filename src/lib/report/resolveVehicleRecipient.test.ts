@@ -1,6 +1,6 @@
 import { CITIES } from '#lib/config/cities.ts';
 import { describe, expect, it } from 'vitest';
-import { resolveVehicleRecipient } from './resolveVehicleRecipient.ts';
+import { describeMissingRecipient, resolveVehicleRecipient } from './resolveVehicleRecipient.ts';
 
 const recipientEmailFor = (cityId: string) => (cityId === 'bonn' ? 'bonn@example.org' : null);
 
@@ -36,5 +36,28 @@ describe('resolveVehicleRecipient', () => {
 		expect(
 			resolveVehicleRecipient({ locationPostcode: '53111', cityId: 'mars' }, recipientEmailFor)
 		).toEqual({ city: null, email: null });
+	});
+});
+
+describe('describeMissingRecipient', () => {
+	it('nennt die Stadt ohne Empfänger', () => {
+		expect(
+			describeMissingRecipient(
+				resolveVehicleRecipient({ locationPostcode: '50667' }, recipientEmailFor)
+			)
+		).toBe('Für Köln ist kein Empfänger hinterlegt. Diese Anzeige kann nicht gesendet werden.');
+	});
+
+	it('schweigt bei vorhandenem Empfänger und ohne Stadt', () => {
+		expect(
+			describeMissingRecipient(
+				resolveVehicleRecipient({ locationPostcode: '53111' }, recipientEmailFor)
+			)
+		).toBeNull();
+		expect(
+			describeMissingRecipient(
+				resolveVehicleRecipient({ locationPostcode: '10115' }, recipientEmailFor)
+			)
+		).toBeNull();
 	});
 });
