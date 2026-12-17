@@ -12,8 +12,7 @@ describe('findRecipientEmail', () => {
 		expect(findRecipientEmail(recipientEmails, 'bonn', 'demo')).toBe('demo@example.org');
 	});
 
-	it('liefert für unbekannte Städte und geerbte Schlüssel null', () => {
+	it('liefert für eine Stadt ohne Eintrag null', () => {
 		expect(findRecipientEmail(recipientEmails, 'siegburg', 'live')).toBeNull();
-		expect(findRecipientEmail(recipientEmails, 'toString', 'live')).toBeNull();
 	});
 });

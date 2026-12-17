@@ -23,11 +23,12 @@ const lookupRecipientEmail = (cityId: CityId, mode: AppMode): string | null => {
 // verschickt wird), damit Nutzer wissen, nach welcher Adresse sie in Postfach/Spam-Ordner suchen
 // müssen.
 export const load = (() => {
-	const recipientEmails: RecipientEmails = Object.fromEntries(
-		Object.values(CITIES).map((city) => [
-			city.id,
-			{ demo: lookupRecipientEmail(city.id, 'demo'), live: lookupRecipientEmail(city.id, 'live') }
-		])
-	);
+	const recipientEmails: RecipientEmails = {};
+	for (const city of Object.values(CITIES)) {
+		recipientEmails[city.id] = {
+			demo: lookupRecipientEmail(city.id, 'demo'),
+			live: lookupRecipientEmail(city.id, 'live')
+		};
+	}
 	return { recipientEmails, senderEmail: EMAIL_FROM };
 }) satisfies PageServerLoad;

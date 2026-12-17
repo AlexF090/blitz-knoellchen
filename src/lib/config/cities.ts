@@ -77,11 +77,8 @@ export interface GeoRectangle {
 	north: number;
 }
 
-/** Die ids aller unterstützten Städte; `CITIES` muss genau diese Schlüssel führen. */
-export const CITY_IDS = ['koeln', 'bonn', 'siegburg'] as const;
-
-/** Die id einer unterstützten Stadt. */
-export type CityId = (typeof CITY_IDS)[number];
+/** Die id einer unterstützten Stadt; `CITIES` muss genau diese Schlüssel führen. */
+export type CityId = 'koeln' | 'bonn' | 'siegburg';
 
 /** Stadtspezifische Konfiguration: Zuständigkeitsgebiet, E-Mail-Vorlage und Belehrung. */
 export interface City {
