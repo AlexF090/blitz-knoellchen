@@ -173,13 +173,18 @@ export const DRAFT_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 
 let dbPromise: Promise<IDBPDatabase<BlitzKnoellchenDB>> | undefined;
 
+/** Die Transaktion, in der `upgrade` die Datenbank auf den neuen Stand bringt. */
+type UpgradeTransaction = IDBPTransaction<
+	BlitzKnoellchenDB,
+	StoreNames<BlitzKnoellchenDB>[],
+	'versionchange'
+>;
+
 /**
  * Trägt bei jedem Eintrag mit Vorfall ohne Stadt die Stadt `CITY_ID_OF_ENTRIES_WITHOUT_CITY` ein,
  * damit jeder Vorfall in der Datenbank eine Stadt hat.
  */
-const assignCityToEntriesWithoutCity = async (
-	transaction: IDBPTransaction<BlitzKnoellchenDB, StoreNames<BlitzKnoellchenDB>[], 'versionchange'>
-) => {
+const assignCityToEntriesWithoutCity = async (transaction: UpgradeTransaction) => {
 	let cursor = await transaction.objectStore(STORE_NAME).openCursor();
 	while (cursor) {
 		const entry = cursor.value;
@@ -198,9 +203,7 @@ const assignCityToEntriesWithoutCity = async (
  * wirft `abort()` einen `InvalidStateError`; der Abbruch ist dann bereits erfolgt, der Fehler
  * wird nur protokolliert.
  */
-const abortUpgrade = (
-	transaction: IDBPTransaction<BlitzKnoellchenDB, StoreNames<BlitzKnoellchenDB>[], 'versionchange'>
-) => {
+const abortUpgrade = (transaction: UpgradeTransaction) => {
 	try {
 		transaction.abort();
 	} catch (abortError) {
@@ -230,7 +233,7 @@ const getDb = () => {
 			transaction.done.catch((error: unknown) => {
 				console.error('Upgrade der Historie-Datenbank abgebrochen', error);
 			});
-			// `upgrade` läuft nur für Stände unterhalb der aktuellen Version 5, die Zuordnung also
+			// `upgrade` läuft nur für Stände unterhalb der aktuellen Version, die Zuordnung also
 			// immer. Ein Fehler bricht die Upgrade-Transaktion ab; `openDB` scheitert dann, die
 			// Datenbank bleibt auf dem alten Stand, und der nächste Zugriff versucht es erneut.
 			assignCityToEntriesWithoutCity(transaction).catch((error: unknown) => {
