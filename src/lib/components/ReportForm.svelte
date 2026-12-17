@@ -47,6 +47,7 @@
 	import { createEmptyForm, createEmptyVehicle } from '#lib/validation/emptyForm.ts';
 	import {
 		findFirstErrorTarget,
+		LEGAL_DECLARATION_ELEMENT_ID,
 		vehicleBlockElementId,
 		type ErrorTarget
 	} from '#lib/validation/fieldOrder.ts';
@@ -59,6 +60,9 @@
 		type VehicleOverviewEntry
 	} from '#lib/validation/missingFields.ts';
 	import { ChevronRight, TriangleAlert } from '@lucide/svelte';
+	import { findRequiredLegalDeclarations } from '#lib/config/resolveCity.ts';
+	import Checkbox from './Checkbox.svelte';
+	import FieldError from './FieldError.svelte';
 	import {
 		isFormValid,
 		MAX_PHOTOS_PER_VEHICLE,
@@ -195,6 +199,13 @@
 			return errorRevealCount;
 		}
 	});
+
+	/** Belehrungen der Städte, an die die Vorfälle gehen; leer, wenn keine Stadt eine verlangt. */
+	const requiredLegalDeclarations = $derived(findRequiredLegalDeclarations(form.vehicles));
+	// Wie die übrigen Felder erst nach dem Absende-Versuch, dann live.
+	const shownLegalDeclarationError = $derived(
+		checkedVehicleIds ? liveErrors?.legalDeclarationConfirmed : undefined
+	);
 
 	/** Stand je Vorfall für die Übersicht in der Desktop-Zusammenfassung. */
 	const vehicleOverview = $derived(
@@ -706,6 +717,8 @@
 	const focusErrorTarget = async (target: ErrorTarget) => {
 		if (target.type === 'photos') {
 			photosCardElement?.scrollIntoView({ behavior: scrollBehavior(), block: 'center' });
+		} else if (target.type === 'formField') {
+			document.getElementById(target.elementId)?.focus();
 		} else if (target.type === 'profileField') {
 			// Im Lesemodus gibt es die Profilfelder nicht; erst aufklappen, dann fokussieren.
 			if (!isEditingProfile) {
@@ -819,10 +832,12 @@
 
 			if (form.vehicles.length === 0) {
 				startNewReport();
+				// Die Bestätigung gilt nur für diesen Versand; die nächste Anzeige fragt erneut.
 				form = {
 					...form,
 					photos: [],
-					vehicles: []
+					vehicles: [],
+					legalDeclarationConfirmed: false
 				};
 			}
 			pruneCollapsedVehicles();
@@ -966,6 +981,47 @@
 	</div>
 {/snippet}
 
+{#snippet legalDeclarationSection()}
+	{#if requiredLegalDeclarations.length > 0}
+		<section aria-labelledby="legal-declaration-heading">
+			<h2 id="legal-declaration-heading" class="section-header">Belehrung</h2>
+			<div class="group-inset p-4">
+				<div id="legal-declaration-text" class="flex flex-col gap-3 text-lg text-ink">
+					{#each requiredLegalDeclarations as declaration (declaration.cityLabel)}
+						<p>
+							<span class="font-semibold">Bußgeldstelle {declaration.cityLabel}:</span>
+							{declaration.text}
+						</p>
+					{/each}
+				</div>
+				<label class="mt-4 flex min-h-11 cursor-pointer items-center gap-3 text-lg text-ink">
+					<Checkbox
+						id={LEGAL_DECLARATION_ELEMENT_ID}
+						name={LEGAL_DECLARATION_ELEMENT_ID}
+						required
+						aria-required="true"
+						aria-invalid={Boolean(shownLegalDeclarationError)}
+						aria-describedby={shownLegalDeclarationError
+							? `legal-declaration-text ${LEGAL_DECLARATION_ELEMENT_ID}-error`
+							: 'legal-declaration-text'}
+						bind:checked={
+							() => form.legalDeclarationConfirmed ?? false,
+							(checked) => (form.legalDeclarationConfirmed = checked)
+						}
+					/>
+					Ich habe die Belehrung gelesen und bestätige sie.
+				</label>
+				{#if shownLegalDeclarationError}
+					<FieldError
+						id="{LEGAL_DECLARATION_ELEMENT_ID}-error"
+						message={shownLegalDeclarationError}
+					/>
+				{/if}
+			</div>
+		</section>
+	{/if}
+{/snippet}
+
 {#snippet totalCost()}
 	{#if form.vehicles.length > 1 && vehicleFineEstimates.some(Boolean)}
 		<section aria-labelledby="total-fine-heading" class="mb-4">
@@ -1058,6 +1114,7 @@
 				{#if form.vehicles.length > 0}
 					{@render vehicleList()}
 					{@render addVehicleButton()}
+					{@render legalDeclarationSection()}
 				{/if}
 			{/if}
 		</div>
@@ -1101,6 +1158,7 @@
 				{@render vehicleList()}
 				{@render addVehicleButton()}
 			</div>
+			{@render legalDeclarationSection()}
 		{/if}
 		{@render totalCost()}
 

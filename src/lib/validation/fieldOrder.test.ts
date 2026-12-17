@@ -49,6 +49,29 @@ describe('findFirstErrorTarget', () => {
 		expect(later).toMatchObject({ fieldElementId: 'incidentTypeIds-v1' });
 	});
 
+	it('ordnet die Bußgeldstelle nach dem Ort und vor dem Kennzeichen ein', () => {
+		const target = findFirstErrorTarget(
+			{ vehicles: [{ licensePlate: 'Pflicht', cityId: 'Unbekannt' }] },
+			['v1']
+		);
+		expect(target).toEqual({
+			type: 'vehicleField',
+			fieldElementId: 'cityId-v1',
+			blockElementId: 'vehicle-block-v1'
+		});
+	});
+
+	it('springt erst nach allen Fahrzeugfehlern zur Belehrung', () => {
+		const declarationOnly = findFirstErrorTarget({ legalDeclarationConfirmed: 'x' }, ['v1']);
+		expect(declarationOnly).toEqual({ type: 'formField', elementId: 'legalDeclarationConfirmed' });
+
+		const withVehicleError = findFirstErrorTarget(
+			{ legalDeclarationConfirmed: 'x', vehicles: [{ make: 'Pflicht' }] },
+			['v1']
+		);
+		expect(withVehicleError).toMatchObject({ fieldElementId: 'make-v1' });
+	});
+
 	it('ordnet den Zeitmodus vor Datum und Uhrzeit ein', () => {
 		const target = findFirstErrorTarget({ vehicles: [{ date: 'x', timeMode: 'y' }] }, ['v1']);
 		expect(target).toMatchObject({ fieldElementId: 'timeMode-v1' });

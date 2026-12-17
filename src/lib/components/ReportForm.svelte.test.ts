@@ -612,6 +612,74 @@ describe('ReportForm', () => {
 		expect(mockedSendVehicleReport).toHaveBeenCalledTimes(1);
 	});
 
+	describe('Belehrung', () => {
+		const siegburgVehicle = () =>
+			makeVehicle({
+				id: 'veh-1',
+				licensePlate: 'K-AA1111',
+				locationStreet: 'Kaiserstraße',
+				locationHouseNumber: '1',
+				locationPostcode: '53721',
+				locationCity: 'Siegburg'
+			});
+		const declarationCheckbox = () =>
+			page.getByRole('checkbox', { name: 'Ich habe die Belehrung gelesen und bestätige sie.' });
+
+		const renderWithVehicle = async (vehicle: VehicleEntry) => {
+			setDefaultMocks();
+			mockedGetProfile.mockResolvedValue(validProfile);
+			mockDraft({ vehicles: [vehicle], photos: [makePhoto('photo-1')] });
+			mockedSendVehicleReport.mockResolvedValue(true);
+			await renderForm();
+			await resumeDraft();
+			await expect.element(page.getByLabelText('Kennzeichen')).toHaveValue('K-AA1111');
+		};
+
+		it('fragt nur nach der Belehrung, wenn ein Vorfall an Siegburg geht', async () => {
+			// Ohne Straße bleibt der Tatort-Block aufgeklappt, die Auswahl ist also erreichbar.
+			await renderWithVehicle(makeVehicle({ id: 'veh-1', locationStreet: '' }));
+			await expect.element(declarationCheckbox()).not.toBeInTheDocument();
+
+			await userEvent.selectOptions(
+				page.getByRole('combobox', { name: 'Bußgeldstelle' }),
+				'siegburg'
+			);
+
+			await expect.element(declarationCheckbox()).toBeInTheDocument();
+			await expect
+				.element(page.getByRole('region', { name: 'Belehrung' }))
+				.toMatchTextContent('§ 105 Abs. 1 OWiG');
+		});
+
+		it('sendet ohne Bestätigung nicht und führt zur Checkbox', async () => {
+			await renderWithVehicle(siegburgVehicle());
+			await expect.element(declarationCheckbox()).not.toBeChecked();
+
+			await submitForm();
+
+			await expect.element(declarationCheckbox()).toHaveFocus();
+			await expect.element(declarationCheckbox()).toHaveAttribute('aria-invalid', 'true');
+			await expect
+				.element(page.getByText('Bitte bestätige die Belehrung.').first())
+				.toBeInTheDocument();
+			expect(mockedSendVehicleReport).not.toHaveBeenCalled();
+		});
+
+		it('sendet mit Bestätigung und überträgt sie an den Server', async () => {
+			await renderWithVehicle(siegburgVehicle());
+
+			await userEvent.click(declarationCheckbox());
+			await submitForm();
+
+			await expect
+				.element(page.getByRole('dialog', { name: 'Anzeige erfolgreich versendet' }))
+				.toBeInTheDocument();
+			expect(mockedSendVehicleReport.mock.calls[0][0].get('legalDeclarationConfirmed')).toBe(
+				'true'
+			);
+		});
+	});
+
 	describe('Empfänger im Bestätigungsdialog', () => {
 		afterEach(() => {
 			appMode.reset();

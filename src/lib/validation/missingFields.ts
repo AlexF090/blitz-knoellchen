@@ -1,4 +1,5 @@
 import {
+	LEGAL_DECLARATION_ELEMENT_ID,
 	PROFILE_FIELD_ORDER,
 	listVehicleFieldIssues,
 	vehicleBlockElementId,
@@ -14,7 +15,7 @@ export interface FormIssue {
 
 /**
  * Listet alle Fehler des Formulars in der Reihenfolge, in der sie auf der Seite stehen: Fotos,
- * Angaben der meldenden Person, dann jedes Fahrzeug. Bei mehreren Fahrzeugen nennt jede Meldung
+ * Angaben der meldenden Person, jedes Fahrzeug, zuletzt die Belehrung. Bei mehreren Fahrzeugen nennt jede Meldung
  * ihren Vorfall, damit sie in der Statuszeile eindeutig bleibt.
  */
 export const listFormIssues = (formErrors: FormErrors, vehicleIds: string[]): FormIssue[] => {
@@ -43,6 +44,14 @@ export const listFormIssues = (formErrors: FormErrors, vehicleIds: string[]): Fo
 				}
 			});
 		}
+	}
+
+	// Die Bestätigung steht unter den Vorfällen, also auch in der Liste danach.
+	if (formErrors.legalDeclarationConfirmed) {
+		issues.push({
+			message: formErrors.legalDeclarationConfirmed,
+			target: { type: 'formField', elementId: LEGAL_DECLARATION_ELEMENT_ID }
+		});
 	}
 	return issues;
 };

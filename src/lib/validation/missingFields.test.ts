@@ -39,6 +39,19 @@ describe('listFormIssues', () => {
 		});
 	});
 
+	it('nennt die fehlende Bestätigung der Belehrung nach den Fahrzeugen', () => {
+		const issues = listFormIssues(
+			{ legalDeclarationConfirmed: 'Bitte bestätige die Belehrung.', vehicles: [{ make: 'x' }] },
+			['v1']
+		);
+
+		expect(issues.map((issue) => issue.target)).toEqual([
+			expect.objectContaining({ type: 'vehicleField' }),
+			{ type: 'formField', elementId: 'legalDeclarationConfirmed' }
+		]);
+		expect(issues[1].message).toBe('Bitte bestätige die Belehrung.');
+	});
+
 	it('nennt bei mehreren Fahrzeugen den Vorfall', () => {
 		const issues = listFormIssues({ vehicles: [{}, { make: 'Marke fehlt' }] }, ['a', 'b']);
 		expect(issues).toEqual([
