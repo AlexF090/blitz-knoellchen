@@ -48,7 +48,13 @@ describe('SubmitConfirmDialog', () => {
 				'Für Köln, Bonn ist kein Empfänger hinterlegt. Es kann nichts gesendet werden.'
 			);
 		await expect.element(page.getByText('Geht an die Bußgeldstellen')).not.toBeInTheDocument();
-		await expect.element(page.getByRole('button', { name: 'Jetzt senden' })).toBeDisabled();
+		const sendButton = page.getByRole('button', { name: 'Jetzt senden' });
+		await expect.element(sendButton).toBeDisabled();
+		await expect
+			.element(sendButton)
+			.toHaveAccessibleDescription(
+				'Für Köln, Bonn ist kein Empfänger hinterlegt. Es kann nichts gesendet werden.'
+			);
 	});
 
 	it('lässt den Versand zu, wenn mindestens ein Empfänger besteht', async () => {

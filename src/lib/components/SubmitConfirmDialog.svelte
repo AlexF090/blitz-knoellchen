@@ -37,6 +37,8 @@
 
 	// Ohne Empfänger geht nichts hinaus (Bußgeldstellen ohne Adresse); Absenden bleibt gesperrt.
 	const canSend = $derived(recipients.length > 0);
+	// Der gesperrte Button verweist auf den Grund, damit Screenreader ihn zum Button mitlesen.
+	const blockedReasonId = 'submit-confirm-dialog-blocked-reason';
 
 	/** Schließt die Rückfrage und startet den Versand. */
 	const confirm = () => {
@@ -53,7 +55,7 @@
 >
 	<div class="mt-2 flex flex-col gap-3">
 		{#if !canSend}
-			<p role="alert" class="text-lg font-semibold text-error-fg">
+			<p id={blockedReasonId} role="alert" class="text-lg font-semibold text-error-fg">
 				{citiesWithoutRecipient.length > 0
 					? `Für ${citiesWithoutRecipient.join(', ')} ist kein Empfänger hinterlegt.`
 					: 'Es ist kein Empfänger hinterlegt.'}
@@ -113,7 +115,13 @@
 		<button type="button" onclick={() => dialog?.close()} class="flex-1 {buttonSecondary}">
 			Zurück
 		</button>
-		<button type="button" onclick={confirm} disabled={!canSend} class="flex-1 {buttonPrimary}">
+		<button
+			type="button"
+			onclick={confirm}
+			disabled={!canSend}
+			aria-describedby={canSend ? undefined : blockedReasonId}
+			class="flex-1 {buttonPrimary}"
+		>
 			Jetzt senden
 		</button>
 	{/snippet}
