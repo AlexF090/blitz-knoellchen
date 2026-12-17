@@ -10,7 +10,8 @@
 	import FineBreakdown from '#lib/components/FineBreakdown.svelte';
 	import PageHeader from '#lib/components/PageHeader.svelte';
 	import PhotoViewer, { type ViewerPhoto } from '#lib/components/PhotoViewer.svelte';
-	import { CITIES } from '#lib/config/cities.ts';
+	import { KNOWN_INCIDENT_TYPES } from '#lib/config/cities.ts';
+	import { describeHistoryCity } from '#lib/config/resolveCity.ts';
 	import { estimateFees, sumFineEstimatesWithFees } from '#lib/fines/estimateFees.ts';
 	import { clearEntries, deleteEntry, listEntries, type HistoryEntry } from '#lib/history/db.ts';
 	import { estimateHistoryEntryFine } from '#lib/history/historyFine.ts';
@@ -125,7 +126,7 @@
 		new Map(
 			entries.map((entry) => [
 				entry.id,
-				estimateFees(estimateHistoryEntryFine(entry, CITIES.koeln.incidentTypes))
+				estimateFees(estimateHistoryEntryFine(entry, KNOWN_INCIDENT_TYPES))
 			])
 		)
 	);
@@ -245,6 +246,11 @@
 					</button>
 				</div>
 				<p class="text-lg text-ink-muted">{entry.locationAddress}</p>
+				{#if entry.incident}
+					<p class="text-base text-ink-muted">
+						Bußgeldstelle {describeHistoryCity(entry.incident.cityId)}
+					</p>
+				{/if}
 				{#if entry.licensePlate}
 					<p class="text-base text-ink-muted">
 						{entry.licensePlate} · {entry.make} · {entry.color}

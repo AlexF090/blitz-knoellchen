@@ -126,7 +126,7 @@ export default defineConfig({
 				manifest: {
 					name: 'Blitz-Knöllchen',
 					short_name: 'Blitz-Knöllchen',
-					description: 'Falschparker in rund 30 Sekunden an die Bußgeldstelle Köln melden.',
+					description: 'Falschparker in rund 30 Sekunden in Köln, Bonn und Siegburg melden.',
 					lang: 'de',
 					start_url: '/',
 					display: 'standalone',
@@ -322,7 +322,8 @@ export default defineConfig({
 					name: 'server',
 					environment: 'node',
 					include: ['src/**/*.{test,spec}.{js,ts}'],
-					exclude: ['src/**/*.svelte.{test,spec}.{js,ts}']
+					exclude: ['src/**/*.svelte.{test,spec}.{js,ts}'],
+					setupFiles: ['./src/vitest-server-setup.ts']
 				}
 			}
 		]

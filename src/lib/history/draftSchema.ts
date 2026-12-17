@@ -26,7 +26,8 @@ const isValidVehicle = (value: unknown): value is VehicleEntry => {
 		(value.timeMode === 'halteverstoss' || value.timeMode === 'parkverstoss') &&
 		typeof value.locationStreet === 'string' &&
 		typeof value.locationPostcode === 'string' &&
-		typeof value.locationCity === 'string'
+		typeof value.locationCity === 'string' &&
+		(value.cityId === undefined || typeof value.cityId === 'string')
 	);
 };
 

@@ -1,9 +1,14 @@
 import {
+	LEGAL_DECLARATION_ELEMENT_ID,
 	PROFILE_FIELD_ORDER,
 	listVehicleFieldIssues,
 	vehicleBlockElementId,
 	type ErrorTarget
 } from './fieldOrder.ts';
+import {
+	findRequiredLegalDeclarations,
+	type CityResolutionFields
+} from '#lib/config/resolveCity.ts';
 import type { FormErrors, VehicleEntry } from './formSchema.ts';
 
 /** Eine fehlende oder fehlerhafte Angabe des Formulars mit ihrem Sprungziel. */
@@ -14,8 +19,8 @@ export interface FormIssue {
 
 /**
  * Listet alle Fehler des Formulars in der Reihenfolge, in der sie auf der Seite stehen: Fotos,
- * Angaben der meldenden Person, dann jedes Fahrzeug. Bei mehreren Fahrzeugen nennt jede Meldung
- * ihren Vorfall, damit sie in der Statuszeile eindeutig bleibt.
+ * Angaben der meldenden Person, jedes Fahrzeug, zuletzt die Belehrung. Bei mehreren Fahrzeugen
+ * nennt jede Meldung ihren Vorfall, damit sie in der Statuszeile eindeutig bleibt.
  */
 export const listFormIssues = (formErrors: FormErrors, vehicleIds: string[]): FormIssue[] => {
 	const issues: FormIssue[] = [];
@@ -44,22 +49,49 @@ export const listFormIssues = (formErrors: FormErrors, vehicleIds: string[]): Fo
 			});
 		}
 	}
+
+	// Die Bestätigung steht unter den Vorfällen, also auch in der Liste danach.
+	if (formErrors.legalDeclarationConfirmed) {
+		issues.push({
+			message: formErrors.legalDeclarationConfirmed,
+			target: { type: 'formField', elementId: LEGAL_DECLARATION_ELEMENT_ID }
+		});
+	}
 	return issues;
 };
 
 /**
+ * Verlangt mindestens ein geprüfter Vorfall eine Belehrung? Nur dann mahnt das Formular sie an;
+ * ein Vorfall, der erst nach dem Absende-Versuch hinzukam, startet auch hier ohne Warnung.
+ */
+export const isLegalDeclarationChecked = (
+	vehicles: (CityResolutionFields & { id: string })[],
+	checkedVehicleIds: ReadonlySet<string>
+): boolean =>
+	vehicles.some(
+		(vehicle) =>
+			checkedVehicleIds.has(vehicle.id) && findRequiredLegalDeclarations([vehicle]).length > 0
+	);
+
+/**
  * Die Angaben, die das Formular nach einem Absende-Versuch anmahnt: alle außer denen von Vorfällen,
- * die erst nach dem Versuch entstanden sind. Ein frisch hinzugekommener Vorfall startet so ohne
- * Warnungen.
+ * die erst nach dem Versuch entstanden sind, und der Belehrung, solange kein geprüfter Vorfall sie
+ * verlangt. Ein frisch hinzugekommener Vorfall startet so ohne Warnungen.
  */
 export const selectCheckedIssues = (
 	issues: FormIssue[],
+	vehicles: (CityResolutionFields & { id: string })[],
 	checkedVehicleIds: ReadonlySet<string>
 ): FormIssue[] => {
 	const checkedBlockIds = new Set([...checkedVehicleIds].map(vehicleBlockElementId));
-	return issues.filter(
-		({ target }) => target.type !== 'vehicleField' || checkedBlockIds.has(target.blockElementId)
-	);
+	const legalDeclarationChecked = isLegalDeclarationChecked(vehicles, checkedVehicleIds);
+	return issues.filter(({ target }) => {
+		if (target.type === 'vehicleField') return checkedBlockIds.has(target.blockElementId);
+		if (target.type === 'formField' && target.elementId === LEGAL_DECLARATION_ELEMENT_ID) {
+			return legalDeclarationChecked;
+		}
+		return true;
+	});
 };
 
 /**

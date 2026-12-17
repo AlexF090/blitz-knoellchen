@@ -1,6 +1,6 @@
 {
 	"name": "blitz-knoellchen",
-	"description": "Progressive Web App zur Meldung von Falschparkern an die Bußgeldstelle Köln per E-Mail.",
+	"description": "Progressive Web App zur Meldung von Falschparkern an die Bußgeldstellen in Köln, Bonn und Siegburg per E-Mail.",
 	"private": true,
 	"license": "UNLICENSED",
 	"version": "1.2.0",

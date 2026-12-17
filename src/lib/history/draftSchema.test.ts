@@ -60,6 +60,19 @@ describe('parseStoredDraft', () => {
 		expect(parse('ja')).toBe(false);
 	});
 
+	it('behält die Stadt-Auswahl als Text, auch wenn die Stadt unbekannt ist', () => {
+		const parse = (cityId: unknown) =>
+			parseStoredDraft(makeDraft({ vehicles: [makeVehicle({ cityId })] }), NOW, MAX_AGE);
+		expect(parse('bonn')?.vehicles[0].cityId).toBe('bonn');
+		expect(parse('muenchen')?.vehicles[0].cityId).toBe('muenchen');
+		expect(parse(undefined)?.vehicles[0].cityId).toBeUndefined();
+	});
+
+	it('verwirft einen Entwurf mit nicht-textueller Stadt-Auswahl', () => {
+		const raw = makeDraft({ vehicles: [makeVehicle({ cityId: 42 })] });
+		expect(parseStoredDraft(raw, NOW, MAX_AGE)).toBeUndefined();
+	});
+
 	it('übernimmt bekannte ids und die Notiz, verwirft unbekannte und doppelte ids', () => {
 		const raw = makeDraft({
 			vehicles: [

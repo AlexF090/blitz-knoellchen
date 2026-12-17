@@ -27,7 +27,11 @@ export const variables = defineEnvVars({
 	BREVO_API_KEY: { description: 'API-Schlüssel für den E-Mail-Versand über Brevo.' },
 	EMAIL_FROM: { description: 'Absenderadresse; muss in Brevo domain-authentifiziert sein.' },
 	RECIPIENT_EMAIL_DEMO: { description: 'Empfänger im Demo-Modus.' },
-	RECIPIENT_EMAIL_LIVE: { description: 'Empfänger im Live-Modus (Bußgeldstelle).' },
+	RECIPIENT_EMAIL_LIVE_KOELN: { description: 'Empfänger im Live-Modus: Bußgeldstelle Köln.' },
+	RECIPIENT_EMAIL_LIVE_BONN: { description: 'Empfänger im Live-Modus: Bußgeldstelle Bonn.' },
+	RECIPIENT_EMAIL_LIVE_SIEGBURG: {
+		description: 'Empfänger im Live-Modus: Ordnungsamt Siegburg (Fremdanzeigen).'
+	},
 	GEOAPIFY_API_KEY: { description: 'API-Schlüssel für das Geocoding.' },
 	BREVO_API_URL: {
 		schema: parseOptionalUrl,

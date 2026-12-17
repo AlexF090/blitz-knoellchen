@@ -5,6 +5,8 @@
 	 */
 	import type { AppMode } from '#lib/appMode.svelte.ts';
 	import type { IncidentType } from '#lib/config/cities.ts';
+	import { describeCitiesWithoutRecipient } from '#lib/report/resolveVehicleRecipient.ts';
+	import type { ReportRecipient } from '#lib/report/reportRecipients.ts';
 	import { buildSubmitSummaryRows } from '#lib/report/vehicleSummary.ts';
 	import { buttonPrimary, buttonSecondary } from '#lib/ui/buttonStyles.ts';
 	import type { VehicleEntry } from '#lib/validation/formSchema.ts';
@@ -16,7 +18,10 @@
 		dialog: HTMLDialogElement | undefined;
 		vehicles: VehicleEntry[];
 		incidentTypes: IncidentType[];
-		recipientEmail: string;
+		/** Empfänger je Adresse; mehrere, wenn die Fahrzeuge an verschiedene Städte gehen. */
+		recipients: ReportRecipient[];
+		/** Bußgeldstellen ohne hinterlegten Empfänger; deren Anzeigen werden nicht gesendet. */
+		citiesWithoutRecipient: string[];
 		mode: AppMode;
 		onConfirm: () => void;
 	}
@@ -25,10 +30,16 @@
 		dialog = $bindable(),
 		vehicles,
 		incidentTypes,
-		recipientEmail,
+		recipients,
+		citiesWithoutRecipient,
 		mode,
 		onConfirm
 	}: Props = $props();
+
+	// Ohne Empfänger geht nichts hinaus (Bußgeldstellen ohne Adresse); Absenden bleibt gesperrt.
+	const canSend = $derived(recipients.length > 0);
+	// Der gesperrte Button verweist auf den Grund, damit Screenreader ihn zum Button mitlesen.
+	const blockedReasonId = 'submit-confirm-dialog-blocked-reason';
 
 	/** Schließt die Rückfrage und startet den Versand. */
 	const confirm = () => {
@@ -44,14 +55,40 @@
 	desktopMaxWidthClass="sm:max-w-lg"
 >
 	<div class="mt-2 flex flex-col gap-3">
-		<p class="text-lg text-ink-muted">
-			{#if mode === 'live'}
-				Geht an die Bußgeldstelle: <strong class="font-semibold text-ink">{recipientEmail}</strong>
-			{:else}
+		{#if !canSend}
+			<p id={blockedReasonId} role="alert" class="text-lg font-semibold text-error-fg">
+				{describeCitiesWithoutRecipient(citiesWithoutRecipient)} Es kann nichts gesendet werden.
+			</p>
+		{:else if mode !== 'live'}
+			<p class="text-lg text-ink-muted">
 				Demo-Modus, geht nur an die Test-Adresse:
-				<strong class="font-semibold text-ink">{recipientEmail}</strong>
-			{/if}
-		</p>
+				{#each recipients as recipient (recipient.email)}
+					<strong class="font-semibold text-ink">{recipient.email}</strong>
+				{/each}
+			</p>
+		{:else if recipients.length === 1}
+			<p class="text-lg text-ink-muted">
+				Geht an die Bußgeldstelle {recipients[0].cityLabels.join(', ')}:
+				<strong class="font-semibold text-ink">{recipients[0].email}</strong>
+			</p>
+		{:else}
+			<div class="text-lg text-ink-muted">
+				<p>Geht an die Bußgeldstellen:</p>
+				<ul class="mt-1 list-disc pl-5">
+					{#each recipients as recipient (recipient.email)}
+						<li>
+							{recipient.cityLabels.join(', ')}:
+							<strong class="font-semibold text-ink">{recipient.email}</strong>
+						</li>
+					{/each}
+				</ul>
+			</div>
+		{/if}
+		{#if canSend && citiesWithoutRecipient.length > 0}
+			<p role="alert" class="text-lg font-semibold text-error-fg">
+				{describeCitiesWithoutRecipient(citiesWithoutRecipient)} Diese Anzeigen werden nicht gesendet.
+			</p>
+		{/if}
 		{#each vehicles as vehicle, index (vehicle.id)}
 			<section
 				aria-labelledby={vehicles.length > 1 ? `submit-summary-vehicle-${vehicle.id}` : undefined}
@@ -75,6 +112,14 @@
 		<button type="button" onclick={() => dialog?.close()} class="flex-1 {buttonSecondary}">
 			Zurück
 		</button>
-		<button type="button" onclick={confirm} class="flex-1 {buttonPrimary}">Jetzt senden</button>
+		<button
+			type="button"
+			onclick={confirm}
+			disabled={!canSend}
+			aria-describedby={canSend ? undefined : blockedReasonId}
+			class="flex-1 {buttonPrimary}"
+		>
+			Jetzt senden
+		</button>
 	{/snippet}
 </ConfirmDialog>

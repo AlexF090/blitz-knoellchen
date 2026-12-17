@@ -9,6 +9,7 @@ import { mkdir, rename, rm } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium, devices } from '@playwright/test';
+import { TEST_ENVIRONMENT } from '../e2e/testEnvironment.ts';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.join(__dirname, '..');
@@ -31,9 +32,7 @@ const BASE_URL = `http://localhost:${APP_PORT}`;
 // haben in einem öffentlichen README nichts zu suchen.
 const PLACEHOLDER_ENV = {
 	EMAIL_FROM: 'anzeige@blitz-knoellchen.example',
-	RECIPIENT_EMAIL_DEMO: 'demo-empfaenger@example.org',
-	RECIPIENT_EMAIL_LIVE: 'bussgeldstelle@example.org',
-	BREVO_API_KEY: 'screenshot-dummy-key',
+	...TEST_ENVIRONMENT,
 	GEOAPIFY_API_KEY: 'screenshot-dummy-key'
 };
 

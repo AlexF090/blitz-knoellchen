@@ -63,8 +63,9 @@ const expectedEmail = (vehicle: VehicleEntry, index = 0, total = 1) =>
 	city.buildEmailBody(
 		buildEmailTemplateInput({
 			profile,
+			city: CITIES.koeln,
 			vehicle,
-			incidentTypes: resolveVehicleIncidentTypes(city, vehicle),
+			incidentTypes: resolveVehicleIncidentTypes(vehicle),
 			photoCount: vehicle.photoIds.length,
 			vehicleIndex: index + 1,
 			vehicleTotal: total
@@ -104,6 +105,29 @@ describe('VehiclePreviewDialog', () => {
 		await expect.element(page.getByText('buergeramt@koeln.de')).toBeInTheDocument();
 		await expect.element(page.getByText(email.subject)).toBeInTheDocument();
 		expect(dialog.querySelector('pre')?.textContent).toBe(email.body);
+	});
+
+	it('nummeriert den Betreff nach der Mail-Nummer, nicht nach der Position im Formular', async () => {
+		const vehicle = makeCompleteVehicle();
+		await renderOpened({
+			...baseProps(),
+			vehicle,
+			index: 3,
+			total: 4,
+			mailNumbering: { index: 2, total: 2 }
+		});
+
+		await expect
+			.element(page.getByText(expectedEmail(vehicle, 1, 2).subject))
+			.toMatchTextContent('(Fahrzeug 2/2)');
+	});
+
+	it('nennt statt der Adresse, dass kein Empfänger hinterlegt ist', async () => {
+		await renderOpened({ ...baseProps(), vehicle: makeCompleteVehicle(), recipientEmail: null });
+
+		await expect
+			.element(page.getByText('Für die Bußgeldstelle Köln ist kein Empfänger hinterlegt.'))
+			.toBeInTheDocument();
 	});
 
 	it('nennt Behinderung und gefährdete Personen in der Vorschau', async () => {

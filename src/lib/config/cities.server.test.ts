@@ -2,7 +2,9 @@ import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('$app/env/private', () => ({
 	RECIPIENT_EMAIL_DEMO: 'demo@example.com',
-	RECIPIENT_EMAIL_LIVE: 'live@example.com'
+	RECIPIENT_EMAIL_LIVE_KOELN: 'live-koeln@example.com',
+	RECIPIENT_EMAIL_LIVE_BONN: 'live-bonn@example.com',
+	RECIPIENT_EMAIL_LIVE_SIEGBURG: 'live-siegburg@example.com'
 }));
 
 describe('getRecipientEmail', () => {
@@ -11,22 +13,48 @@ describe('getRecipientEmail', () => {
 		expect(getRecipientEmail('koeln', 'demo')).toBe('demo@example.com');
 	});
 
-	it('liefert die Live-Empfänger-E-Mail für eine bekannte Stadt', async () => {
+	it.each([
+		['koeln', 'live-koeln@example.com'],
+		['bonn', 'live-bonn@example.com'],
+		['siegburg', 'live-siegburg@example.com']
+	])('liefert im Live-Modus für %s die eigene Bußgeldstelle', async (cityId, email) => {
 		const { getRecipientEmail } = await import('./cities.server');
-		expect(getRecipientEmail('koeln', 'live')).toBe('live@example.com');
+		expect(getRecipientEmail(cityId, 'live')).toBe(email);
 	});
 
-	it('wirft bei einer unbekannten Stadt im Demo-Modus', async () => {
+	it('schickt im Demo-Modus jede Stadt an die Test-Adresse', async () => {
 		const { getRecipientEmail } = await import('./cities.server');
-		expect(() => getRecipientEmail('unbekannt', 'demo')).toThrow(
-			'Keine demo-Empfänger-E-Mail für Stadt "unbekannt" konfiguriert.'
-		);
+		for (const cityId of ['koeln', 'bonn', 'siegburg']) {
+			expect(getRecipientEmail(cityId, 'demo')).toBe('demo@example.com');
+		}
 	});
 
-	it('wirft bei einer unbekannten Stadt im Live-Modus', async () => {
+	it('liefert null bei geerbten Objekt-Schlüsseln statt sie als Stadt zu behandeln', async () => {
 		const { getRecipientEmail } = await import('./cities.server');
-		expect(() => getRecipientEmail('unbekannt', 'live')).toThrow(
-			'Keine live-Empfänger-E-Mail für Stadt "unbekannt" konfiguriert.'
-		);
+		expect(getRecipientEmail('toString', 'live')).toBeNull();
+	});
+
+	it.each(['demo', 'live'] as const)(
+		'liefert null bei einer unbekannten Stadt (%s)',
+		async (mode) => {
+			const { getRecipientEmail } = await import('./cities.server');
+			expect(getRecipientEmail('unbekannt', mode)).toBeNull();
+		}
+	);
+});
+
+describe('getRecipientEmail mit leerer Variable', () => {
+	it('liefert null für die Stadt mit leerem Wert und weiter die Adresse der anderen', async () => {
+		vi.resetModules();
+		vi.doMock('$app/env/private', () => ({
+			RECIPIENT_EMAIL_DEMO: 'demo@example.com',
+			RECIPIENT_EMAIL_LIVE_KOELN: 'live-koeln@example.com',
+			RECIPIENT_EMAIL_LIVE_BONN: '',
+			RECIPIENT_EMAIL_LIVE_SIEGBURG: 'live-siegburg@example.com'
+		}));
+		const { getRecipientEmail } = await import('./cities.server');
+		expect(getRecipientEmail('bonn', 'live')).toBeNull();
+		expect(getRecipientEmail('koeln', 'live')).toBe('live-koeln@example.com');
+		expect(getRecipientEmail('bonn', 'demo')).toBe('demo@example.com');
 	});
 });

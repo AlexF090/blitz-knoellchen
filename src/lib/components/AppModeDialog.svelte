@@ -32,9 +32,9 @@
 	desktopMaxWidthClass="sm:max-w-lg"
 >
 	<p class="mt-1 text-lg text-ink-muted">
-		Im <strong class="text-ink">Live-Modus</strong> wird die Anzeige an die Bußgeldstelle Köln
-		versendet. Im <strong class="text-ink">Demo-Modus</strong> geht sie nur an eine Test-Adresse – zum
-		gefahrlosen Ausprobieren.
+		Im <strong class="text-ink">Live-Modus</strong> geht die Anzeige an die Bußgeldstelle der Stadt
+		des Tatorts (Köln, Bonn oder Siegburg). Im <strong class="text-ink">Demo-Modus</strong> geht sie nur
+		an eine Test-Adresse – zum gefahrlosen Ausprobieren.
 	</p>
 	{#snippet actions()}
 		<button type="button" onclick={() => appMode.set('demo')} class="flex-1 {buttonPrimary}">

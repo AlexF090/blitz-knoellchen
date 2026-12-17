@@ -5,8 +5,8 @@ Blitz-Knöllchen. Einstieg, Setup und Kommandos: [`../README.md`](../README.md).
 
 ## Projektüberblick
 
-**Blitz-Knöllchen** ist eine Progressive Web App, mit der Falschparker der Bußgeldstelle Köln
-per E-Mail gemeldet werden können ("Fremdanzeige"). Zielgruppe: Menschen, die spontan im
+**Blitz-Knöllchen** ist eine Progressive Web App, mit der Falschparker in Köln, Bonn und Siegburg
+der Bußgeldstelle der jeweiligen Stadt per E-Mail gemeldet werden können ("Fremdanzeige"). Zielgruppe: Menschen, die spontan im
 Alltag ein falsch geparktes Auto sehen und es in rund 30 Sekunden vom Smartphone aus melden
 wollen, ohne eine native Mail-App zu öffnen. Ablauf: Foto machen → App liest Datum/GPS aus den
 EXIF-Daten aus und ermittelt per Reverse-Geocoding eine Adresse → Verstoßart wählen → Absenden
@@ -96,11 +96,12 @@ lassen. Beide Endpunkte teilen sich stattdessen ein gemeinsames Soft-Limit-Modul
 (`src/lib/geocode/rateLimiter.ts`, 250 ms Mindestabstand pro Isolate), da Geoapifys Limit von
 5 Anfragen pro Sekunde für beide gilt; Client-seitiges Debounce (~300ms) ist der wichtigste Hebel gegen Request-Flut.
 
-Die Autocomplete-Suche ist zusätzlich per Geoapify-Filter `rect:` hart auf eine
-Köln-Bounding-Box begrenzt (`KOELN_RECTANGLE` in `src/lib/geocode/autocomplete.ts`) — die App
-deckt aktuell nur Köln ab (s. u., "Weitere Stadt hinzufügen"), striktes statt weiches Bounding
-vermeidet irrelevante Vorschläge aus anderen Städten. Wird eine zweite Stadt ergänzt, muss die
-Bounding-Box parametrisiert werden (z. B. pro `city.id`), statt weiter hart codiert zu sein.
+Die Autocomplete-Suche ist zusätzlich per Geoapify-Filter `rect:` hart auf ein Rechteck begrenzt,
+das alle Städte umschließt (`SEARCH_RECTANGLE` in `src/lib/geocode/autocomplete.ts`, berechnet aus
+`City.autocompleteRectangle`). Ein Rechteck je Stadt geht nicht: Geoapify verknüpft mehrere Filter
+per `|` mit UND und erlaubt je Filtertyp nur einen. Orte zwischen den Städten (z. B. Hürth,
+Troisdorf) tauchen deshalb als Vorschlag auf; die PLZ-Prüfung des Formulars fängt sie ab (s.
+„Städte“ unten).
 
 `parseExif` (`src/lib/exif/parseExif.ts`) nutzt **`exifreader`**, nicht `exifr`: `exifr` hat
 einen fest einprogrammierten Größen-Sanity-Check für die `ftyp`-Box von HEIC-Dateien, den neuere
@@ -122,8 +123,8 @@ Adresse, E-Mail) liegt separat im Store `profile` derselben IndexedDB
 
 ### Historie speichert den vollständigen Vorfall
 
-`HistoryEntry.incident` (optional, keine DB-Migration, DB-Version bleibt) hält zum Versandzeitpunkt
-alle Angaben zum Vorfall fest: Tatzeit (`timeMode`, `date`, `time`, `endTime`), strukturierten Ort
+`HistoryEntry.incident` (optional) hält zum Versandzeitpunkt alle Angaben zum Vorfall fest: die
+Stadt, an deren Bußgeldstelle die Anzeige ging (`cityId`, Pflichtfeld), Tatzeit (`timeMode`, `date`, `time`, `endTime`), strukturierten Ort
 samt GPS des ersten Fotos, Kennzeichen (normalisiert), Fahrzeugart, Marke, Farbe, Verstöße,
 Behinderung und gefährdete Personen (jeweils ids und Beschriftungen), Notizen,
 `mentionPreviousReports` sowie Empfänger, Modus, Betreff und Mailtext der versendeten E-Mail.
@@ -133,6 +134,18 @@ Export. Den Mailtext erzeugt `submitVehicleReports` mit denselben Funktionen wie
 bleiben für ältere Einträge und die bestehende Anzeige. Alles bleibt lokal; die
 Sicherungsdatei (`backupSchema.ts`) validiert und überträgt das Feld, ältere Sicherungen ohne das
 Feld bleiben gültig, und die Datenschutzerklärung nennt es.
+
+Jeder Vorfall im Speicher hat eine `cityId`. Fehlt sie, erhält er `CITY_ID_OF_ENTRIES_WITHOUT_CITY`
+(Köln, `src/lib/config/cities.ts`): Das IndexedDB-Upgrade auf Version 5 setzt sie bei allen
+Vorfällen ohne Stadt, und der Import einer Sicherung ohne Stadt tut dasselbe (`BACKUP_VERSION`
+bleibt 1). Eine leere `cityId` in einer Sicherung gilt wie eine fehlende; eine unbekannte Stadt (z. B. aus einer neueren App-Version) bleibt erhalten und lässt den Import nicht scheitern, die Historie zeigt sie mit festem Text (`describeHistoryCity`). Die Historie nennt
+die Bußgeldstelle je Eintrag.
+
+Scheitert die Zuordnung im Upgrade, bricht `db.ts` die Upgrade-Transaktion ab (ein
+`InvalidStateError` beim Abbruch wird protokolliert statt unbehandelt zu bleiben) und `openDB`
+lehnt ab. `getDb` hält eine gescheiterte Öffnung nicht im Cache, der nächste Zugriff versucht es
+erneut. Die Historie-Seite zeigt den Fehler als „Die Historie konnte nicht geladen werden.“ mit
+Button zum erneuten Laden.
 
 ### Wiederholungshinweis aus der lokalen Historie
 
@@ -150,6 +163,9 @@ rechnet bewusst keinen Aufschlag ein.
   ohne gespeicherten Vorfall (`incident.email.mode`, ältere App-Versionen) speichern den Modus
   nicht und gelten als live versendet, damit die Historie aus der Zeit vor dem
   Wiederholungshinweis weiter zählt.
+- **Alle Städte:** `findPreviousReports` filtert bewusst nicht nach Stadt. Eine frühere Meldung zum
+  selben Fahrzeug gilt auch dann, wenn sie an die Bußgeldstelle einer anderen Stadt ging; der Absatz
+  nennt frühere Meldungen aus allen Städten.
 - **Quelle:** `src/lib/history/findPreviousReports.ts`. Die Historie wird einmal beim Öffnen des
   Formulars (und nach einem Versand) geladen und im Speicher gefiltert. Zeitpunkt je Meldung:
   `incident.date/time/endTime`; für Einträge ohne Vorfall die EXIF-Aufnahmezeit (`parseExif`) der gespeicherten Fotos,
@@ -376,9 +392,19 @@ Verstößen (z. B. Gehweg + Kreuzungsbereich) klar strukturiert.
 Zeitangabe: Halteverstoß → „hielt“/„Halten“, Parkverstoß → „parkte“/„Parken“. So bleibt der
 E-Mail-Satz zur Auswahl „Halteverstoß“ bzw. „Parkverstoß“ stimmig.
 
+Eine Verstoßart-id behält ihre Bedeutung, weil Entwürfe und Historie sie speichern; eine
+präzisere Fassung bekommt eine neue id. So wurden `kreuzung` („Parken im Kreuzungsbereich“) und
+`fussgaengerueberweg` („auf oder vor einem Fußgängerüberweg“) durch `kreuzung-davor`,
+`fussgaengerueberweg-auf` und `fussgaengerueberweg-davor` ersetzt. Die alten ids stehen in
+`LEGACY_INCIDENT_TYPES` mit unverändertem Text: Die Historie rekonstruiert damit weiter Bußgeld
+(`KNOWN_INCIDENT_TYPES`), nichts wirft. Neue Meldungen kennen nur `INCIDENT_TYPES`: Beim
+Fortsetzen eines Entwurfs entfernt `prepareVehiclesForResume` die alten und alle sonstigen nicht auswählbaren ids, der
+Melder wählt neu (sonst wären sie unsichtbar und nicht abwählbar), und `api/send` lehnt sie mit 400
+„Unbekannte Verstoßart.“ ab. Eine genaue TBNR lässt sich aus ihnen nicht ableiten.
+
 Die Platzhalter tragen alle Verstoßarten, bei denen schon das Halten verboten ist (Gehweg,
 Halteverbot, zweite Reihe, Feuerwehrzufahrt, Radweg, entgegen der Fahrtrichtung, Fußgängerüberweg); ihr Formular-Label lautet „Halten/Parken
-…“. Parkverbot, Schwerbehinderten-Parkplatz, Kreuzungsbereich und Grundstücksein-/-ausfahrt
+…“. Parkverbot, Schwerbehinderten-Parkplatz, Kreuzung und Grundstücksein-/-ausfahrt
 (§ 12 Abs. 3 Nr. 3 StVO) verbieten nur das Parken und
 bleiben beim festen „parkte“. Sie tragen in der Konfiguration `parkingOnly: true`;
 `validateVehicle` lehnt sie zusammen mit „Halteverstoß“ ab (Fehler am Zeitmodus, auch
@@ -524,12 +550,12 @@ erneut mit der Stadt Köln abgleichen**:
   Umgesetzt als feste Liste (`VEHICLE_TYPES` in `src/lib/config/vehicleTypes.ts`: PKW, LKW, LKW
   mit Anhänger, Motorrad, Bus, Anhänger ohne Zugfahrzeug, Sonstiges) — anders als bei Marke
   bewusst kein Freitext/keine Vorschlagsliste, da hier keine offene Auswahl erwartet wird.
-- **Länderkennzeichen:** Pflichtfeld, Default `"D"` (weit überwiegender Regelfall bei in Köln
-  gemeldeten Verstößen, bleibt aber editierbar für ausländische Kennzeichen).
+- **Länderkennzeichen:** Pflichtfeld, Default `"D"` (weit überwiegender Regelfall bei in den
+  unterstützten Städten gemeldeten Verstößen, bleibt aber editierbar für ausländische Kennzeichen).
 
 ### Live-Modus als Standard, Demo-Modus pro Session über das Header-Badge
 
-Die App startet ohne Rückfrage im **Live-Modus** (Anzeige geht an die Bußgeldstelle Köln). Wer
+Die App startet ohne Rückfrage im **Live-Modus** (Anzeige geht an die Bußgeldstelle der Stadt des Tatorts). Wer
 einen geteilten Link öffnet, soll direkt melden können, ohne erst einen Dialog wegzuklicken. Ein
 Klick auf das Modus-Badge im Header (`PageHeader.svelte`) ruft `appMode.requestChange()` auf und
 öffnet den Auswahldialog (`src/lib/components/AppModeDialog.svelte`, global über
@@ -556,11 +582,11 @@ E-Mail-Vorschau-Adresse ab und schickt den Modus beim Absenden als `mode`-Feld i
 fällt bei jedem anderen/fehlenden Wert **sicher auf `'demo'`** zurück — ein manipulierter oder
 vergessener Client-Wert darf nie zu einem ungewollten Live-Versand führen.
 
-Empfänger-seitig gibt es dafür zwei getrennte Env-Vars statt der bisherigen einen
-(`RECIPIENT_EMAIL` → `RECIPIENT_EMAIL_DEMO`/`RECIPIENT_EMAIL_LIVE`,
-`src/lib/config/cities.server.ts`, `getRecipientEmail(cityId, mode)`) — bewusst über Env-Vars
-statt hartcodiert im Code, damit sich die Zieladresse der Stadt Köln ohne Deploy ändern lässt
-und alle Empfänger-Adressen an einer Stelle konfigurierbar bleiben. Die offizielle Adresse der
+Empfänger-seitig gibt es eine gemeinsame Demo-Adresse (`RECIPIENT_EMAIL_DEMO`) und je Stadt eine
+Live-Adresse (`RECIPIENT_EMAIL_LIVE_KOELN`, `_BONN`, `_SIEGBURG`;
+`src/lib/config/cities.server.ts`, `getRecipientEmail(cityId, mode)`, `null` bei leerem Wert) — bewusst über Env-Vars
+statt hartcodiert im Code, damit sich die Zieladressen ohne Deploy ändern lassen und alle
+Empfänger-Adressen an einer Stelle konfigurierbar bleiben. Die offizielle Adresse der
 Bußgeldstelle Köln für Fremdanzeigen ist laut
 ["Falsch geparktes Fahrzeug melden – Stadt Köln"](https://www.stadt-koeln.de/service/produkte/00449/index.html)
 **`bussgeldstelle@stadt-koeln.de`** (Stand 2026-09-13, vor Produktivbetrieb erneut
@@ -568,8 +594,14 @@ gegenprüfen, s. auch FAQ-Rohtext-Abschnitt oben).
 
 ### Bußgeld-Schätzung aus der Konfiguration, ohne Gewähr
 
-Jede Verstoßart trägt in `src/lib/config/cities.ts` ihre Regelsätze nach Bußgeldkatalog
-(`fines`: Halten und Parken, je Grundbetrag, „mit Behinderung“ und „mit Gefährdung“). Die
+Jede Verstoßart trägt in `src/lib/config/cities.ts` (`INCIDENT_TYPES`, die einzige Quelle für alle
+Städte, weil der Bußgeldkatalog bundeseinheitlich ist) ihre Regelsätze nach Bußgeldkatalog
+(`fines`: Halten und Parken, je Grundbetrag, „mit Behinderung“ und „mit Gefährdung“) und zu jeder
+Stufe die Tatbestandsnummer (`catalogNumbers`, TBNR aus dem bundeseinheitlichen
+Tatbestandskatalog, Quelle weg.li/charges, Stand 22.08.2024). `pickFineTier` wählt die Stufe einmal
+für Betrag und TBNR; die E-Mail nennt die TBNR je Verstoß („Art des Verstoßes: … (TBNR 141312)“).
+Zeitstufen (z. B. „länger als 1 Stunde“) bildet die App nicht ab, sie nennt immer den Grund-,
+Behinderungs- oder Gefährdungstatbestand. Die
 reinen Funktionen in `src/lib/fines/` rechnen daraus die Schätzung je Fahrzeug:
 
 - Mehrere Verstöße eines Fahrzeugs sind Tateinheit (§ 19 OWiG): Es zählt der höchste
@@ -899,7 +931,10 @@ Ohne Vorfälle erklärt sie, dass sie aus den Fotos entstehen.
 Fehlende Angaben erscheinen erst nach dem ersten Absende-Versuch: vorher nennt die
 Statuszeile keine, „Absenden“ wirkt aktiv, und die Übersicht nennt nur vollständige Vorfälle und führt
 bei den übrigen zum Vorfall statt zur ersten Lücke. Ein frisches Formular startet so nicht mit
-Warnungen zu Feldern, die noch niemand ausfüllen konnte. Danach rechnen Statuszeile und
+Warnungen zu Feldern, die noch niemand ausfüllen konnte. Das gilt auch für die Belehrung: Ihr Fehler
+(Feld und Statuszeile) erscheint nur, wenn ein Vorfall, der sie verlangt, schon beim letzten
+Absende-Versuch bestand (`isLegalDeclarationChecked`); ein später hinzugekommener Siegburg-Vorfall
+startet ohne Belehrungs-Warnung. Danach rechnen Statuszeile und
 Übersicht live mit, bis alles vollständig ist. Sperrgründe ohne Bezug zu fehlenden Angaben
 (offener Entwurf, laufende Fotoverarbeitung) stehen sofort da.
 
@@ -986,141 +1021,152 @@ und ließ jeden Commit `package.json` berühren. Der Hook führt jetzt nur noch 
 
 ## Ordnerstruktur
 
-| Pfad                                                 | Zweck                                                                                                                                                                                                |
-| ---------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `src/routes/+page.svelte`                            | Formular-Seite (bindet `ReportForm.svelte` ein)                                                                                                                                                      |
-| `src/routes/historie/+page.svelte`                   | Liste bereits versendeter Anzeigen aus IndexedDB                                                                                                                                                     |
-| `src/routes/api/send/+server.ts`                     | Serverseitiger E-Mail-Versand über Brevo                                                                                                                                                             |
-| `src/routes/api/geocode/+server.ts`                  | Reverse-Geocoding-Proxy (Geoapify, Throttling)                                                                                                                                                       |
-| `src/routes/api/geocode/autocomplete/+server.ts`     | Adress-Autocomplete-Proxy (Geoapify, non-blocking Throttling)                                                                                                                                        |
-| `src/lib/components/`                                | Svelte-Komponenten (`ReportForm.svelte`, `VehicleBlock.svelte`, `AddressAutocomplete.svelte`, `Footer.svelte`, `IosInstallBanner.svelte`) — dünn, primär Markup                                      |
-| `src/lib/components/ProfileCard.svelte`              | Melderprofil („Deine Angaben“) mit Lese- und Bearbeitungsmodus                                                                                                                                       |
-| `src/lib/components/VehicleOverview.svelte`          | Vorfall-Übersicht der Desktop-Zusammenfassung mit Stand je Vorfall, s. ADR "Desktop-Layout"                                                                                                          |
-| `src/lib/components/FieldError.svelte`               | Fehlermeldung am Feld; bei leerer Pflichtangabe sichtbar nur „erforderlich“                                                                                                                          |
-| `src/lib/components/RequiredMark.svelte`             | Pflichtstern an Überschriften und Beschriftungen, Screenreader hören „Pflichtfeld“                                                                                                                   |
-| `src/lib/components/IncidentLocationFieldset.svelte` | Tatort-Block einer Fahrzeug-Karte: Art der Zeitangabe, Zeitpunkt/Zeitraum, Adresse                                                                                                                   |
-| `src/lib/components/VehicleDetailsFieldset.svelte`   | Fahrzeugangaben einer Fahrzeug-Karte: Kennzeichen, Fahrzeugart, Marke, Farbe                                                                                                                         |
-| `src/lib/components/VehiclePreviewDialog.svelte`     | Vorschau der E-Mail zu einem Fahrzeug vor dem Absenden                                                                                                                                               |
-| `src/lib/components/SubmitConfirmDialog.svelte`      | Rückfrage vor dem Absenden: Zusammenfassung je Fahrzeug, Empfänger und Betriebsmodus                                                                                                                 |
-| `src/lib/report/submitVehicleReports.ts`             | Reine Funktion: Versand-Schleife über alle Fahrzeuge plus Historie, Seiteneffekte injiziert                                                                                                          |
-| `src/lib/report/locationOrigin.ts`                   | Reine Funktion: ob Tatort und Tatzeit eines Vorfalls aus dem Foto stammen (Kompaktzeile „aus Foto“), und `decideLocationAutoCollapse`: ob der Tatort-Block nach der Foto-Übernahme einmalig zuklappt |
-| `src/lib/server/fixedWindowRateLimiter.ts`           | Rate-Limit pro Schlüssel (IP) im Speicher, drosselt `/api/send`                                                                                                                                      |
-| `src/lib/server/applySecurityHeaders.ts`             | Sicherheits-Header für jede Response, aufgerufen aus `src/hooks.server.ts`                                                                                                                           |
-| `src/lib/image/hasJpegSignature.ts`                  | Prüft die JPEG-Signatur der Anhänge in `/api/send`                                                                                                                                                   |
-| `src/lib/components/branding/`                       | Logo-/Wortmarken-Komponenten (`BrandIcon.svelte`, `LogoLockup.svelte`, `Wordmark.svelte`), s. ADR "Branding-Assets" oben                                                                             |
-| `src/lib/config/cities.ts`                           | Client-sicherer Städte-Katalog (`incidentTypes`, `buildEmailBody`), **kein** Env-Import                                                                                                              |
-| `src/lib/config/cities.server.ts`                    | Serverseitige, modusabhängige Empfänger-Zuordnung (`$app/env/private`), getrennt von `cities.ts`                                                                                                     |
-| `src/lib/appMode.svelte.ts`                          | Client-Runen-Modul für die Demo-/Live-Modus-Wahl, s. ADR "Live-Modus als Standard" oben                                                                                                              |
-| `src/lib/components/AppModeDialog.svelte`            | Live-/Demo-Auswahldialog, öffnet sich über das Header-Badge, global in `+layout.svelte`                                                                                                              |
-| `src/lib/config/vehicleMakes.ts`                     | Kuratierte Marken (alphabetisch), häufige Marken (KBA) und „Unbekannt“ für die Marke-Combobox                                                                                                        |
-| `src/lib/vehicle/filterVehicleMakes.ts`              | Filtert Marken akzent- und groß-/kleinschreibungsunabhängig, Präfix-Treffer zuerst                                                                                                                   |
-| `src/lib/components/MakeCombobox.svelte`             | Marke-Feld: Chips plus ARIA-Combobox mit Vorschlagsliste, Freitext erlaubt                                                                                                                           |
-| `src/lib/config/vehicleTypes.ts`                     | Feste Fahrzeugart-Liste (`VEHICLE_TYPES`), geschlossene Auswahl statt Freitext                                                                                                                       |
-| `src/lib/config/licensePlateCountries.ts`            | Muster für das Unterscheidungszeichen eines Kennzeichens (1 bis 3 Großbuchstaben)                                                                                                                    |
-| `src/lib/email/buildEmailBody.ts`                    | Reine Funktion: Formulardaten → E-Mail-Betreff/-Text                                                                                                                                                 |
-| `src/lib/email/attachmentSpacing.ts`                 | Hängt Leerzeilen an den E-Mail-Text, damit inline angezeigte Foto-Anhänge nicht an der Grußformel kleben                                                                                             |
-| `src/lib/fines/estimateFine.ts`                      | Reine Funktionen: Bußgeldspanne aus Verstößen, Halte-/Parkverstoß, Behinderung und Gefährdung samt Formatierung                                                                                      |
-| `src/lib/fines/estimateVehicleFine.ts`               | Schätzt das Bußgeld aus den Angaben eines Fahrzeugs (`VehicleEntry`)                                                                                                                                 |
-| `src/lib/fines/estimateFees.ts`                      | Ergänzt eine Bußgeldspanne um Gebühren und Auslagen (in Cent), s. Abschnitt zur Bußgeldschätzung                                                                                                     |
-| `src/lib/fines/fineHints.ts`                         | Bußgeld-Hinweise je Verstoß, Behinderung und gefährdeter Personengruppe für die Checkbox-Gruppen                                                                                                     |
-| `src/lib/components/FineBreakdown.svelte`            | Grobe Rechnung einer Bußgeld-Schätzung als Definitionsliste: Bußgeld, Gebühren, Gesamtbetrag                                                                                                         |
-| `src/lib/components/FineEstimateNote.svelte`         | Geschätztes Bußgeld eines Fahrzeugs samt Gebühren und Unverbindlichkeitshinweis                                                                                                                      |
-| `src/lib/exif/parseExif.ts`                          | Wrapper um `exifreader`, robust gegen fehlende/korrupte EXIF-Tags                                                                                                                                    |
-| `src/lib/image/embedExif.ts`                         | Bettet Datum/GPS (`piexifjs`) nach Konvertierung/Kompression zurück ins JPEG                                                                                                                         |
-| `src/lib/image/pixelBuffers.ts`                      | Liest einen Pixelbereich als RGBA (begrenzt auf das Bild), kodiert Graustufen verlustfrei als PNG                                                                                                    |
-| `src/lib/image/rasterImages.ts`                      | Typen `RgbaImage`, `GrayImage`, `PixelRectangle` und die Helligkeitsformel                                                                                                                           |
-| `src/lib/image/pixelateRegion.ts`                    | Reine Funktion: Mosaik über einem Rechteck, Blockgröße relativ zur Bildgröße                                                                                                                         |
-| `src/lib/image/selectionToImageRectangle.ts`         | Reine Funktion: gezogene Auswahl (Bildschirm, Zoom, Verschiebung) → Rechteck in Bildpunkten                                                                                                          |
-| `src/lib/image/lightboxZoom.ts`                      | Reine Funktionen und Konstanten für Zoomstufen, Doppeltipp und Verschiebung der Lightbox                                                                                                             |
-| `src/lib/photo/pickImageFiles.ts`                    | Wählt aus abgelegten Dateien die Fotos aus (wie `accept="image/*"`, HEIC/HEIF auch ohne MIME-Typ)                                                                                                    |
-| `src/lib/photo/pixelatePhoto.ts`                     | Verpixelt einen Bereich eines Fotos und kodiert es mit Datum/GPS neu als JPEG                                                                                                                        |
-| `src/lib/photo/photoOriginal.ts`                     | Reine Funktionen: Original beim Verpixeln merken, wiederherstellen, nach dem Versand verwerfen                                                                                                       |
-| `src/lib/photo/pixelateSteps.ts`                     | Reine Funktionen: Verpixelungsschritte anhängen, den Schritt des gezeigten Fotos finden und entfernen                                                                                                |
-| `src/lib/image/resizeGrayImage.ts`                   | Reine Funktion: bikubische Skalierung von Graustufen, browserunabhängig                                                                                                                              |
-| `src/lib/image/binarizeSauvola.ts`                   | Reine Funktion: lokal adaptive Binarisierung nach Sauvola (gegen ungleichmäßige Beleuchtung)                                                                                                         |
-| `src/lib/image/otsuThreshold.ts`                     | Reine Funktion: Histogramm und globale Schwelle nach Otsu                                                                                                                                            |
-| `src/lib/ocr/plateRecognizer.ts`                     | Kapselt den `tesseract.js`-Worker (lazy, selbst gehostet, Timeout), s. ADR "Kennzeichen lokal per OCR"                                                                                               |
-| `src/lib/ocr/readPlateFromPhoto.ts`                  | Sucht Kennzeichenflächen im sichtbaren Ausschnitt, liest die freigestellten Zeichen in drei Aufbereitungen per Mehrheit                                                                              |
-| `src/lib/ocr/findPlateRectangles.ts`                 | Reine Funktion: helle Flächen mit Kennzeichen-Seitenverhältnis, vollständige und mittige zuerst                                                                                                      |
-| `src/lib/ocr/isolatePlateCharacters.ts`              | Reine Funktion: vergrößert, binarisiert, behält nur die Zeichen (ohne Rahmen, Plaketten, Euro-Streifen)                                                                                              |
-| `src/lib/ocr/connectedComponents.ts`                 | Reine Funktion: zusammenhängende Flächen einer Maske mit Rahmen und Größe                                                                                                                            |
-| `src/lib/ocr/decideByMajority.ts`                    | Reine Funktion: Mehrheitsentscheidung über Lesungen mit vorzeitigem Abbruch                                                                                                                          |
-| `src/lib/ocr/visibleImageRegion.ts`                  | Reine Funktion: Zoom/Verschiebung → sichtbarer Pixelbereich des Fotos                                                                                                                                |
-| `src/lib/ocr/joinSymbolsByGap.ts`                    | Setzt Leerzeichen anhand von Symbol-Abständen (trennt den Euro-Streifen vom Kennzeichen)                                                                                                             |
-| `src/lib/ocr/parsePlateFromOcr.ts`                   | Strenger Parser: OCR-Rohtext → Kennzeichen oder `null`, mit positionsabhängiger Verwechslungskorrektur                                                                                               |
-| `src/lib/ocr/ocrAssets.ts`                           | Liste der selbst gehosteten OCR-Dateien unter `/ocr`, geteilt von Kopier-Skript, Build-Guard und Laufzeit                                                                                            |
-| `src/lib/components/LicensePlateInput.svelte`        | Kennzeichenfeld (Großschreibung live, Normalisierung beim Verlassen), im Formular und in der Lightbox                                                                                                |
-| `src/lib/components/PlateLightboxFooter.svelte`      | Untere Leiste der Kennzeichen-Lightbox: Kennzeichenfeld und „Aus Foto lesen“ mit Statusmeldung                                                                                                       |
-| `scripts/copy-ocr-assets.mjs`                        | Kopiert die OCR-Dateien nach `static/ocr` (`predev`/`prebuild`), s. ADR "Kennzeichen lokal per OCR"                                                                                                  |
-| `scripts/generate-plate-fixture.mjs`                 | Erzeugt die synthetischen Testfotos (Tageslicht, Nachtaufnahme mit Plaketten) mit erfundenen Kennzeichen                                                                                             |
-| `e2e/plate-ocr.e2e.ts`                               | Echte OCR im Production-Build: Zoom-Button, Mausrad, ohne Zoom, Nachtaufnahme, Korrektur; prüft CSP-Verletzungen                                                                                     |
-| `src/lib/geocode/reverseGeocode.ts`                  | Geoapify-Provider und providerbasierte Abfrage, unabhängig von SvelteKit testbar                                                                                                                     |
-| `src/lib/geocode/geocodeAddress.ts`                  | `GeocodeAddress`-Interface (Straße/Hausnr./PLZ/Ort), von Server und Client geteilt                                                                                                                   |
-| `src/lib/geocode/formatAddress.ts`                   | Reine Funktion: `GeocodeAddress`-Felder → ein Adress-String (E-Mail-Text, Historie)                                                                                                                  |
-| `src/lib/geocode/client.ts`                          | Ruft `/api/geocode` vom Client aus auf                                                                                                                                                               |
-| `src/lib/geocode/autocomplete.ts`                    | Geoapify-Autocomplete-Provider                                                                                                                                                                       |
-| `src/lib/geocode/autocompleteClient.ts`              | Ruft `/api/geocode/autocomplete` vom Client aus auf, fail-quiet                                                                                                                                      |
-| `src/lib/geocode/httpErrors.ts`                      | Gemeinsame HTTP-Fehlertext-Logik für Reverse-Geocode und Autocomplete                                                                                                                                |
-| `src/lib/geocode/rateLimiter.ts`                     | Gemeinsames Throttle-Modul (blocking + non-blocking) für beide Geocode-Proxys                                                                                                                        |
-| `src/lib/history/db.ts`                              | `idb`-Wrapper für Historie, Profil und Entwurf (Stores `entries`, `profile`, `draft`, `draftPhotos`)                                                                                                 |
-| `src/lib/history/findPreviousReports.ts`             | Findet frühere Meldungen zum Fahrzeug in der Historie; Zeitpunkt aus Vorfall, EXIF oder Versandtag (Wiederholungshinweis)                                                                            |
-| `src/lib/history/previousReport.ts`                  | Typ `PreviousReport`, Sortierung, Anzeigezeile, `sanitizePreviousReports` für die Server-Grenze                                                                                                      |
-| `src/lib/history/plateIdentity.ts`                   | Vergleichsschlüssel eines Fahrzeugs aus Kennzeichen und Land (leeres Land = D, ausländische Kennzeichen ohne Trennzeichen)                                                                           |
-| `src/lib/history/historyFine.ts`                     | Geschätztes Bußgeld eines Historien-Eintrags, rekonstruiert aus den gespeicherten Labels, falls keine Schätzung vorliegt                                                                             |
-| `src/lib/email/previousReportsSection.ts`            | Absatz „Dieses Fahrzeug habe ich bereits …“ für den Mailtext                                                                                                                                         |
-| `src/lib/backup/backupSchema.ts`                     | Sicherungsdatei: `serializeBackup`, `parseBackup` (Type-Guard-Validierung, Ergebnis-Union), s. ADR „Abgleich per Datei“                                                                              |
-| `src/lib/backup/blobBase64.ts`                       | Blob ↔ Base64-Data-URL für die Vorschaubilder in der Sicherung                                                                                                                                       |
-| `src/lib/backup/mergeHistory.ts`                     | Führt importierte Einträge per id mit der lokalen Historie zusammen                                                                                                                                  |
-| `src/lib/backup/isSameProfile.ts`                    | Vergleicht zwei Melderprofile (Entscheidung, ob nachgefragt wird)                                                                                                                                    |
-| `src/lib/backup/shareBackup.ts`                      | Teilen-Menü (`navigator.share`) mit Download-Fallback                                                                                                                                                |
-| `src/lib/components/BackupSection.svelte`            | Abschnitt „Sicherung & Abgleich“ auf der Historie-Seite                                                                                                                                              |
-| `src/lib/components/DraftResumeBanner.svelte`        | Hinweis „Entwurf fortsetzen?“ beim Öffnen, s. ADR „Entwurf“ oben                                                                                                                                     |
-| `src/lib/components/CheckboxGroupFieldset.svelte`    | Mehrfachauswahl als Checkbox-Gruppe (Ausmaß der Behinderung, gefährdete Personen)                                                                                                                    |
-| `src/lib/components/Checkbox.svelte`                 | Eigen gestaltete Checkbox auf Basis eines nativen `<input type="checkbox">`                                                                                                                          |
-| `src/lib/components/CollapsibleFieldset.svelte`      | Auf- und zuklappbarer Formularabschnitt mit schreibgeschützter Zusammenfassung im zugeklappten Zustand                                                                                               |
-| `src/lib/components/FreeTextDisclosure.svelte`       | Optionales Freitextfeld, auf Mobile auf- und zuklappbar                                                                                                                                              |
-| `src/lib/components/FieldStatusIcon.svelte`          | Dekorativer Haken für ein gültig ausgefülltes Eingabefeld                                                                                                                                            |
-| `src/lib/config/impactOptions.ts`                    | Auswahllisten für „Ausmaß der Behinderung“ und „Gefährdete Personen“ samt E-Mail-Formulierung                                                                                                        |
-| `src/lib/config/impactOptionIcons.ts`                | Icons für „Ausmaß der Behinderung“ und „Gefährdete Personen“                                                                                                                                         |
-| `src/lib/config/incidentTypeIcons.ts`                | Icons der Verstoßarten (Verkehrszeichen, Emoji, Lucide)                                                                                                                                              |
-| `src/lib/config/optionIcon.ts`                       | Typ `OptionIcon`: Verkehrszeichen, Emoji oder Lucide-Icon                                                                                                                                            |
-| `src/lib/components/OptionIcon.svelte`               | Dekoratives Icon vor einer Checkbox-Option                                                                                                                                                           |
-| `src/lib/email/timeModeWording.ts`                   | Ersetzt `{verb}`/`{noun}` in Verstoßbeschreibungen je nach Halte- oder Parkverstoß                                                                                                                   |
-| `src/lib/format/joinGermanList.ts`                   | Verbindet Aufzählungen mit Komma und „und“                                                                                                                                                           |
-| `src/lib/format/germanDate.ts`                       | Datums- und Zeitformatierung (`formatIsoDateDMY`, `formatTimeRange`, `formatTimestampDE`)                                                                                                            |
-| `src/lib/validation/toggleId.ts`                     | Setzt oder entfernt eine id in einer Mehrfachauswahl                                                                                                                                                 |
-| `src/lib/photo/processPhotoQueue.ts`                 | Verarbeitet ausgewählte Fotos nacheinander mit Fortschritt, sammelt gescheiterte                                                                                                                     |
-| `src/lib/photo/autoAssign.ts`                        | Entscheidet, ob ein neues Foto ein Fahrzeug anlegt, dem ersten zugeordnet wird oder im Pool bleibt                                                                                                   |
-| `src/lib/photo/blobSrc.ts`                           | Svelte-Attachment: `blob:`-URL für ein Bild, wird beim Entfernen freigegeben                                                                                                                         |
-| `src/lib/components/PhotoViewer.svelte`              | Einfache Bildansicht (Dialog, X rechts oben, FLIP-Transition), s. ADR „Zwei Bildansichten“ oben                                                                                                      |
-| `src/lib/motion/flipTransform.ts`                    | Reine Funktionen: Ursprungs- und Zielrechteck → translate/scale/Beschnitt für die FLIP-Transition                                                                                                    |
-| `src/lib/motion/reducedMotion.ts`                    | `prefersReducedMotion`, `transitionDuration` und `scrollBehavior`: Übergangsdauer und Scrollverhalten bei reduzierter Bewegung                                                                       |
-| `src/lib/history/draftSchema.ts`                     | Validierung und Zusammenführung des gespeicherten Entwurfs (Metadaten + Foto-Blobs, Höchstalter)                                                                                                     |
-| `src/lib/history/draftAutosave.ts`                   | Entprelltes Speichern des Entwurfs mit sofortigem `flush`, Schreibvorgänge nacheinander                                                                                                              |
-| `src/lib/profile/profileStore.svelte.ts`             | Runen-Store für das Melderprofil, persistiert in der IndexedDB (Store `profile`)                                                                                                                     |
-| `src/lib/image/compress.ts`                          | Canvas-basierte Bildkompression                                                                                                                                                                      |
-| `src/lib/pwa/installBannerSpace.ts`                  | Meldet die Höhe des Installationshinweises an die fixierten Bedienelemente                                                                                                                           |
-| `src/lib/pwa/isIosSafari.ts`                         | Reine, testbare UA-Erkennung für den iOS-Install-Hinweis                                                                                                                                             |
-| `src/lib/validation/formSchema.ts`                   | Handgeschriebene Formular-Validierung                                                                                                                                                                |
-| `src/lib/validation/dateTimePatterns.ts`             | Gemeinsame Muster für ISO-Datum und Uhrzeit (Formular, Sicherung, frühere Meldungen)                                                                                                                 |
-| `src/lib/validation/missingFields.ts`                | Reine Funktionen: fehlende Angaben des Formulars mit Sprungziel, Zähltext, Stand je Vorfall                                                                                                          |
-| `src/lib/validation/fieldStatus.ts`                  | Reine Funktionen: sichtbarer Feldzustand (neutral, gültig, Fehler) und angezeigte Fehlermeldung                                                                                                      |
-| `src/lib/validation/fieldVisit.ts`                   | Reine Funktionen: wann ein Feld als abgeschlossen gilt und ein Fehler aufgedeckt wird                                                                                                                |
-| `src/lib/validation/errorReveal.ts`                  | Context, über den `ReportForm` zugeklappte Abschnitte bei einem Sprung zu einem Fehler aufklappt                                                                                                     |
-| `src/lib/validation/submitAttempt.ts`                | Context, über den `ReportForm` und `VehicleBlock` melden, ob ihre Felder schon einen Absende-Versuch hinter sich haben                                                                               |
-| `src/routes/datenschutz/+page.svelte`                | Datenschutzerklärung, aus `Footer.svelte` verlinkt                                                                                                                                                   |
-| `src/routes/sitemap.xml/+server.ts`                  | Vorgerenderte Sitemap der öffentlichen Seiten (`src/lib/seo/sitemap.ts`)                                                                                                                             |
-| `src/routes/impressum/+server.ts`                    | 301-Weiterleitung auf `https://appool.de/impressum`                                                                                                                                                  |
-| `src/lib/site.ts`                                    | Feste Origin `SITE_ORIGIN`, Impressum-URL, Betreiberdaten für die Datenschutzerklärung                                                                                                               |
-| `static/app-icon.svg`                                | Icon-Quelle für `@vite-pwa/assets-generator`, s. ADR "Branding-Assets" oben                                                                                                                          |
-| `pwa-assets.config.ts`                               | Bild und Preset der PWA-Icons, gelesen vom Script `prebuild` und von `withPwa`, s. ADR "Branding-Assets" oben                                                                                        |
-| `src/lib/pwa/listGeneratedPwaAssets.ts`              | Reine Funktion: Dateinamen der erzeugten PWA-Icons zu einem Preset (Build-Guard in `vite.config.ts`)                                                                                                 |
-| `e2e/`                                               | Playwright-Tests + `fixtures/photo-with-gps.jpg` bzw. `.heic` (EXIF-Testbilder)                                                                                                                      |
-| `scripts/generate-e2e-fixture.mjs`                   | Einmaliges Setup-Skript für das EXIF-Testbild — nicht Teil der App                                                                                                                                   |
-| `src/lib/ui/onPhotoStyles.ts`                        | Klassenfolgen für Flächen, Plaketten und Bedienelemente über einem Foto (`onPhotoSurface`, `onPhotoBadge`, `onPhotoControl`)                                                                         |
-| `docs/design/prototyp.html`                          | Klickbarer Prototyp des Design-Systems, Referenz für Tokens und Zustände                                                                                                                             |
-| `scripts/generate-screenshots.mjs`                   | Erzeugt die README-Screenshots aus dem Production-Build (`npm run screenshots`)                                                                                                                      |
-| `scripts/generate-og-image.mjs`                      | Erzeugt das Link-Vorschaubild `static/og-image.png` (`npm run og-image`), s. ADR "Link-Vorschau" oben                                                                                                |
+| Pfad                                                 | Zweck                                                                                                                                                                                                          |
+| ---------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/routes/+page.svelte`                            | Formular-Seite (bindet `ReportForm.svelte` ein)                                                                                                                                                                |
+| `src/routes/historie/+page.svelte`                   | Liste bereits versendeter Anzeigen aus IndexedDB                                                                                                                                                               |
+| `src/routes/api/send/+server.ts`                     | Serverseitiger E-Mail-Versand über Brevo                                                                                                                                                                       |
+| `src/routes/api/geocode/+server.ts`                  | Reverse-Geocoding-Proxy (Geoapify, Throttling)                                                                                                                                                                 |
+| `src/routes/api/geocode/autocomplete/+server.ts`     | Adress-Autocomplete-Proxy (Geoapify, non-blocking Throttling)                                                                                                                                                  |
+| `src/lib/components/`                                | Svelte-Komponenten (`ReportForm.svelte`, `VehicleBlock.svelte`, `AddressAutocomplete.svelte`, `Footer.svelte`, `IosInstallBanner.svelte`) — dünn, primär Markup                                                |
+| `src/lib/components/ProfileCard.svelte`              | Melderprofil („Deine Angaben“) mit Lese- und Bearbeitungsmodus                                                                                                                                                 |
+| `src/lib/components/VehicleOverview.svelte`          | Vorfall-Übersicht der Desktop-Zusammenfassung mit Stand je Vorfall, s. ADR "Desktop-Layout"                                                                                                                    |
+| `src/lib/components/FieldError.svelte`               | Fehlermeldung am Feld; bei leerer Pflichtangabe sichtbar nur „erforderlich“                                                                                                                                    |
+| `src/lib/components/RequiredMark.svelte`             | Pflichtstern an Überschriften und Beschriftungen, Screenreader hören „Pflichtfeld“                                                                                                                             |
+| `src/lib/components/IncidentLocationFieldset.svelte` | Tatort-Block einer Fahrzeug-Karte: Art der Zeitangabe, Zeitpunkt/Zeitraum, Adresse                                                                                                                             |
+| `src/lib/components/VehicleDetailsFieldset.svelte`   | Fahrzeugangaben einer Fahrzeug-Karte: Kennzeichen, Fahrzeugart, Marke, Farbe                                                                                                                                   |
+| `src/lib/components/VehiclePreviewDialog.svelte`     | Vorschau der E-Mail zu einem Fahrzeug vor dem Absenden                                                                                                                                                         |
+| `src/lib/components/SubmitConfirmDialog.svelte`      | Rückfrage vor dem Absenden: Zusammenfassung je Fahrzeug, Empfänger und Betriebsmodus                                                                                                                           |
+| `src/lib/report/submitVehicleReports.ts`             | Reine Funktion: Versand-Schleife über alle Fahrzeuge plus Historie, Seiteneffekte injiziert                                                                                                                    |
+| `src/lib/report/vehicleMailNumbering.ts`             | Reine Funktion: Nummer „Fahrzeug i/n“ der Mail je Bußgeldstelle; Versand, Historie und Vorschau nutzen dieselbe Zuordnung, Fahrzeuge ohne Stadt oder Empfänger zählen nicht mit; bei n = 1 entfällt der Zusatz |
+| `src/lib/report/reportRecipients.ts`                 | Fasst die Empfänger der Fahrzeuge für den Bestätigungsdialog zusammen, je Adresse mit Städten                                                                                                                  |
+| `src/lib/report/resolveVehicleRecipient.ts`          | Stadt und Empfänger eines Fahrzeugs an einer Stelle bestimmen                                                                                                                                                  |
+| `src/lib/report/sendResults.ts`                      | Ergebnis je Fahrzeug (`ok`, `skipReason`) und Text der Gründe für übersprungene Fahrzeuge                                                                                                                      |
+| `src/lib/report/locationOrigin.ts`                   | Reine Funktion: ob Tatort und Tatzeit eines Vorfalls aus dem Foto stammen (Kompaktzeile „aus Foto“), und `decideLocationAutoCollapse`: ob der Tatort-Block nach der Foto-Übernahme einmalig zuklappt           |
+| `src/lib/server/fixedWindowRateLimiter.ts`           | Rate-Limit pro Schlüssel (IP) im Speicher, drosselt `/api/send`                                                                                                                                                |
+| `src/lib/server/applySecurityHeaders.ts`             | Sicherheits-Header für jede Response, aufgerufen aus `src/hooks.server.ts`                                                                                                                                     |
+| `src/lib/image/hasJpegSignature.ts`                  | Prüft die JPEG-Signatur der Anhänge in `/api/send`                                                                                                                                                             |
+| `src/lib/components/branding/`                       | Logo-/Wortmarken-Komponenten (`BrandIcon.svelte`, `LogoLockup.svelte`, `Wordmark.svelte`), s. ADR "Branding-Assets" oben                                                                                       |
+| `src/lib/config/cities.ts`                           | Client-sicherer Städte-Katalog (`CITIES` mit PLZ, Suchrechteck, Belehrung) und gemeinsame `INCIDENT_TYPES` (auswählbar) und `LEGACY_INCIDENT_TYPES` (veraltet, nur auflösbar), **kein** Env-Import             |
+| `src/lib/config/cities.server.ts`                    | Serverseitige, modusabhängige Empfänger-Zuordnung (`$app/env/private`), getrennt von `cities.ts`                                                                                                               |
+| `src/lib/config/resolveCity.ts`                      | Stadt eines Fahrzeugs aus PLZ oder manueller Auswahl, benötigte Belehrungen und ob eine Bestätigung weiter gilt                                                                                                |
+| `src/lib/config/citySelection.ts`                    | Wahl ≠ PLZ-Stadt: Wechsel bei PLZ-Änderung (`applyPostcodeChange`, `CitySwitchState`) und die Hinweistexte dazu                                                                                                |
+| `src/lib/ui/citySelectDescription.ts`                | DOM-ids und `aria-describedby` der Meldungen unter dem Auswahlfeld „Bußgeldstelle“                                                                                                                             |
+| `src/lib/components/CityStatusNotice.svelte`         | Statushinweis zur Bußgeldstelle als dauerhafte Live-Region (`role="status"`), nur der Inhalt wechselt                                                                                                          |
+| `src/lib/config/recipientEmails.ts`                  | Empfänger aller Städte je Modus als Tabelle für die Seite (`findRecipientEmail`)                                                                                                                               |
+| `src/lib/config/findOwnValue.ts`                     | Schlägt einen eigenen Schlüssel in einer Tabelle nach (ohne geerbte Schlüssel), gemeinsam für Städte und Empfänger                                                                                             |
+| `src/lib/appMode.svelte.ts`                          | Client-Runen-Modul für die Demo-/Live-Modus-Wahl, s. ADR "Live-Modus als Standard" oben                                                                                                                        |
+| `src/lib/components/AppModeDialog.svelte`            | Live-/Demo-Auswahldialog, öffnet sich über das Header-Badge, global in `+layout.svelte`                                                                                                                        |
+| `src/lib/config/vehicleMakes.ts`                     | Kuratierte Marken (alphabetisch), häufige Marken (KBA) und „Unbekannt“ für die Marke-Combobox                                                                                                                  |
+| `src/lib/vehicle/filterVehicleMakes.ts`              | Filtert Marken akzent- und groß-/kleinschreibungsunabhängig, Präfix-Treffer zuerst                                                                                                                             |
+| `src/lib/components/MakeCombobox.svelte`             | Marke-Feld: Chips plus ARIA-Combobox mit Vorschlagsliste, Freitext erlaubt                                                                                                                                     |
+| `src/lib/config/vehicleTypes.ts`                     | Feste Fahrzeugart-Liste (`VEHICLE_TYPES`), geschlossene Auswahl statt Freitext                                                                                                                                 |
+| `src/lib/config/licensePlateCountries.ts`            | Muster für das Unterscheidungszeichen eines Kennzeichens (1 bis 3 Großbuchstaben)                                                                                                                              |
+| `src/lib/email/buildEmailBody.ts`                    | Reine Funktion: Formulardaten → E-Mail-Betreff/-Text                                                                                                                                                           |
+| `src/lib/email/attachmentSpacing.ts`                 | Hängt Leerzeilen an den E-Mail-Text, damit inline angezeigte Foto-Anhänge nicht an der Grußformel kleben                                                                                                       |
+| `src/lib/fines/estimateFine.ts`                      | Reine Funktionen: Bußgeldspanne aus Verstößen, Halte-/Parkverstoß, Behinderung und Gefährdung samt Formatierung                                                                                                |
+| `src/lib/fines/estimateVehicleFine.ts`               | Schätzt das Bußgeld aus den Angaben eines Fahrzeugs (`VehicleEntry`)                                                                                                                                           |
+| `src/lib/fines/estimateFees.ts`                      | Ergänzt eine Bußgeldspanne um Gebühren und Auslagen (in Cent), s. Abschnitt zur Bußgeldschätzung                                                                                                               |
+| `src/lib/fines/fineHints.ts`                         | Bußgeld-Hinweise je Verstoß, Behinderung und gefährdeter Personengruppe für die Checkbox-Gruppen                                                                                                               |
+| `src/lib/components/FineBreakdown.svelte`            | Grobe Rechnung einer Bußgeld-Schätzung als Definitionsliste: Bußgeld, Gebühren, Gesamtbetrag                                                                                                                   |
+| `src/lib/components/FineEstimateNote.svelte`         | Geschätztes Bußgeld eines Fahrzeugs samt Gebühren und Unverbindlichkeitshinweis                                                                                                                                |
+| `src/lib/exif/parseExif.ts`                          | Wrapper um `exifreader`, robust gegen fehlende/korrupte EXIF-Tags                                                                                                                                              |
+| `src/lib/image/embedExif.ts`                         | Bettet Datum/GPS (`piexifjs`) nach Konvertierung/Kompression zurück ins JPEG                                                                                                                                   |
+| `src/lib/image/pixelBuffers.ts`                      | Liest einen Pixelbereich als RGBA (begrenzt auf das Bild), kodiert Graustufen verlustfrei als PNG                                                                                                              |
+| `src/lib/image/rasterImages.ts`                      | Typen `RgbaImage`, `GrayImage`, `PixelRectangle` und die Helligkeitsformel                                                                                                                                     |
+| `src/lib/image/pixelateRegion.ts`                    | Reine Funktion: Mosaik über einem Rechteck, Blockgröße relativ zur Bildgröße                                                                                                                                   |
+| `src/lib/image/selectionToImageRectangle.ts`         | Reine Funktion: gezogene Auswahl (Bildschirm, Zoom, Verschiebung) → Rechteck in Bildpunkten                                                                                                                    |
+| `src/lib/image/lightboxZoom.ts`                      | Reine Funktionen und Konstanten für Zoomstufen, Doppeltipp und Verschiebung der Lightbox                                                                                                                       |
+| `src/lib/photo/pickImageFiles.ts`                    | Wählt aus abgelegten Dateien die Fotos aus (wie `accept="image/*"`, HEIC/HEIF auch ohne MIME-Typ)                                                                                                              |
+| `src/lib/photo/pixelatePhoto.ts`                     | Verpixelt einen Bereich eines Fotos und kodiert es mit Datum/GPS neu als JPEG                                                                                                                                  |
+| `src/lib/photo/photoOriginal.ts`                     | Reine Funktionen: Original beim Verpixeln merken, wiederherstellen, nach dem Versand verwerfen                                                                                                                 |
+| `src/lib/photo/pixelateSteps.ts`                     | Reine Funktionen: Verpixelungsschritte anhängen, den Schritt des gezeigten Fotos finden und entfernen                                                                                                          |
+| `src/lib/image/resizeGrayImage.ts`                   | Reine Funktion: bikubische Skalierung von Graustufen, browserunabhängig                                                                                                                                        |
+| `src/lib/image/binarizeSauvola.ts`                   | Reine Funktion: lokal adaptive Binarisierung nach Sauvola (gegen ungleichmäßige Beleuchtung)                                                                                                                   |
+| `src/lib/image/otsuThreshold.ts`                     | Reine Funktion: Histogramm und globale Schwelle nach Otsu                                                                                                                                                      |
+| `src/lib/ocr/plateRecognizer.ts`                     | Kapselt den `tesseract.js`-Worker (lazy, selbst gehostet, Timeout), s. ADR "Kennzeichen lokal per OCR"                                                                                                         |
+| `src/lib/ocr/readPlateFromPhoto.ts`                  | Sucht Kennzeichenflächen im sichtbaren Ausschnitt, liest die freigestellten Zeichen in drei Aufbereitungen per Mehrheit                                                                                        |
+| `src/lib/ocr/findPlateRectangles.ts`                 | Reine Funktion: helle Flächen mit Kennzeichen-Seitenverhältnis, vollständige und mittige zuerst                                                                                                                |
+| `src/lib/ocr/isolatePlateCharacters.ts`              | Reine Funktion: vergrößert, binarisiert, behält nur die Zeichen (ohne Rahmen, Plaketten, Euro-Streifen)                                                                                                        |
+| `src/lib/ocr/connectedComponents.ts`                 | Reine Funktion: zusammenhängende Flächen einer Maske mit Rahmen und Größe                                                                                                                                      |
+| `src/lib/ocr/decideByMajority.ts`                    | Reine Funktion: Mehrheitsentscheidung über Lesungen mit vorzeitigem Abbruch                                                                                                                                    |
+| `src/lib/ocr/visibleImageRegion.ts`                  | Reine Funktion: Zoom/Verschiebung → sichtbarer Pixelbereich des Fotos                                                                                                                                          |
+| `src/lib/ocr/joinSymbolsByGap.ts`                    | Setzt Leerzeichen anhand von Symbol-Abständen (trennt den Euro-Streifen vom Kennzeichen)                                                                                                                       |
+| `src/lib/ocr/parsePlateFromOcr.ts`                   | Strenger Parser: OCR-Rohtext → Kennzeichen oder `null`, mit positionsabhängiger Verwechslungskorrektur                                                                                                         |
+| `src/lib/ocr/ocrAssets.ts`                           | Liste der selbst gehosteten OCR-Dateien unter `/ocr`, geteilt von Kopier-Skript, Build-Guard und Laufzeit                                                                                                      |
+| `src/lib/components/LicensePlateInput.svelte`        | Kennzeichenfeld (Großschreibung live, Normalisierung beim Verlassen), im Formular und in der Lightbox                                                                                                          |
+| `src/lib/components/PlateLightboxFooter.svelte`      | Untere Leiste der Kennzeichen-Lightbox: Kennzeichenfeld und „Aus Foto lesen“ mit Statusmeldung                                                                                                                 |
+| `scripts/copy-ocr-assets.mjs`                        | Kopiert die OCR-Dateien nach `static/ocr` (`predev`/`prebuild`), s. ADR "Kennzeichen lokal per OCR"                                                                                                            |
+| `scripts/generate-plate-fixture.mjs`                 | Erzeugt die synthetischen Testfotos (Tageslicht, Nachtaufnahme mit Plaketten) mit erfundenen Kennzeichen                                                                                                       |
+| `e2e/plate-ocr.e2e.ts`                               | Echte OCR im Production-Build: Zoom-Button, Mausrad, ohne Zoom, Nachtaufnahme, Korrektur; prüft CSP-Verletzungen                                                                                               |
+| `src/lib/geocode/reverseGeocode.ts`                  | Geoapify-Provider und providerbasierte Abfrage, unabhängig von SvelteKit testbar                                                                                                                               |
+| `src/lib/geocode/geocodeAddress.ts`                  | `GeocodeAddress`-Interface (Straße/Hausnr./PLZ/Ort), von Server und Client geteilt                                                                                                                             |
+| `src/lib/geocode/formatAddress.ts`                   | Reine Funktion: `GeocodeAddress`-Felder → ein Adress-String (E-Mail-Text, Historie)                                                                                                                            |
+| `src/lib/geocode/client.ts`                          | Ruft `/api/geocode` vom Client aus auf                                                                                                                                                                         |
+| `src/lib/geocode/autocomplete.ts`                    | Geoapify-Autocomplete-Provider                                                                                                                                                                                 |
+| `src/lib/geocode/autocompleteClient.ts`              | Ruft `/api/geocode/autocomplete` vom Client aus auf, fail-quiet                                                                                                                                                |
+| `src/lib/geocode/httpErrors.ts`                      | Gemeinsame HTTP-Fehlertext-Logik für Reverse-Geocode und Autocomplete                                                                                                                                          |
+| `src/lib/geocode/rateLimiter.ts`                     | Gemeinsames Throttle-Modul (blocking + non-blocking) für beide Geocode-Proxys                                                                                                                                  |
+| `src/lib/history/db.ts`                              | `idb`-Wrapper für Historie, Profil und Entwurf (Stores `entries`, `profile`, `draft`, `draftPhotos`)                                                                                                           |
+| `src/lib/history/findPreviousReports.ts`             | Findet frühere Meldungen zum Fahrzeug in der Historie; Zeitpunkt aus Vorfall, EXIF oder Versandtag (Wiederholungshinweis)                                                                                      |
+| `src/lib/history/previousReport.ts`                  | Typ `PreviousReport`, Sortierung, Anzeigezeile, `sanitizePreviousReports` für die Server-Grenze                                                                                                                |
+| `src/lib/history/plateIdentity.ts`                   | Vergleichsschlüssel eines Fahrzeugs aus Kennzeichen und Land (leeres Land = D, ausländische Kennzeichen ohne Trennzeichen)                                                                                     |
+| `src/lib/history/historyFine.ts`                     | Geschätztes Bußgeld eines Historien-Eintrags, rekonstruiert aus den gespeicherten Labels, falls keine Schätzung vorliegt                                                                                       |
+| `src/lib/email/previousReportsSection.ts`            | Absatz „Dieses Fahrzeug habe ich bereits …“ für den Mailtext                                                                                                                                                   |
+| `src/lib/backup/backupSchema.ts`                     | Sicherungsdatei: `serializeBackup`, `parseBackup` (Type-Guard-Validierung, Ergebnis-Union), s. ADR „Abgleich per Datei“                                                                                        |
+| `src/lib/backup/blobBase64.ts`                       | Blob ↔ Base64-Data-URL für die Vorschaubilder in der Sicherung                                                                                                                                                 |
+| `src/lib/backup/mergeHistory.ts`                     | Führt importierte Einträge per id mit der lokalen Historie zusammen                                                                                                                                            |
+| `src/lib/backup/isSameProfile.ts`                    | Vergleicht zwei Melderprofile (Entscheidung, ob nachgefragt wird)                                                                                                                                              |
+| `src/lib/backup/shareBackup.ts`                      | Teilen-Menü (`navigator.share`) mit Download-Fallback                                                                                                                                                          |
+| `src/lib/components/BackupSection.svelte`            | Abschnitt „Sicherung & Abgleich“ auf der Historie-Seite                                                                                                                                                        |
+| `src/lib/components/DraftResumeBanner.svelte`        | Hinweis „Entwurf fortsetzen?“ beim Öffnen, s. ADR „Entwurf“ oben                                                                                                                                               |
+| `src/lib/components/CheckboxGroupFieldset.svelte`    | Mehrfachauswahl als Checkbox-Gruppe (Ausmaß der Behinderung, gefährdete Personen)                                                                                                                              |
+| `src/lib/components/Checkbox.svelte`                 | Eigen gestaltete Checkbox auf Basis eines nativen `<input type="checkbox">`                                                                                                                                    |
+| `src/lib/components/CollapsibleFieldset.svelte`      | Auf- und zuklappbarer Formularabschnitt mit schreibgeschützter Zusammenfassung im zugeklappten Zustand                                                                                                         |
+| `src/lib/components/FreeTextDisclosure.svelte`       | Optionales Freitextfeld, auf Mobile auf- und zuklappbar                                                                                                                                                        |
+| `src/lib/components/FieldStatusIcon.svelte`          | Dekorativer Haken für ein gültig ausgefülltes Eingabefeld                                                                                                                                                      |
+| `src/lib/config/impactOptions.ts`                    | Auswahllisten für „Ausmaß der Behinderung“ und „Gefährdete Personen“ samt E-Mail-Formulierung                                                                                                                  |
+| `src/lib/config/impactOptionIcons.ts`                | Icons für „Ausmaß der Behinderung“ und „Gefährdete Personen“                                                                                                                                                   |
+| `src/lib/config/incidentTypeIcons.ts`                | Icons der Verstoßarten (Verkehrszeichen, Emoji, Lucide)                                                                                                                                                        |
+| `src/lib/config/optionIcon.ts`                       | Typ `OptionIcon`: Verkehrszeichen, Emoji oder Lucide-Icon                                                                                                                                                      |
+| `src/lib/components/OptionIcon.svelte`               | Dekoratives Icon vor einer Checkbox-Option                                                                                                                                                                     |
+| `src/lib/email/timeModeWording.ts`                   | Ersetzt `{verb}`/`{noun}` in Verstoßbeschreibungen je nach Halte- oder Parkverstoß                                                                                                                             |
+| `src/lib/format/joinGermanList.ts`                   | Verbindet Aufzählungen mit Komma und „und“                                                                                                                                                                     |
+| `src/lib/format/germanDate.ts`                       | Datums- und Zeitformatierung (`formatIsoDateDMY`, `formatTimeRange`, `formatTimestampDE`)                                                                                                                      |
+| `src/lib/validation/toggleId.ts`                     | Setzt oder entfernt eine id in einer Mehrfachauswahl                                                                                                                                                           |
+| `src/lib/photo/processPhotoQueue.ts`                 | Verarbeitet ausgewählte Fotos nacheinander mit Fortschritt, sammelt gescheiterte                                                                                                                               |
+| `src/lib/photo/autoAssign.ts`                        | Entscheidet, ob ein neues Foto ein Fahrzeug anlegt, dem ersten zugeordnet wird oder im Pool bleibt                                                                                                             |
+| `src/lib/photo/blobSrc.ts`                           | Svelte-Attachment: `blob:`-URL für ein Bild, wird beim Entfernen freigegeben                                                                                                                                   |
+| `src/lib/components/PhotoViewer.svelte`              | Einfache Bildansicht (Dialog, X rechts oben, FLIP-Transition), s. ADR „Zwei Bildansichten“ oben                                                                                                                |
+| `src/lib/motion/flipTransform.ts`                    | Reine Funktionen: Ursprungs- und Zielrechteck → translate/scale/Beschnitt für die FLIP-Transition                                                                                                              |
+| `src/lib/motion/reducedMotion.ts`                    | `prefersReducedMotion`, `transitionDuration` und `scrollBehavior`: Übergangsdauer und Scrollverhalten bei reduzierter Bewegung                                                                                 |
+| `src/lib/history/draftSchema.ts`                     | Validierung und Zusammenführung des gespeicherten Entwurfs (Metadaten + Foto-Blobs, Höchstalter)                                                                                                               |
+| `src/lib/history/draftResume.ts`                     | Bereitet die Fahrzeuge eines Entwurfs beim Fortsetzen auf und liefert Hinweise zu entfernten Angaben                                                                                                           |
+| `src/lib/history/draftAutosave.ts`                   | Entprelltes Speichern des Entwurfs mit sofortigem `flush`, Schreibvorgänge nacheinander                                                                                                                        |
+| `src/lib/profile/profileStore.svelte.ts`             | Runen-Store für das Melderprofil, persistiert in der IndexedDB (Store `profile`)                                                                                                                               |
+| `src/lib/image/compress.ts`                          | Canvas-basierte Bildkompression                                                                                                                                                                                |
+| `src/lib/pwa/installBannerSpace.ts`                  | Meldet die Höhe des Installationshinweises an die fixierten Bedienelemente                                                                                                                                     |
+| `src/lib/pwa/isIosSafari.ts`                         | Reine, testbare UA-Erkennung für den iOS-Install-Hinweis                                                                                                                                                       |
+| `src/lib/validation/formSchema.ts`                   | Handgeschriebene Formular-Validierung                                                                                                                                                                          |
+| `src/lib/validation/dateTimePatterns.ts`             | Gemeinsame Muster für ISO-Datum und Uhrzeit (Formular, Sicherung, frühere Meldungen)                                                                                                                           |
+| `src/lib/validation/missingFields.ts`                | Reine Funktionen: fehlende Angaben des Formulars mit Sprungziel, Zähltext, Stand je Vorfall                                                                                                                    |
+| `src/lib/validation/fieldStatus.ts`                  | Reine Funktionen: sichtbarer Feldzustand (neutral, gültig, Fehler) und angezeigte Fehlermeldung                                                                                                                |
+| `src/lib/validation/fieldVisit.ts`                   | Reine Funktionen: wann ein Feld als abgeschlossen gilt und ein Fehler aufgedeckt wird                                                                                                                          |
+| `src/lib/validation/errorReveal.ts`                  | Context, über den `ReportForm` zugeklappte Abschnitte bei einem Sprung zu einem Fehler aufklappt                                                                                                               |
+| `src/lib/validation/submitAttempt.ts`                | Context, über den `ReportForm` und `VehicleBlock` melden, ob ihre Felder schon einen Absende-Versuch hinter sich haben                                                                                         |
+| `src/routes/datenschutz/+page.svelte`                | Datenschutzerklärung, aus `Footer.svelte` verlinkt                                                                                                                                                             |
+| `src/routes/sitemap.xml/+server.ts`                  | Vorgerenderte Sitemap der öffentlichen Seiten (`src/lib/seo/sitemap.ts`)                                                                                                                                       |
+| `src/routes/impressum/+server.ts`                    | 301-Weiterleitung auf `https://appool.de/impressum`                                                                                                                                                            |
+| `src/lib/site.ts`                                    | Feste Origin `SITE_ORIGIN`, Impressum-URL, Betreiberdaten für die Datenschutzerklärung                                                                                                                         |
+| `static/app-icon.svg`                                | Icon-Quelle für `@vite-pwa/assets-generator`, s. ADR "Branding-Assets" oben                                                                                                                                    |
+| `pwa-assets.config.ts`                               | Bild und Preset der PWA-Icons, gelesen vom Script `prebuild` und von `withPwa`, s. ADR "Branding-Assets" oben                                                                                                  |
+| `src/lib/pwa/listGeneratedPwaAssets.ts`              | Reine Funktion: Dateinamen der erzeugten PWA-Icons zu einem Preset (Build-Guard in `vite.config.ts`)                                                                                                           |
+| `e2e/`                                               | Playwright-Tests + `fixtures/photo-with-gps.jpg` bzw. `.heic` (EXIF-Testbilder)                                                                                                                                |
+| `scripts/generate-e2e-fixture.mjs`                   | Einmaliges Setup-Skript für das EXIF-Testbild — nicht Teil der App                                                                                                                                             |
+| `src/lib/ui/onPhotoStyles.ts`                        | Klassenfolgen für Flächen, Plaketten und Bedienelemente über einem Foto (`onPhotoSurface`, `onPhotoBadge`, `onPhotoControl`)                                                                                   |
+| `docs/design/prototyp.html`                          | Klickbarer Prototyp des Design-Systems, Referenz für Tokens und Zustände                                                                                                                                       |
+| `scripts/generate-screenshots.mjs`                   | Erzeugt die README-Screenshots aus dem Production-Build (`npm run screenshots`)                                                                                                                                |
+| `scripts/generate-og-image.mjs`                      | Erzeugt das Link-Vorschaubild `static/og-image.png` (`npm run og-image`), s. ADR "Link-Vorschau" oben                                                                                                          |
 
 ## Kommandos
 
@@ -1179,30 +1225,142 @@ npm run og-image    # Link-Vorschaubild static/og-image.png neu erzeugen
   Zeilen einer Gruppe sind direkte Geschwister mit `group-row`, damit die Haarlinie entsteht.
   Keine eigenen Schatten, Ränder oder Radien für Karten.
 
-## Weitere Stadt hinzufügen (hypothetisch, aktuell nicht umgesetzt)
+## Städte
 
-Aktuell ist ausschließlich Köln aktiv, aber die Struktur blockiert eine spätere Erweiterung
-nicht:
+Die App meldet an die Bußgeldstellen von Köln, Bonn und Siegburg. Jede Stadt ist ein Eintrag in
+`CITIES` (`src/lib/config/cities.ts`) mit `id`, `label`, Postleitzahlen (`postcodes`),
+Suchrechteck (`autocompleteRectangle`), `buildEmailBody` und optional `legalDeclaration`.
 
-1. In `src/lib/config/cities.ts` einen zweiten Eintrag im `CITIES`-Record ergänzen (`id`,
-   `label`, `incidentTypes`, `buildEmailBody`).
-2. In `src/lib/config/cities.server.ts` die zugehörigen Empfänger-E-Mails in
-   `DEMO_RECIPIENT_EMAILS`/`LIVE_RECIPIENT_EMAILS` ergänzen (je eine eigene ENV-Variable in
-   `src/env.ts`, da `$app/env/private` nur serverseitig importierbar ist).
-3. Keine UI zur Stadtauswahl bauen, solange nicht explizit gefordert — das ist bewusst
-   außerhalb des aktuellen Scopes (YAGNI).
+- **Stadt pro Fahrzeug, aus der PLZ mit manueller Überschreibung.** `resolveVehicleCity`
+  (`src/lib/config/resolveCity.ts`) nimmt `VehicleEntry.cityId`, falls gesetzt, sonst die Stadt
+  der Tatort-PLZ. Die PLZ-Listen sind explizit, weil 50xxx auch Hürth, Frechen, Brühl, Pulheim
+  und Wesseling enthält. Köln ohne 51373 (Leverkusen) und 51467 (Bergisch Gladbach), obwohl je
+  ein bis zwei Kölner Straßen dort liegen; dafür gibt es die Auswahl „Bußgeldstelle“ im
+  Tatort-Block (Automatisch · Köln · Bonn · Siegburg). Eine manuelle Wahl bleibt bestehen, solange
+  sich die PLZ nicht ändert; passt sie nicht zur PLZ, zeigt die App einen Hinweis, blockiert aber
+  nicht. Ändert sich die PLZ (Eingabe, Adressvorschlag, Foto-Standort) auf eine vollständige PLZ
+  einer anderen Stadt als die manuelle Wahl, verwirft die App die Wahl, springt auf „Automatisch“
+  und meldet den Wechsel („Bußgeldstelle wegen der PLZ auf Siegburg gewechselt.“, per
+  `aria-describedby` am Feld; zugeklappt steht er in der Kompaktzeile des Tatort-Blocks und der
+  Fahrzeug-Karte). Der Wechsel läuft in `VehicleBlock.svelte`, nicht im Tatort-Block: Die PLZ
+  wechselt auch bei zugeklappter Karte (verspätete Foto-Adresse), und der Hinweis übersteht das
+  Zuklappen. Den Zustand (`CitySwitchState`: letzte PLZ und Hinweis) hält `ReportForm.svelte` je
+  Fahrzeug-id (`citySwitches`, wie `collapsedVehicles`) und reicht ihn per `bind:citySwitch` an
+  die Karte; so übersteht er den Neuaufbau beim Wechsel zwischen Mobil- und Desktopansicht, und
+  ein PLZ-Wechsel geht dabei nicht verloren. Der Hinweis endet mit der nächsten PLZ-Änderung oder
+  wenn der Melder die Bußgeldstelle selbst wählt. Eine unvollständige oder unbekannte PLZ ändert
+  nichts. Die Regeln sind reine Funktionen in `src/lib/config/citySelection.ts`; die Komponenten
+  rufen sie nur. Die Stadt-Hinweise stehen in `CityStatusNotice.svelte`: Die Live-Region
+  (`role="status"`) steht dauerhaft im DOM und nur der Inhalt wechselt, weil Screenreader eine
+  Region, die erst mit ihrem Inhalt entsteht, nicht ansagen (WCAG 4.1.3). Nur die jeweils sichtbare
+  Ansicht (Rumpf, Zusammenfassung des Tatort-Blocks oder zugeklappte Karte) trägt eine Region, damit
+  nichts doppelt angesagt wird und keine ids doppelt vorkommen.
+- **Bußgeldstelle ohne Empfänger** meldet der Tatort-Block schon an der Auswahl („Für die Bußgeldstelle Köln ist kein
+  Empfänger hinterlegt. Diese Anzeige kann nicht gesendet werden.“, `describeMissingRecipient`,
+  per `aria-describedby` am Feld), nicht erst in Vorschau und Bestätigungsdialog. Auch die
+  zugeklappte Karte zeigt den Hinweis (eigene Live-Region, nur eine Ansicht gleichzeitig). Der Satz
+  „Für die Bußgeldstelle X ist kein Empfänger hinterlegt.“ kommt überall aus
+  `describeCitiesWithoutRecipient` (Tatort-Block, Vorschau, Bestätigungsdialog,
+  `submitVehicleReports`, `api/send`); Zusätze wie „Diese Anzeige kann nicht gesendet werden.“
+  hängt der jeweilige Kontext getrennt an.
+- **Empfänger und Stadt je Fahrzeug** bestimmt `resolveVehicleRecipient`
+  (`src/lib/report/resolveVehicleRecipient.ts`) an einer Stelle; Vorschau, Bestätigungsdialog und
+  Versand nutzen sie. Ein Fahrzeug ohne Stadt oder Empfänger sendet `submitVehicleReports` nicht;
+  das Ergebnis trägt dann einen `skipReason`. Das Formular nennt ihn unter „Nicht gesendet“ und
+  bittet nur für Fahrzeuge mit gescheitertem Versand um einen neuen Versuch (`describePartialSend`);
+  wurden alle Fahrzeuge übersprungen, steht der Grund statt einer Wiederholungsaufforderung
+  (`describeNothingSent`). Antwortet `api/send` mit 503 und einem Grund, reicht `sendClient.ts`
+  ihn als `blockedReason` weiter (Antwort-Body als `unknown` geprüft); `submitVehicleReports`
+  macht daraus einen `skipReason`, sodass kein „erneut versuchen“ erscheint. Den Modus hält
+  `sendReports` beim Start des Versands fest und bindet den Empfänger daran, damit ein
+  Moduswechsel mitten im Versand Empfänger und Modus nicht auseinanderlaufen lässt.
+- **Entwurf mit entfernten Angaben:** Beim Fortsetzen entfernt `prepareVehiclesForResume`
+  (`src/lib/history/draftResume.ts`) veraltete Verstoßart-ids und eine unbekannte manuelle
+  Bußgeldstelle und meldet jede entfernte Angabe als Hinweis über dem Formular (dauerhafte Live-Region
+  `role="status"`, nur der Inhalt wechselt).
+  Unbekannte ids nennt der Hinweis ohne Label. Die Hinweise tragen keine Fahrzeugnummer; `describeResumeNotice` setzt „Fahrzeug N:“ bei mehreren Fahrzeugen aus der aktuellen Position ein, sie bleibt also nach dem Entfernen eines Fahrzeugs richtig. `findPendingResumeNotices` nimmt einen Hinweis zurück,
+  sobald der Melder die Angabe neu gesetzt (eine Verstoßart gewählt, die nicht zum übrig gebliebenen
+  Rest des Entwurfs gehörte; Bußgeldstelle) oder das Fahrzeug entfernt hat; bloßes Abwählen einer
+  übrig gebliebenen Verstoßart erledigt den Hinweis nicht; das Formular ersetzt seine Liste durch das Ergebnis, ein erledigter Hinweis kehrt
+  also nicht wieder (etwa nach Rücksetzen auf „Automatisch“). Den Bußgeldstellen-Hinweis erledigt
+  außerdem das Wählen in der Auswahl (`dismissResumeNotices`, `change`-Ereignis). Der bloße Fokus
+  lässt ihn stehen: Er hängt per `aria-describedby` an der Auswahl und wird erst beim Fokus
+  vorgelesen. Wählt der Melder denselben Wert erneut, feuert kein `change`; dann bleibt der
+  Hinweis, bis er einen anderen Wert wählt.
+- **Verstoßart-ids behalten ihre Bedeutung:** Wird eine Verstoßart enger gefasst, bekommt die
+  präzise Fassung eine neue id; die alte steht in `LEGACY_INCIDENT_TYPES` (nicht auswählbar, aber
+  über `KNOWN_INCIDENT_TYPES` auflösbar). So zeigen Entwurf und Historie den Text von damals.
+  Betroffen sind `kreuzung` (→ `kreuzung-davor`), `fussgaengerueberweg` (→
+  `fussgaengerueberweg-auf`) und `radweg` (→ `radweg-beschildert`).
+- **Tatort außerhalb aller Städte** ohne Auswahl ist ein Validierungsfehler an der PLZ.
+- **Server vertraut dem Client nicht:** `api/send` löst die Stadt selbst auf; eine unbekannte
+  `cityId`, eine PLZ außerhalb aller Städte oder eine nicht auswählbare Verstoßart (auch eine
+  veraltete id) ergibt 400; die Prüfung der Verstoßart steckt in `validateVehicleFields`, gilt also
+  auch im Formular.
+- **Empfänger:** Die Seite bekommt alle Empfänger je Stadt und Modus (`+page.server.ts`,
+  `RecipientEmails`). Vorschau und Bestätigungsdialog zeigen je Fahrzeug den Empfänger seiner
+  Stadt; bei mehreren Städten listet der Dialog alle Bußgeldstellen.
+- **Leere Empfänger-Variable sperrt nur ihre Stadt:** `src/env.ts` verlangt die Variablen
+  (der Build bricht ohne sie ab), erlaubt aber leere Werte. Zur Laufzeit liefert
+  `getRecipientEmail` dann `null`; `+page.server.ts` loggt Stadt und Modus per `console.error`
+  (ohne Adressen) und reicht `null` an die Seite weiter. Vorschau und Bestätigungsdialog
+  (`listCitiesWithoutRecipient`) nennen vor dem Absenden, dass kein Empfänger hinterlegt ist; hat kein Fahrzeug einen Empfänger,
+  zeigt der Dialog statt der Empfängerliste nur diese Meldung und sperrt „Jetzt senden“ (der Button
+  verweist per `aria-describedby` auf den Grund);
+  `submitVehicleReports` sendet diese Fahrzeuge nicht (`skipReason`), und `api/send` antwortet
+  mit 503 statt zu senden. Köln und die übrigen Städte bleiben nutzbar.
+- **Belehrung:** Verlangt eine Stadt eine Belehrung (`legalDeclaration`, aktuell nur Siegburg),
+  erscheint unter den Vorfällen eine Pflicht-Checkbox mit dem vollen Text, sobald ein Fahrzeug an
+  diese Stadt geht. Die Bestätigung wird nicht im Entwurf gespeichert und entfällt, sobald kein Fahrzeug mehr an eine
+  Stadt mit Belehrung geht (`keepLegalDeclarationConfirmation`) oder eine neue Meldung beginnt. Solange
+  die Stadt eines Fahrzeugs offen ist (PLZ beim Tippen unvollständig), bleibt sie bestehen; der Server prüft sie
+  erneut (`legalDeclarationConfirmed`), und die Belehrung steht vor der Grußformel in der E-Mail.
+
+- **Tests erreichen keine Behörde:** E2E-Tests und Screenshots übergeben Platzhalter-Empfänger
+  (`*@example.org`) und einen Dummy-Key aus `e2e/testEnvironment.ts` per `--var`, was die lokale
+  `.env` überstimmt. Der Brevo-Mock lehnt jede andere Empfänger-Domain mit 403 ab
+  (`e2e/brevo-mock-guard.e2e.ts`), und im Vitest-Server-Projekt wirft ungestubbtes `fetch`
+  (`src/vitest-server-setup.ts`).
+
+### Vorgaben aus dem Siegburger Formular
+
+Stand 2026-12-16, Quelle: Formular „Fremdanzeige“ der Stadt Siegburg (`Fremdanzeige-F.pdf`),
+Annahme per E-Mail an `fremdanzeigen@siegburg.de`. Das Formular verlangt:
+
+- die Belehrung nach § 105 Abs. 1 OWiG i. V. m. § 469 StPO über die Kostentragung bei
+  vorsätzlich oder leichtfertig unwahrer Anzeige und die ausdrückliche Bestätigung, dass die
+  Angaben wahr sind, auch für eine Hauptverhandlung;
+- je Verstoß die Tatbestandsnummer (für alle Städte umgesetzt, s. „Bußgeld-Schätzung“);
+- einige Verstoßarten, die das Formular nennt (Bewohnerparken, Parkscheibe, Parkflächenmarkierung,
+  Behinderung durch mangelnde Sorgfalt); sie gelten für alle Städte.
+
+Eine Unterschrift verlangt die App nicht. Ob die E-Mail ohne Unterschrift reicht, ist mit dem
+Ordnungsamt Siegburg noch nicht geklärt.
+
+### Weitere Stadt hinzufügen
+
+1. In `src/lib/config/cities.ts` einen Eintrag in `CITIES` mit PLZ-Liste (amtliche Quelle im
+   Kommentar) und Suchrechteck ergänzen; `legalDeclaration` nur, wenn die Stadt eine verlangt.
+   `CityId` (Union der Stadt-ids in `cities.ts`; `CITIES` muss genau diese Schlüssel führen) zwingt dazu, die Stadt in den Empfänger-Tabellen von
+   `cities.server.ts` zu ergänzen: Sonst scheitert die Typprüfung.
+2. In `src/env.ts` eine Variable `RECIPIENT_EMAIL_LIVE_<STADT>` deklarieren und in
+   `src/lib/config/cities.server.ts` eintragen; außerdem in `.env.example`, `.github/workflows/ci.yml`,
+   `e2e/testEnvironment.ts` (Platzhalter `*@example.org`) und als Platzhalter in Workers Builds.
+3. Texte prüfen: Claim (Layout, JSON-LD, Manifest, OG-Bild), FAQ, Datenschutzerklärung.
 
 ## Umgebungsvariablen
 
-| Variable                | Zweck                                                                                                                |
-| ----------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| `BREVO_API_KEY`         | API-Key für den E-Mail-Versand über Brevo.                                                                           |
-| `EMAIL_FROM`            | Feste Absenderadresse (bei Brevo verifizierter Einzel-Sender oder Domain). Produktion: `blitz-knoellchen@appool.de`. |
-| `RECIPIENT_EMAIL_DEMO`  | Empfänger im Demo-Modus (interne Test-Adresse), s. ADR "Live-Modus als Standard" oben.                               |
-| `RECIPIENT_EMAIL_LIVE`  | Empfänger im Live-Modus (Bußgeldstelle Köln, `bussgeldstelle@stadt-koeln.de`).                                       |
-| `GEOAPIFY_API_KEY`      | API-Key für Geoapify (Reverse-Geocoding und Adress-Autocomplete).                                                    |
-| `BREVO_API_URL`         | Optional, nur für E2E-Tests: leitet den Versand auf den lokalen Brevo-Mock um. Gehört nicht nach Cloudflare.         |
-| `SEND_LIMIT_PER_MINUTE` | Optional, nur für E2E-Tests: ersetzt das Rate-Limit-Binding von `/api/send` durch einen Zähler im Speicher.          |
+| Variable                        | Zweck                                                                                                                |
+| ------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `BREVO_API_KEY`                 | API-Key für den E-Mail-Versand über Brevo.                                                                           |
+| `EMAIL_FROM`                    | Feste Absenderadresse (bei Brevo verifizierter Einzel-Sender oder Domain). Produktion: `blitz-knoellchen@appool.de`. |
+| `RECIPIENT_EMAIL_DEMO`          | Empfänger im Demo-Modus (interne Test-Adresse), s. ADR "Live-Modus als Standard" oben.                               |
+| `RECIPIENT_EMAIL_LIVE_KOELN`    | Empfänger im Live-Modus für Köln (`bussgeldstelle@stadt-koeln.de`).                                                  |
+| `RECIPIENT_EMAIL_LIVE_BONN`     | Empfänger im Live-Modus für Bonn (`stvo@bonn.de`).                                                                   |
+| `RECIPIENT_EMAIL_LIVE_SIEGBURG` | Empfänger im Live-Modus für Siegburg (`fremdanzeigen@siegburg.de`).                                                  |
+| `GEOAPIFY_API_KEY`              | API-Key für Geoapify (Reverse-Geocoding und Adress-Autocomplete).                                                    |
+| `BREVO_API_URL`                 | Optional, nur für E2E-Tests: leitet den Versand auf den lokalen Brevo-Mock um. Gehört nicht nach Cloudflare.         |
+| `SEND_LIMIT_PER_MINUTE`         | Optional, nur für E2E-Tests: ersetzt das Rate-Limit-Binding von `/api/send` durch einen Zähler im Speicher.          |
 
 Alle Variablen sind in `src/env.ts` per `defineEnvVars` deklariert und werden zur Laufzeit
 gelesen. In Produktion stehen sie als Secrets am Worker (`wrangler secret put`), lokal in `.env`

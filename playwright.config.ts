@@ -1,4 +1,5 @@
 import { defineConfig, devices } from '@playwright/test';
+import { TEST_ENVIRONMENT, toWranglerVariableArguments } from './e2e/testEnvironment.ts';
 
 const APP_PORT = 4173;
 const BREVO_MOCK_PORT = 4175;
@@ -36,13 +37,19 @@ export default defineConfig({
 				...(isCi ? [] : ['npm run build &&']),
 				`npm run preview -- --port ${APP_PORT}`,
 				`--var BREVO_API_URL:http://localhost:${BREVO_MOCK_PORT}/v3/smtp/email`,
+				// Platzhalter statt der echten Empfänger und des echten Brevo-Keys aus der lokalen .env:
+				// Kein Testlauf kann so eine Bußgeldstelle erreichen (s. e2e/testEnvironment.ts).
+				...toWranglerVariableArguments(TEST_ENVIRONMENT),
 				'--var SEND_LIMIT_PER_MINUTE:1000'
 			].join(' '),
 			port: APP_PORT,
 			env: {
 				// Ohne .dev.vars liest wrangler dev nur .env; in der CI stehen die Werte in der
 				// Prozessumgebung (s. ci.yml).
-				CLOUDFLARE_INCLUDE_PROCESS_ENV: 'true'
+				CLOUDFLARE_INCLUDE_PROCESS_ENV: 'true',
+				// Auch der lokale Build verlangt alle Pflicht-Variablen; gesetzte Prozessvariablen haben
+				// Vorrang vor .env, so braucht der Testlauf keine echten Werte.
+				...TEST_ENVIRONMENT
 			}
 		}
 	],

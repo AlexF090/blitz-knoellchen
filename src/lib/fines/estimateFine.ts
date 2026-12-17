@@ -1,5 +1,12 @@
 import type { IncidentType } from '#lib/config/cities.ts';
 
+/** Tatbestandsnummern (TBNR) der Stufen eines Regelsatzes, sechsstellig nach Bußgeldkatalog. */
+export interface CatalogNumbers {
+	base: string;
+	obstruction?: string;
+	endangerment?: string;
+}
+
 /** Regelsätze eines Verstoßes nach Bußgeldkatalog in Euro, je nach Folge gestaffelt. */
 export interface FineSchedule {
 	base: number;
@@ -7,6 +14,8 @@ export interface FineSchedule {
 	obstruction?: number;
 	/** Regelsatz „mit Gefährdung“; fehlt, wenn der Katalog keine eigene Stufe kennt. */
 	endangerment?: number;
+	/** TBNR je Stufe; jede Stufe mit Betrag hat eine eigene Nummer. */
+	catalogNumbers: CatalogNumbers;
 }
 
 /** Regelsätze einer Verstoßart, getrennt nach Halten und Parken. */
@@ -22,25 +31,55 @@ export interface FineRange {
 	max: number;
 }
 
-/** Was in die Schätzung für ein Fahrzeug einfließt. */
-export interface FineEstimateInput {
-	incidentTypes: Pick<IncidentType, 'fines'>[];
+/** Die Umstände eines Fahrzeugs, nach denen sich Regelsatz und TBNR richten. */
+export interface FineCircumstances {
 	isStopping: boolean;
 	hasObstruction: boolean;
 	hasEndangerment: boolean;
 }
 
+/** Was in die Schätzung für ein Fahrzeug einfließt. */
+export interface FineEstimateInput extends FineCircumstances {
+	incidentTypes: Pick<IncidentType, 'fines'>[];
+}
+
+/** Stufe eines Regelsatzes. */
+export type FineTier = 'base' | 'obstruction' | 'endangerment';
+
 const pickSchedule = (fines: IncidentFines, isStopping: boolean): FineSchedule =>
 	(isStopping && fines.stopping) || fines.parking;
 
-/** Höchster Regelsatz, den die gewählten Folgen bei diesem Verstoß erreichen können. */
+/**
+ * Höchste Stufe, die die gewählten Folgen bei diesem Verstoß erreichen. Kennt der Katalog keine
+ * eigene Gefährdungs- oder Behinderungsstufe, gilt die nächstniedrigere.
+ */
+export const pickFineTier = (
+	schedule: FineSchedule,
+	{ hasObstruction, hasEndangerment }: Pick<FineCircumstances, 'hasObstruction' | 'hasEndangerment'>
+): FineTier => {
+	if (hasEndangerment && schedule.endangerment !== undefined) return 'endangerment';
+	if ((hasEndangerment || hasObstruction) && schedule.obstruction !== undefined) {
+		return 'obstruction';
+	}
+	return 'base';
+};
+
 const escalatedAmount = (
 	schedule: FineSchedule,
-	{ hasObstruction, hasEndangerment }: Pick<FineEstimateInput, 'hasObstruction' | 'hasEndangerment'>
-): number => {
-	if (hasEndangerment) return schedule.endangerment ?? schedule.obstruction ?? schedule.base;
-	if (hasObstruction) return schedule.obstruction ?? schedule.base;
-	return schedule.base;
+	circumstances: Pick<FineCircumstances, 'hasObstruction' | 'hasEndangerment'>
+): number => schedule[pickFineTier(schedule, circumstances)] ?? schedule.base;
+
+/**
+ * TBNR einer Verstoßart unter den Umständen des Fahrzeugs. Nutzt dieselbe Stufenwahl wie die
+ * Schätzung, damit Betrag und Nummer nie verschiedene Stufen zeigen.
+ */
+export const findCatalogNumber = (
+	fines: IncidentFines,
+	circumstances: FineCircumstances
+): string => {
+	const schedule = pickSchedule(fines, circumstances.isStopping);
+	const tier = pickFineTier(schedule, circumstances);
+	return schedule.catalogNumbers[tier] ?? schedule.catalogNumbers.base;
 };
 
 /**

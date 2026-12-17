@@ -1,5 +1,12 @@
-import { openDB, type DBSchema, type IDBPDatabase } from 'idb';
+import {
+	openDB,
+	type DBSchema,
+	type IDBPDatabase,
+	type IDBPTransaction,
+	type StoreNames
+} from 'idb';
 import { joinPhotoBlobs, parseStoredDraft } from './draftSchema';
+import { CITY_ID_OF_ENTRIES_WITHOUT_CITY } from '#lib/config/cities.ts';
 import type { FineRange } from '#lib/fines/estimateFine.ts';
 import type { PhotoEntry, VehicleEntry } from '#lib/validation/formSchema.ts';
 
@@ -13,6 +20,8 @@ export interface HistorySentEmail {
 
 /** Der vollständige Vorfall zum Versandzeitpunkt; fehlt bei Einträgen älterer App-Versionen. */
 export interface HistoryIncident {
+	/** Stadt, an deren Bußgeldstelle die Anzeige ging (`City.id`). */
+	cityId: string;
 	timeMode: 'halteverstoss' | 'parkverstoss';
 	/** Tatdatum als ISO-Datum (JJJJ-MM-TT). */
 	date: string;
@@ -164,9 +173,48 @@ export const DRAFT_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 
 let dbPromise: Promise<IDBPDatabase<BlitzKnoellchenDB>> | undefined;
 
+/** Die Transaktion, in der `upgrade` die Datenbank auf den neuen Stand bringt. */
+type UpgradeTransaction = IDBPTransaction<
+	BlitzKnoellchenDB,
+	StoreNames<BlitzKnoellchenDB>[],
+	'versionchange'
+>;
+
+/**
+ * Trägt bei jedem Eintrag mit Vorfall ohne Stadt die Stadt `CITY_ID_OF_ENTRIES_WITHOUT_CITY` ein,
+ * damit jeder Vorfall in der Datenbank eine Stadt hat.
+ */
+const assignCityToEntriesWithoutCity = async (transaction: UpgradeTransaction) => {
+	let cursor = await transaction.objectStore(STORE_NAME).openCursor();
+	while (cursor) {
+		const entry = cursor.value;
+		if (entry.incident && !entry.incident.cityId) {
+			await cursor.update({
+				...entry,
+				incident: { ...entry.incident, cityId: CITY_ID_OF_ENTRIES_WITHOUT_CITY }
+			});
+		}
+		cursor = await cursor.continue();
+	}
+};
+
+/**
+ * Bricht die Upgrade-Transaktion ab. Hat ein fehlgeschlagener Request sie schon abgebrochen,
+ * wirft `abort()` einen `InvalidStateError`; der Abbruch ist dann bereits erfolgt, der Fehler
+ * wird nur protokolliert.
+ */
+const abortUpgrade = (transaction: UpgradeTransaction) => {
+	try {
+		transaction.abort();
+	} catch (abortError) {
+		console.error('Upgrade-Transaktion ließ sich nicht abbrechen', abortError);
+	}
+};
+
 const getDb = () => {
-	dbPromise ??= openDB<BlitzKnoellchenDB>(DB_NAME, 4, {
-		upgrade(db, oldVersion) {
+	if (dbPromise) return dbPromise;
+	const opening = openDB<BlitzKnoellchenDB>(DB_NAME, 5, {
+		upgrade(db, oldVersion, _newVersion, transaction) {
 			if (oldVersion < 1) {
 				const store = db.createObjectStore(STORE_NAME, { keyPath: 'id' });
 				store.createIndex('by-timestamp', 'timestamp');
@@ -177,9 +225,21 @@ const getDb = () => {
 			if (oldVersion < 3) {
 				db.createObjectStore(DRAFT_STORE_NAME, { keyPath: 'id' });
 			}
-			// `upgrade` läuft nur für Stände unterhalb der aktuellen Version 4: Der Store der
-			// jüngsten Version existiert hier nie, eine Versionsprüfung wäre ein toter Zweig.
-			db.createObjectStore(DRAFT_PHOTO_STORE_NAME, { keyPath: 'id' });
+			if (oldVersion < 4) {
+				db.createObjectStore(DRAFT_PHOTO_STORE_NAME, { keyPath: 'id' });
+			}
+			// Bricht die Transaktion ab, lehnt `done` ab. Ohne Handler meldete der Browser das als
+			// unbehandelte Ablehnung; die Aufrufer erfahren den Fehler über `openDB`.
+			transaction.done.catch((error: unknown) => {
+				console.error('Upgrade der Historie-Datenbank abgebrochen', error);
+			});
+			// `upgrade` läuft nur für Stände unterhalb der aktuellen Version, die Zuordnung also
+			// immer. Ein Fehler bricht die Upgrade-Transaktion ab; `openDB` scheitert dann, die
+			// Datenbank bleibt auf dem alten Stand, und der nächste Zugriff versucht es erneut.
+			assignCityToEntriesWithoutCity(transaction).catch((error: unknown) => {
+				console.error('Historie-Einträge ließen sich keiner Stadt zuordnen', error);
+				abortUpgrade(transaction);
+			});
 		},
 		// Eine andere Verbindung will die Datenbank upgraden oder löschen, z.B. eine neuere
 		// App-Version in einem zweiten Tab. Ohne Freigabe wartet sie unbegrenzt auf diese hier.
@@ -190,7 +250,15 @@ const getDb = () => {
 			void openConnection?.then((db) => db.close());
 		}
 	});
-	return dbPromise;
+	dbPromise = opening;
+	// Eine gescheiterte Öffnung bleibt nicht im Cache, sonst scheiterte jeder weitere Zugriff mit
+	// demselben Fehler. Der Fehler selbst geht über `opening` an die Aufrufer. Bis die Öffnung
+	// scheitert, liefert `getDb` `opening` aus dem Cache, und `blocking` setzt ihn nur bei einer
+	// offenen Verbindung zurück; der Cache hält beim Scheitern also immer `opening`.
+	opening.catch(() => {
+		dbPromise = undefined;
+	});
+	return opening;
 };
 
 /** Speichert einen Historie-Eintrag; ein Eintrag mit gleicher id wird ersetzt. */

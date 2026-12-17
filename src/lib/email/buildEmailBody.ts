@@ -25,7 +25,10 @@ export const buildEmailBody = (input: EmailTemplateInput): EmailContent => {
 	const subject = `${SUBJECT_BASE} – ${licensePlateLine}, ${formatIsoDateDMY(input.date)}${vehicleSuffix}`;
 	const vehicleDescriptionLine = `${input.make?.trim() || 'unbekannt'} (Farbe: ${input.color?.trim() || 'nicht angegeben'})`;
 	const notes = input.notes?.trim();
-	const incidentLabels = input.incidentTypes.map((t) => t.label).join(', ');
+	// Die TBNR erspart der Bußgeldstelle das Nachschlagen des Tatbestands.
+	const incidentLabels = input.incidentTypes
+		.map((t) => `${t.label} (TBNR ${t.catalogNumber})`)
+		.join(', ');
 	const incidentDescriptions =
 		input.incidentTypes.length > 1
 			? `\n${input.incidentTypes.map((t) => `- ${t.description}`).join('\n')}`
@@ -68,6 +71,9 @@ export const buildEmailBody = (input: EmailTemplateInput): EmailContent => {
 		: `${input.time} Uhr`;
 	const phoneLine = input.phone?.trim() ? `\nTelefon: ${input.phone.trim()}` : '';
 	const descriptionLabel = input.incidentTypes.length > 1 ? 'Beschreibung:' : 'Beschreibung: ';
+	// Direkt vor der Grußformel, damit die Bestätigung als Abschluss der Anzeige gelesen wird.
+	const legalDeclaration = input.legalDeclaration?.trim();
+	const legalDeclarationSection = legalDeclaration ? `\n${legalDeclaration}\n` : '';
 
 	const introLine =
 		input.incidentTypes.length > 1
@@ -97,7 +103,7 @@ Art des Verstoßes: ${incidentLabels}
 ${descriptionLabel}${incidentDescriptions}
 ${impairmentsSection}${endangeredPersonsSection}${notesSection}${previousReportsSection}
 ${photoLine}
-
+${legalDeclarationSection}
 Mit freundlichen Grüßen
 ${input.firstName} ${input.lastName}`;
 

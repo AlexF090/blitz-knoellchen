@@ -37,5 +37,6 @@ export const createEmptyForm = (): ReportFormData => ({
 	email: '',
 	phone: '',
 	photos: [],
-	vehicles: []
+	vehicles: [],
+	legalDeclarationConfirmed: false
 });

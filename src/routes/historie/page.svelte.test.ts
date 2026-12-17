@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
-import type { HistoryEntry } from '#lib/history/db.ts';
+import type { HistoryEntry, HistoryIncident } from '#lib/history/db.ts';
 
 const listEntriesMock = vi.fn(async () => [] as HistoryEntry[]);
 const deleteEntryMock = vi.fn(async (id: string) => {
@@ -49,6 +49,36 @@ describe('Historie-Seite', () => {
 		await expect
 			.element(page.getByRole('button', { name: 'Alle löschen' }))
 			.not.toBeInTheDocument();
+	});
+
+	it('nennt die Bußgeldstelle, an die die Anzeige ging', async () => {
+		const incident: HistoryIncident = {
+			cityId: 'bonn',
+			timeMode: 'halteverstoss',
+			date: '2026-12-01',
+			time: '18:15',
+			location: { street: 'Markt', postcode: '53111', city: 'Bonn' },
+			licensePlateCountry: 'D',
+			licensePlate: 'BN-AB1234',
+			vehicleType: 'PKW',
+			make: 'VW',
+			color: 'Rot',
+			incidentTypeIds: [],
+			incidentTypeLabels: [],
+			impairmentIds: [],
+			impairmentLabels: [],
+			endangeredPersonIds: [],
+			endangeredPersonLabels: [],
+			mentionPreviousReports: false,
+			email: { recipient: 'demo@example.org', mode: 'demo', subject: 'S', body: 'B' }
+		};
+		listEntriesMock.mockResolvedValueOnce([makeEntry({ incident }), makeEntry()]);
+		const { default: HistoriePage } = await import('./+page.svelte');
+
+		await render(HistoriePage);
+
+		await expect.element(page.getByText('Bußgeldstelle Bonn')).toBeInTheDocument();
+		expect(page.getByText(/^Bußgeldstelle/).elements()).toHaveLength(1);
 	});
 
 	it('zeigt Behinderung und gefährdete Personen, wenn der Eintrag sie enthält', async () => {

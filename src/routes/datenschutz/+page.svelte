@@ -36,8 +36,8 @@
 			<h2>1. Verantwortlicher</h2>
 			<p>
 				Diese App wird privat und nicht-gewerblich betrieben, ausschließlich als schneller Weg, eine
-				formlose Anzeige per E-Mail an die Bußgeldstelle der Stadt Köln zu verschicken.
-				Verantwortlicher im Sinne der Datenschutz-Grundverordnung (DSGVO):
+				formlose Anzeige per E-Mail an die Bußgeldstelle der Stadt Köln, Bonn oder Siegburg zu
+				verschicken. Verantwortlicher im Sinne der Datenschutz-Grundverordnung (DSGVO):
 			</p>
 			<address class="mt-1 group-inset p-4 not-italic">
 				{#each addressLines as line (line)}
@@ -120,10 +120,11 @@
 				Beweisfoto – über einen eigenen Server-Endpunkt an den E-Mail-Versanddienst <strong>
 					Brevo
 				</strong> (Brevo GmbH, Berlin, EU-Anbieter) übergeben, der die E-Mail im Namen dieser App an die
-				Bußgeldstelle Köln verschickt. Deine E-Mail-Adresse wird dabei als Antwortadresse (Reply-To) sowie
-				als Kopie-Empfänger (Bcc) hinterlegt, damit du automatisch eine Kopie der Anzeige erhältst – dein
-				E-Mail-Postfach oder -Passwort wird dafür nicht benötigt und nicht abgefragt. Mit Brevo besteht
-				ein Auftragsverarbeitungsvertrag nach Art. 28 DSGVO (Teil der Nutzungsbedingungen von Brevo).
+				Bußgeldstelle der Stadt des Tatorts verschickt. Deine E-Mail-Adresse wird dabei als Antwortadresse
+				(Reply-To) sowie als Kopie-Empfänger (Bcc) hinterlegt, damit du automatisch eine Kopie der Anzeige
+				erhältst – dein E-Mail-Postfach oder -Passwort wird dafür nicht benötigt und nicht abgefragt.
+				Mit Brevo besteht ein Auftragsverarbeitungsvertrag nach Art. 28 DSGVO (Teil der Nutzungsbedingungen
+				von Brevo).
 			</p>
 			<p class="mt-2">
 				Rechtsgrundlage ist Art. 6 Abs. 1 lit. b DSGVO (Erfüllung deines Wunsches, die Anzeige in
@@ -205,9 +206,19 @@
 			<p>
 				Der Inhalt deiner Anzeige (Name, Anschrift, E-Mail-Adresse, ggf. Telefonnummer, Kennzeichen,
 				Tatort, Tatzeit, Verstoßart, Anmerkungen, Beweisfoto) wird an die Bußgeldstelle der Stadt
-				Köln übermittelt, damit diese den gemeldeten Verstoß bearbeiten kann. Diese Übermittlung ist
+				übermittelt, in der der Verstoß war, damit diese ihn bearbeiten kann: Diese Übermittlung ist
 				der eigentliche Zweck der App und beruht auf deiner ausdrücklichen Anweisung beim Absenden
 				des Formulars.
+			</p>
+			<ul class="mt-2 list-disc pl-5">
+				<li>Stadt Köln, Bußgeldstelle (Tatort in Köln)</li>
+				<li>Bundesstadt Bonn, Bußgeldstelle (Tatort in Bonn)</li>
+				<li>Stadt Siegburg, Stelle für Fremdanzeigen (Tatort in Siegburg)</li>
+			</ul>
+			<p class="mt-2">
+				Welche Stadt zuständig ist, ergibt sich aus der Postleitzahl des Tatorts oder aus deiner
+				Auswahl im Formular. Bei mehreren Fahrzeugen erhält jede Bußgeldstelle nur die Anzeigen, für
+				die die Postleitzahl des Tatorts oder deine Auswahl auf sie verweist.
 			</p>
 			<p class="mt-2">
 				Im <strong>Demo-Modus</strong> geht die Anzeige nicht an die Bußgeldstelle, sondern an eine Test-Adresse
@@ -221,17 +232,17 @@
 			<p>
 				Zweck der App ist es, einen Parkverstoß einer anderen Person anzuzeigen. Dabei werden neben
 				deinen eigenen Angaben zwangsläufig auch personenbezogene Daten dieser Person verarbeitet
-				und an die Bußgeldstelle Köln übermittelt: das Kennzeichen des Fahrzeugs, das Beweisfoto
-				(das ggf. auch die Person selbst zeigen kann) sowie Tatort und Tatzeit. Diese Daten werden
-				ausschließlich zur Erstattung der Anzeige verarbeitet, nicht für andere Zwecke gespeichert
-				oder ausgewertet.
+				und an die zuständige Bußgeldstelle übermittelt: das Kennzeichen des Fahrzeugs, das
+				Beweisfoto (das ggf. auch die Person selbst zeigen kann) sowie Tatort und Tatzeit. Diese
+				Daten werden ausschließlich zur Erstattung der Anzeige verarbeitet, nicht für andere Zwecke
+				gespeichert oder ausgewertet.
 			</p>
 			<p class="mt-2">
 				Rechtsgrundlage hierfür ist Art. 6 Abs. 1 lit. f DSGVO (berechtigtes Interesse an der
 				Anzeige von Verkehrsverstößen gegenüber der zuständigen Behörde). Nach Eingang der Anzeige
-				bei der Bußgeldstelle Köln liegt die weitere Verarbeitung dieser Daten – einschließlich
-				etwaiger Auskunfts- oder Löschungsansprüche der betroffenen Person – in der Verantwortung
-				der Bußgeldstelle als datenverarbeitende Behörde, nicht mehr bei dieser App.
+				bei der Bußgeldstelle liegt die weitere Verarbeitung dieser Daten – einschließlich etwaiger
+				Auskunfts- oder Löschungsansprüche der betroffenen Person – in der Verantwortung der
+				Bußgeldstelle als datenverarbeitende Behörde, nicht mehr bei dieser App.
 			</p>
 			<p class="mt-2">
 				Die gemeldete Person wird durch diese App nicht gesondert informiert (Art. 14 Abs. 5 lit. b
@@ -276,7 +287,7 @@
 				Bei <strong>Brevo</strong> werden die Transaktions-Logs des Versands (u. a. Zustellstatus)
 				nach spätestens 1 Monat automatisch gelöscht – das ist die vom Betreiber dieser App
 				eingestellte, kürzestmögliche Aufbewahrungsfrist. Wie lange die zugestellte E-Mail
-				anschließend bei der <strong>Bußgeldstelle Köln</strong> verbleibt, richtet sich nach deren gesetzlichen
+				anschließend bei der <strong>Bußgeldstelle</strong> verbleibt, richtet sich nach deren gesetzlichen
 				Aufbewahrungspflichten; hierauf hat der Betreiber dieser App keinen Einfluss. Antworten der Bußgeldstelle
 				im Postfach des Betreibers (Abschnitt 5) werden nach 6 Monaten gelöscht. So lange dauert es bei
 				Parkverstößen höchstens, bis ein Fall verjährt ist: 3 Monate, solange kein Bußgeldbescheid ergangen

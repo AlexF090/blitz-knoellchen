@@ -1,5 +1,11 @@
 import type { GeocodeAddress } from '#lib/geocode/geocodeAddress.ts';
-import { findParkingOnlyIncidentTypes } from '#lib/config/cities.ts';
+import { findParkingOnlyIncidentTypes, INCIDENT_TYPES } from '#lib/config/cities.ts';
+import {
+	findCityById,
+	findCityByPostcode,
+	findRequiredLegalDeclarations,
+	SUPPORTED_CITY_NAMES
+} from '#lib/config/resolveCity.ts';
 import { ENDANGERED_PERSON_OPTIONS, IMPAIRMENT_OPTIONS } from '#lib/config/impactOptions.ts';
 import { VEHICLE_TYPES } from '#lib/config/vehicleTypes.ts';
 import { UNKNOWN_VEHICLE_MAKE } from '#lib/config/vehicleMakes.ts';
@@ -28,8 +34,12 @@ export const REQUIRED_MESSAGES = {
 	make: `Bitte Marke wählen (oder „${UNKNOWN_VEHICLE_MAKE}“).`,
 	color: 'Farbe ist erforderlich (z. B. „hell"/„dunkel", falls unbekannt).',
 	incidentTypes: 'Mindestens eine Verstoßart ist erforderlich.',
-	endangeredPersonsNote: 'Bitte beschreibe kurz, wer gefährdet wurde.'
+	endangeredPersonsNote: 'Bitte beschreibe kurz, wer gefährdet wurde.',
+	legalDeclarationConfirmed: 'Bitte bestätige die Belehrung.'
 } as const;
+
+/** Meldung für einen Tatort außerhalb aller Städte, an deren Bußgeldstelle die App meldet. */
+export const UNSUPPORTED_LOCATION_MESSAGE = `Anzeigen sind nur für ${SUPPORTED_CITY_NAMES} möglich. Liegt der Tatort am Stadtrand, wähle unten die Bußgeldstelle aus.`;
 
 const REQUIRED_MESSAGE_SET = new Set<string>(Object.values(REQUIRED_MESSAGES));
 
@@ -96,6 +106,11 @@ export interface VehicleEntry {
 	locationPostcode: string;
 	locationCity: string;
 	/**
+	 * Manuell gewählte Stadt, an deren Bußgeldstelle die Anzeige geht. Fehlt sie (Auswahl
+	 * „Automatisch“), gilt die Stadt der Tatort-PLZ (s. `resolveVehicleCity`).
+	 */
+	cityId?: string;
+	/**
 	 * Opt-in: frühere Anzeigen gegen dasselbe Fahrzeug in der Meldung nennen. Fehlt in älteren
 	 * Entwürfen (= false). Die genannten Meldungen werden nicht hier gespeichert, sondern beim
 	 * Erzeugen von Vorschau und E-Mail aus der Historie ermittelt.
@@ -132,7 +147,8 @@ export type VehicleErrors = Partial<
 		| 'endTime'
 		| 'locationStreet'
 		| 'locationPostcode'
-		| 'locationCity',
+		| 'locationCity'
+		| 'cityId',
 		string
 	>
 > & {
@@ -150,6 +166,11 @@ export interface ReportFormData {
 	phone?: string;
 	photos: PhotoEntry[];
 	vehicles: VehicleEntry[];
+	/**
+	 * Bestätigung der Belehrung, die eine Stadt verlangt (s. `City.legalDeclaration`). Sie wird nicht im Entwurf gespeichert, jede
+	 * Anzeige wird neu bestätigt.
+	 */
+	legalDeclarationConfirmed: boolean;
 }
 
 /** Fehlermeldungen des gesamten Formulars; `vehicles` ist positionsgleich zu ReportFormData. */
@@ -261,8 +282,12 @@ export const validateVehicleFields = (vehicle: VehicleEntry): VehicleErrors => {
 	}
 	if (!vehicle.make.trim()) errors.make = REQUIRED_MESSAGES.make;
 	if (!vehicle.color.trim()) errors.color = REQUIRED_MESSAGES.color;
-	if (vehicle.incidentTypeIds.length === 0)
+	if (vehicle.incidentTypeIds.length === 0) {
 		errors.incidentTypeIds = REQUIRED_MESSAGES.incidentTypes;
+	} else if (vehicle.incidentTypeIds.some((id) => !INCIDENT_TYPES.some((type) => type.id === id))) {
+		// Gültig sind nur auswählbare Verstoßarten; auch veraltete Ids gehören nicht dazu.
+		errors.incidentTypeIds = 'Unbekannte Verstoßart.';
+	}
 	if (vehicle.impairmentIds.some((id) => !IMPAIRMENT_OPTIONS.some((option) => option.id === id)))
 		errors.impairmentIds = 'Unbekannte Angabe zur Behinderung.';
 	if (
@@ -328,6 +353,12 @@ export const validateVehicleFields = (vehicle: VehicleEntry): VehicleErrors => {
 	}
 	if (!vehicle.locationCity.trim()) errors.locationCity = REQUIRED_MESSAGES.city;
 
+	if (vehicle.cityId) {
+		if (!findCityById(vehicle.cityId)) errors.cityId = 'Diese Bußgeldstelle gibt es nicht.';
+	} else if (!errors.locationPostcode && !findCityByPostcode(vehicle.locationPostcode)) {
+		errors.locationPostcode = UNSUPPORTED_LOCATION_MESSAGE;
+	}
+
 	return errors;
 };
 
@@ -363,11 +394,14 @@ export const validateProfileFields = (data: ProfileFields): ProfileErrors => {
 	return errors;
 };
 
-/** Prüft das gesamte Formular: Melderfelder, Foto-Pool und jedes Fahrzeug. */
+/** Prüft das gesamte Formular: Melderfelder, Foto-Pool, Belehrung und jedes Fahrzeug. */
 export const validateReportForm = (data: ReportFormData): FormErrors => {
 	const errors: FormErrors = { ...validateProfileFields(data) };
 
 	if (data.photos.length === 0) errors.photos = REQUIRED_MESSAGES.photos;
+	if (!data.legalDeclarationConfirmed && findRequiredLegalDeclarations(data.vehicles).length > 0) {
+		errors.legalDeclarationConfirmed = REQUIRED_MESSAGES.legalDeclarationConfirmed;
+	}
 
 	const vehicleErrors = data.vehicles.map((vehicle) => validateVehicle(vehicle, data.photos));
 	if (vehicleErrors.some((v) => Object.keys(v).length > 0)) errors.vehicles = vehicleErrors;

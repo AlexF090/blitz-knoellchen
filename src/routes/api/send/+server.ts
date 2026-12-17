@@ -1,5 +1,5 @@
 import { BREVO_API_KEY, BREVO_API_URL, EMAIL_FROM } from '$app/env/private';
-import { CITIES } from '#lib/config/cities.ts';
+import { resolveVehicleCity } from '#lib/config/resolveCity.ts';
 import { getRecipientEmail } from '#lib/config/cities.server.ts';
 import {
 	buildEmailTemplateInput,
@@ -8,6 +8,7 @@ import {
 import { withAttachmentSpacing } from '#lib/email/attachmentSpacing.ts';
 import { readBrevoErrorCode } from '#lib/email/readBrevoErrorCode.ts';
 import { hasJpegSignature } from '#lib/image/hasJpegSignature.ts';
+import { describeCitiesWithoutRecipient } from '#lib/report/resolveVehicleRecipient.ts';
 import { parseSendFormData } from '#lib/report/sendFormData.ts';
 import { getSendRateLimiter } from '#lib/server/rateLimiters.ts';
 import {
@@ -59,21 +60,25 @@ export const POST: RequestHandler = async ({ request, getClientAddress }) => {
 	const data: ReportFormData = {
 		...parsed.profile,
 		photos,
-		vehicles: [vehicle]
+		vehicles: [vehicle],
+		legalDeclarationConfirmed: parsed.legalDeclarationConfirmed
 	};
 
 	// Erneute Validierung an der Trust-Boundary: die clientseitige Prüfung sagt nichts über
-	// eine direkt an diesen Endpunkt gerichtete Anfrage aus.
+	// eine direkt an diesen Endpunkt gerichtete Anfrage aus. Sie lehnt auch Tatorte außerhalb
+	// aller Städte, unbekannte Stadt-Auswahlen und eine fehlende Belehrung ab.
 	const errors = validateReportForm(data);
 	if (!isFormValid(errors)) {
 		return Response.json({ error: 'Formulardaten sind ungültig.', errors }, { status: 400 });
 	}
 
-	const city = CITIES.koeln;
-	const incidentTypes = resolveVehicleIncidentTypes(city, vehicle);
-	if (incidentTypes.length !== vehicle.incidentTypeIds.length) {
-		return Response.json({ error: 'Unbekannte Verstoßart.' }, { status: 400 });
+	const city = resolveVehicleCity(vehicle);
+	// Nach der Validierung nicht erreichbar; schützt davor, dass Validierung und Auflösung
+	// auseinanderlaufen und eine Anzeige ohne zuständige Stadt rausginge.
+	if (!city) {
+		return Response.json({ error: 'Keine zuständige Bußgeldstelle.' }, { status: 400 });
 	}
+	const incidentTypes = resolveVehicleIncidentTypes(vehicle);
 
 	const { subject, body } = city.buildEmailBody(
 		buildEmailTemplateInput({
@@ -83,7 +88,8 @@ export const POST: RequestHandler = async ({ request, getClientAddress }) => {
 			photoCount: photos.length,
 			vehicleIndex,
 			vehicleTotal,
-			previousReports: parsed.previousReports
+			previousReports: parsed.previousReports,
+			city
 		})
 	);
 
@@ -97,6 +103,17 @@ export const POST: RequestHandler = async ({ request, getClientAddress }) => {
 	);
 	if (!allPhotosAreJpeg) {
 		return Response.json({ error: 'Nur JPEG-Fotos sind erlaubt.' }, { status: 400 });
+	}
+
+	// Eine leere Empfänger-Variable sperrt nur diese Stadt; die Seite zeigt sie dort schon vorher
+	// als nicht erreichbar, hier greift der Schutz für direkte Aufrufe.
+	const recipientEmail = getRecipientEmail(city.id, mode);
+	if (!recipientEmail) {
+		console.error('Empfänger-E-Mail nicht konfiguriert, Versand abgelehnt', {
+			cityId: city.id,
+			mode
+		});
+		return Response.json({ error: describeCitiesWithoutRecipient([city.label]) }, { status: 503 });
 	}
 
 	const attachment = photos.map((photo, index) => ({
@@ -114,7 +131,7 @@ export const POST: RequestHandler = async ({ request, getClientAddress }) => {
 			},
 			body: JSON.stringify({
 				sender: { email: EMAIL_FROM },
-				to: [{ email: getRecipientEmail(city.id, mode) }],
+				to: [{ email: recipientEmail }],
 				replyTo: { email: data.email },
 				bcc: [{ email: data.email }],
 				subject,

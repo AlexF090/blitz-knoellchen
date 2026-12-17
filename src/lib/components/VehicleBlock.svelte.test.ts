@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { tick } from 'svelte';
 import { render } from 'vitest-browser-svelte';
-import { CITIES } from '#lib/config/cities.ts';
+import { CITIES, INCIDENT_TYPES } from '#lib/config/cities.ts';
 import {
 	buildEmailTemplateInput,
 	resolveVehicleIncidentTypes
@@ -97,11 +97,10 @@ const baseProps = () => ({
 	index: 0,
 	total: 1,
 	pool: [makePhoto('photo-1')] as PhotoEntry[],
-	incidentTypes: city.incidentTypes,
+	incidentTypes: INCIDENT_TYPES,
 	maxPhotos: 3,
 	profile,
-	city,
-	recipientEmail: 'buergeramt@koeln.de',
+	recipientEmailFor: (cityId: string) => `buergeramt@${cityId}.example.org`,
 	onRemove: vi.fn()
 });
 
@@ -674,7 +673,7 @@ describe('VehicleBlock', () => {
 
 		expect(vehicle.timeMode).toBe('parkverstoss');
 		await expect.element(page.getByText(/mindestens 4 Minuten durchgängig/i)).toBeInTheDocument();
-		const endTimeField = page.getByLabelText('Bis');
+		const endTimeField = page.getByLabelText(/^Bis\b/);
 		await expect.element(endTimeField).toBeInTheDocument();
 
 		await userEvent.fill(endTimeField, '10:45');
@@ -693,8 +692,9 @@ describe('VehicleBlock', () => {
 		const expected = city.buildEmailBody(
 			buildEmailTemplateInput({
 				profile,
+				city: CITIES.koeln,
 				vehicle,
-				incidentTypes: resolveVehicleIncidentTypes(city, vehicle),
+				incidentTypes: resolveVehicleIncidentTypes(vehicle),
 				photoCount: vehicle.photoIds.length,
 				vehicleIndex: 1,
 				vehicleTotal: 1
@@ -703,6 +703,30 @@ describe('VehicleBlock', () => {
 
 		await expect.element(page.getByText(expected.subject)).toBeInTheDocument();
 		await expect.element(page.getByRole('dialog')).toContainHTML(expected.body.split('\n')[0]);
+	});
+
+	it('zeigt in der Vorschau den Empfänger der Stadt des Tatorts', async () => {
+		const vehicle = $state(
+			makeCompleteVehicle({ locationPostcode: '53721', locationCity: 'Siegburg' })
+		);
+		await render(VehicleBlock, { ...baseProps(), vehicle });
+
+		await userEvent.click(page.getByRole('button', { name: 'Vorschau' }));
+
+		const dialog = page.getByRole('dialog');
+		await expect.element(dialog.getByText('buergeramt@siegburg.example.org')).toBeInTheDocument();
+		await expect.element(dialog).toMatchTextContent('§ 105 Abs. 1 OWiG');
+	});
+
+	it('richtet die Vorschau nach einer manuell gewählten Bußgeldstelle', async () => {
+		const vehicle = $state(makeCompleteVehicle({ cityId: 'bonn' }));
+		await render(VehicleBlock, { ...baseProps(), vehicle });
+
+		await userEvent.click(page.getByRole('button', { name: 'Vorschau' }));
+
+		const dialog = page.getByRole('dialog');
+		await expect.element(dialog.getByText('buergeramt@bonn.example.org')).toBeInTheDocument();
+		await expect.element(dialog).not.toMatchTextContent('§ 105 Abs. 1 OWiG');
 	});
 
 	it('sperrt die Vorschau fokussierbar und verweist auf die fehlenden Angaben, solange Pflichtfelder fehlen', async () => {
@@ -899,7 +923,10 @@ describe('VehicleBlock', () => {
 		const vehicle = $state(makeCompleteVehicle({ incidentTypeIds: [] }));
 		await render(VehicleBlock, { ...baseProps(), vehicle });
 
-		const checkbox = page.getByRole('checkbox', { name: 'Parken im Halteverbot' });
+		const checkbox = page.getByRole('checkbox', {
+			// Ohne Anker träfe der Name auch „… im Halteverbot „Feuerwehranfahrtszone““.
+			name: /^Halten\/Parken im Halteverbot(?! „)/
+		});
 		await userEvent.click(checkbox);
 		expect(vehicle.incidentTypeIds).toContain('halteverbot');
 
@@ -1373,6 +1400,147 @@ describe('VehicleBlock', () => {
 			await expect
 				.element(page.getByRole('button', { name: 'Aus Foto lesen' }))
 				.not.toBeInTheDocument();
+		});
+	});
+
+	describe('Wechsel der Bußgeldstelle durch die PLZ', () => {
+		const switchNotice = 'Bußgeldstelle wegen der PLZ auf Siegburg gewechselt.';
+		const citySelect = () => page.getByRole('combobox', { name: 'Bußgeldstelle' });
+		// Ein vollständiger Tatort startet zugeklappt.
+		const openLocation = () => userEvent.click(page.getByRole('button', { name: /^Tatort/ }));
+
+		it('verwirft die manuelle Wahl bei geöffneter Karte und meldet den Wechsel', async () => {
+			const vehicle = $state(makeCompleteVehicle({ locationPostcode: '53111', cityId: 'koeln' }));
+			await render(VehicleBlock, { ...baseProps(), vehicle, open: true });
+			await openLocation();
+
+			await userEvent.fill(page.getByLabelText('PLZ'), '53721');
+
+			expect(vehicle.cityId).toBeUndefined();
+			await expect.element(citySelect()).toHaveValue('');
+			await expect
+				.element(page.getByRole('status').filter({ hasText: switchNotice }))
+				.toBeInTheDocument();
+		});
+
+		it('wechselt auch bei zugeklappter Karte und zeigt den Hinweis in der Kompaktansicht', async () => {
+			const vehicle = $state(makeCompleteVehicle({ locationPostcode: '53111', cityId: 'koeln' }));
+			await render(VehicleBlock, { ...baseProps(), vehicle, open: false });
+
+			vehicle.locationPostcode = '53721';
+
+			await vi.waitFor(() => expect(vehicle.cityId).toBeUndefined());
+			await expect
+				.element(page.getByRole('status').filter({ hasText: switchNotice }))
+				.toBeInTheDocument();
+		});
+
+		it('behält den Hinweis, wenn die Karte danach aufgeklappt wird', async () => {
+			const vehicle = $state(makeCompleteVehicle({ locationPostcode: '53111', cityId: 'koeln' }));
+			await render(VehicleBlock, { ...baseProps(), vehicle, open: false });
+			vehicle.locationPostcode = '53721';
+			await vi.waitFor(() => expect(vehicle.cityId).toBeUndefined());
+
+			await userEvent.click(page.getByRole('button', { name: /Bearbeiten/ }));
+
+			await expect.element(page.getByText(switchNotice)).toBeInTheDocument();
+		});
+
+		it('lässt die Wahl bei passender oder unvollständiger PLZ stehen', async () => {
+			const vehicle = $state(makeCompleteVehicle({ locationPostcode: '53111', cityId: 'bonn' }));
+			await render(VehicleBlock, { ...baseProps(), vehicle, open: true });
+			await openLocation();
+
+			await userEvent.fill(page.getByLabelText('PLZ'), '537');
+			await userEvent.fill(page.getByLabelText('PLZ'), '53113');
+
+			expect(vehicle.cityId).toBe('bonn');
+			await expect.element(page.getByText('wegen der PLZ')).not.toBeInTheDocument();
+		});
+
+		it('nimmt den Hinweis zurück, sobald der Melder selbst eine Bußgeldstelle wählt', async () => {
+			const vehicle = $state(makeCompleteVehicle({ locationPostcode: '53111', cityId: 'koeln' }));
+			await render(VehicleBlock, { ...baseProps(), vehicle, open: true });
+			await openLocation();
+			await userEvent.fill(page.getByLabelText('PLZ'), '53721');
+			await expect.element(page.getByText(switchNotice)).toBeInTheDocument();
+
+			await userEvent.selectOptions(citySelect(), 'koeln');
+
+			expect(vehicle.cityId).toBe('koeln');
+			await expect.element(page.getByText(switchNotice)).not.toBeInTheDocument();
+		});
+
+		it('übernimmt Hinweis und PLZ-Stand vom Aufrufer, damit ein Neuaufbau der Karte nichts verliert', async () => {
+			const vehicle = $state(makeCompleteVehicle({ locationPostcode: '53721' }));
+			await render(VehicleBlock, {
+				...baseProps(),
+				vehicle,
+				open: true,
+				citySwitch: { postcode: '53721', notice: switchNotice }
+			});
+
+			await expect
+				.element(page.getByRole('status').filter({ hasText: switchNotice }))
+				.toBeVisible();
+			expect(vehicle.cityId).toBeUndefined();
+		});
+
+		it('erkennt einen PLZ-Wechsel, der zwischen zwei Aufbauten der Karte geschah', async () => {
+			const vehicle = $state(makeCompleteVehicle({ locationPostcode: '53721', cityId: 'koeln' }));
+			await render(VehicleBlock, {
+				...baseProps(),
+				vehicle,
+				open: true,
+				citySwitch: { postcode: '53111', notice: null }
+			});
+
+			await vi.waitFor(() => expect(vehicle.cityId).toBeUndefined());
+			await expect
+				.element(page.getByRole('status').filter({ hasText: switchNotice }))
+				.toBeVisible();
+		});
+	});
+
+	describe('Bußgeldstelle ohne Empfänger', () => {
+		const missingNotice =
+			'Für die Bußgeldstelle Köln ist kein Empfänger hinterlegt. Diese Anzeige kann nicht gesendet werden.';
+
+		it('nennt den fehlenden Empfänger am Auswahlfeld und verknüpft den Hinweis', async () => {
+			const vehicle = $state(makeCompleteVehicle());
+			await render(VehicleBlock, {
+				...baseProps(),
+				vehicle,
+				open: true,
+				recipientEmailFor: () => null
+			});
+			await userEvent.click(page.getByRole('button', { name: /^Tatort/ }));
+
+			await expect
+				.element(page.getByRole('combobox', { name: 'Bußgeldstelle' }))
+				.toHaveAccessibleDescription(missingNotice);
+		});
+
+		it('nennt den fehlenden Empfänger auch bei zugeklappter Karte', async () => {
+			const vehicle = $state(makeCompleteVehicle());
+			await render(VehicleBlock, {
+				...baseProps(),
+				vehicle,
+				open: false,
+				recipientEmailFor: () => null
+			});
+
+			await expect
+				.element(page.getByRole('status').filter({ hasText: missingNotice }))
+				.toBeVisible();
+		});
+
+		it('schweigt, wenn die Bußgeldstelle einen Empfänger hat', async () => {
+			const vehicle = $state(makeCompleteVehicle());
+			await render(VehicleBlock, { ...baseProps(), vehicle, open: true });
+			await userEvent.click(page.getByRole('button', { name: /^Tatort/ }));
+
+			await expect.element(page.getByText('kein Empfänger hinterlegt')).not.toBeInTheDocument();
 		});
 	});
 });

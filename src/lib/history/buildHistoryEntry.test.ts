@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CITIES } from '#lib/config/cities.ts';
+import { INCIDENT_TYPES } from '#lib/config/cities.ts';
 import { createEmptyVehicle } from '#lib/validation/emptyForm.ts';
 import { buildHistoryEntry } from './buildHistoryEntry';
 
@@ -26,12 +26,13 @@ describe('buildHistoryEntry', () => {
 			firstName: 'Max',
 			lastName: 'Mustermann',
 			vehicle,
+			cityId: 'koeln',
 			incidentTypes: [
 				{
 					id: 'gehweg',
 					label: 'Gehweg',
 					description: 'Auf dem Gehweg geparkt',
-					fines: { parking: { base: 25 } }
+					fines: { parking: { base: 25, catalogNumbers: { base: '100000' } } }
 				}
 			],
 			photos: [{ id: 'p1', blob: photoBlob, fileName: 'a.jpg', gps: null, date: null, time: null }]
@@ -53,6 +54,7 @@ describe('buildHistoryEntry', () => {
 			timestamp: 1700000000000,
 			firstName: 'Max',
 			lastName: 'Mustermann',
+			cityId: 'koeln',
 			vehicle: {
 				...createEmptyVehicle('vehicle-1'),
 				impairmentIds: ['gehweg-blockiert'],
@@ -74,6 +76,7 @@ describe('buildHistoryEntry', () => {
 			timestamp: 1700000000000,
 			firstName: 'Max',
 			lastName: 'Mustermann',
+			cityId: 'koeln',
 			vehicle: {
 				...createEmptyVehicle('vehicle-1'),
 				endangeredPersonIds: [],
@@ -92,12 +95,13 @@ describe('buildHistoryEntry', () => {
 			timestamp: 1700000000000,
 			firstName: 'Max',
 			lastName: 'Mustermann',
+			cityId: 'koeln',
 			vehicle: {
 				...createEmptyVehicle('vehicle-1'),
 				incidentTypeIds: ['gehweg'],
 				timeMode: 'parkverstoss'
 			},
-			incidentTypes: CITIES.koeln.incidentTypes.filter((type) => type.id === 'gehweg'),
+			incidentTypes: INCIDENT_TYPES.filter((type) => type.id === 'gehweg'),
 			photos: []
 		});
 
@@ -111,6 +115,7 @@ describe('buildHistoryEntry', () => {
 			firstName: 'Max',
 			lastName: 'Mustermann',
 			vehicle: createEmptyVehicle('vehicle-1'),
+			cityId: 'koeln',
 			incidentTypes: [],
 			photos: []
 		});
@@ -125,7 +130,7 @@ describe('buildHistoryEntry', () => {
 			subject: 'Betreff',
 			body: 'Text'
 		};
-		const gehweg = CITIES.koeln.incidentTypes.filter((type) => type.id === 'gehweg');
+		const gehweg = INCIDENT_TYPES.filter((type) => type.id === 'gehweg');
 		const build = (vehicle: ReturnType<typeof createEmptyVehicle>, withEmail = true) =>
 			buildHistoryEntry({
 				id: 'entry-5',
@@ -133,6 +138,7 @@ describe('buildHistoryEntry', () => {
 				firstName: 'Max',
 				lastName: 'Mustermann',
 				vehicle,
+				cityId: 'koeln',
 				incidentTypes: gehweg,
 				photos: [
 					{
@@ -169,6 +175,7 @@ describe('buildHistoryEntry', () => {
 			});
 
 			expect(incident).toEqual({
+				cityId: 'koeln',
 				timeMode: 'halteverstoss',
 				date: '2026-12-03',
 				time: '18:15',

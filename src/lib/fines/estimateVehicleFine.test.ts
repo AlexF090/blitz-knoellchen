@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { CITIES } from '#lib/config/cities.ts';
+import { INCIDENT_TYPES } from '#lib/config/cities.ts';
 import { estimateVehicleFine } from './estimateVehicleFine.ts';
 
-const incidentTypes = CITIES.koeln.incidentTypes;
+const incidentTypes = INCIDENT_TYPES;
 
 const vehicle = {
 	incidentTypeIds: ['gehweg'],

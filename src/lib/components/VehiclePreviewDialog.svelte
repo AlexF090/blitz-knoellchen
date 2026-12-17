@@ -10,6 +10,11 @@
 	} from '#lib/email/buildEmailTemplateInput.ts';
 	import type { PreviousReport } from '#lib/history/previousReport.ts';
 	import { blobSrc } from '#lib/photo/blobSrc.ts';
+	import { describeCitiesWithoutRecipient } from '#lib/report/resolveVehicleRecipient.ts';
+	import {
+		SINGLE_VEHICLE_MAIL_NUMBERING,
+		type VehicleMailNumbering
+	} from '#lib/report/vehicleMailNumbering.ts';
 	import { buttonSecondary } from '#lib/ui/buttonStyles.ts';
 	import type { PhotoEntry, ProfileFields, VehicleEntry } from '#lib/validation/formSchema.ts';
 	import ConfirmDialog from './ConfirmDialog.svelte';
@@ -19,13 +24,20 @@
 		/** Wird per `bind:this` gesetzt; darüber öffnet der Aufrufer den Dialog. */
 		dialog: HTMLDialogElement | undefined;
 		vehicle: VehicleEntry;
+		/** Position im Formular; nur für den Titel des Dialogs. */
 		index: number;
 		total: number;
+		/**
+		 * Nummer der Mail unter den Mails an dieselbe Bußgeldstelle, wie sie der Versand vergibt;
+		 * ohne Angabe gilt das Fahrzeug als einzige Anzeige an seine Stelle.
+		 */
+		mailNumbering?: VehicleMailNumbering;
 		/** Alle Fotos der Anzeige — daraus werden die diesem Fahrzeug zugeordneten gefiltert. */
 		pool: PhotoEntry[];
-		city: City;
+		/** Zuständige Stadt; `null` außerhalb aller Städte, dann gibt es keine Vorschau. */
+		city: City | null;
 		profile: ProfileFields;
-		recipientEmail: string;
+		recipientEmail: string | null;
 		/** Frühere Meldungen zum Fahrzeug; die E-Mail nennt sie nur mit Opt-in des Melders. */
 		previousReports?: PreviousReport[];
 		/**
@@ -40,6 +52,7 @@
 		vehicle,
 		index,
 		total,
+		mailNumbering = SINGLE_VEHICLE_MAIL_NUMBERING,
 		pool,
 		city,
 		profile,
@@ -58,16 +71,17 @@
 	let viewerOrigin = $state<HTMLElement | null>(null);
 
 	const email = $derived.by(() => {
-		if (missingFieldMessages.length > 0) return null;
+		if (missingFieldMessages.length > 0 || !city) return null;
 		return city.buildEmailBody(
 			buildEmailTemplateInput({
 				profile,
 				vehicle,
-				incidentTypes: resolveVehicleIncidentTypes(city, vehicle),
+				incidentTypes: resolveVehicleIncidentTypes(vehicle),
 				photoCount: vehicle.photoIds.length,
-				vehicleIndex: index + 1,
-				vehicleTotal: total,
-				previousReports: vehicle.mentionPreviousReports ? previousReports : []
+				vehicleIndex: mailNumbering.index,
+				vehicleTotal: mailNumbering.total,
+				previousReports: vehicle.mentionPreviousReports ? previousReports : [],
+				city
 			})
 		);
 	});
@@ -92,7 +106,13 @@
 		<div class="mt-3 flex flex-col gap-3 text-lg">
 			<div>
 				<p class="text-base font-medium text-ink-muted">An</p>
-				<p class="text-ink">{recipientEmail}</p>
+				{#if recipientEmail}
+					<p class="text-ink">{recipientEmail}</p>
+				{:else}
+					<p class="text-error-fg">
+						{describeCitiesWithoutRecipient(city ? [city.label] : [])}
+					</p>
+				{/if}
 			</div>
 			<p class="text-base text-ink-muted">
 				Eine Kopie geht zusätzlich an deine eigene Adresse{profile.email

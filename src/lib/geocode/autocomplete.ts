@@ -1,3 +1,4 @@
+import { CITIES, type GeoRectangle } from '#lib/config/cities.ts';
 import { describeHttpError } from './httpErrors';
 
 /** Ein Adressvorschlag: `label` für die Anzeige, die übrigen Felder zum Befüllen des Formulars. */
@@ -44,17 +45,29 @@ const buildSuggestionLabel = (item: GeoapifyResult): string => {
 	return cityLine ? `${streetLine}, ${cityLine}` : streetLine;
 };
 
-// Nur Köln aktiv (s. docs/architektur.md, "Weitere Stadt hinzufügen") — Suche deshalb hart auf
-// diese Bounding-Box begrenzt. Format: rect:lon1,lat1,lon2,lat2.
-const KOELN_RECTANGLE = 'rect:6.7728,50.8304,7.1620,51.0839';
+/** Kleinstes Rechteck, das alle übergebenen Rechtecke umschließt. */
+export const enclosingRectangle = (rectangles: GeoRectangle[]): GeoRectangle => ({
+	west: Math.min(...rectangles.map((rectangle) => rectangle.west)),
+	south: Math.min(...rectangles.map((rectangle) => rectangle.south)),
+	east: Math.max(...rectangles.map((rectangle) => rectangle.east)),
+	north: Math.max(...rectangles.map((rectangle) => rectangle.north))
+});
 
-/** Adress-Autocomplete über Geoapify (EU-Endpunkt), auf das Kölner Stadtgebiet begrenzt. */
+// Geoapify verknüpft mehrere Filter per „|“ mit UND und erlaubt je Typ nur einen Filter; mehrere
+// Stadt-Rechtecke lassen sich so nicht kombinieren. Deshalb ein umschließendes Rechteck: Treffer
+// zwischen den Städten fängt die PLZ-Prüfung des Formulars ab. Format: rect:lon1,lat1,lon2,lat2.
+const { west, south, east, north } = enclosingRectangle(
+	Object.values(CITIES).map((city) => city.autocompleteRectangle)
+);
+const SEARCH_RECTANGLE = `rect:${west},${south},${east},${north}`;
+
+/** Adress-Autocomplete über Geoapify (EU-Endpunkt), auf das Gebiet aller Städte begrenzt. */
 export const createGeoapifyAutocompleteProvider = (apiKey: string, fetchFn: typeof fetch) => {
 	return {
 		async search(query: string): Promise<AddressSuggestion[]> {
 			if (query.trim().length < MIN_QUERY_LENGTH) return [];
 
-			const url = `https://api-eu.geoapify.com/v1/geocode/autocomplete?text=${encodeURIComponent(query)}&lang=de&format=json&limit=5&filter=${KOELN_RECTANGLE}&apiKey=${apiKey}`;
+			const url = `https://api-eu.geoapify.com/v1/geocode/autocomplete?text=${encodeURIComponent(query)}&lang=de&format=json&limit=5&filter=${SEARCH_RECTANGLE}&apiKey=${apiKey}`;
 			const response = await fetchFn(url, { signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
 			if (!response.ok) throw new Error(describeHttpError('Geoapify', response.status));
 

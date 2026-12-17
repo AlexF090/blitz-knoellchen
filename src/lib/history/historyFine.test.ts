@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { CITIES } from '#lib/config/cities.ts';
+import { KNOWN_INCIDENT_TYPES } from '#lib/config/cities.ts';
 import type { HistoryEntry } from './db';
 import { estimateHistoryEntryFine } from './historyFine.ts';
 
-const incidentTypes = CITIES.koeln.incidentTypes;
+const incidentTypes = KNOWN_INCIDENT_TYPES;
 
 const makeEntry = (overrides: Partial<HistoryEntry> = {}): HistoryEntry => ({
 	id: 'entry-1',
@@ -40,5 +40,24 @@ describe('estimateHistoryEntryFine', () => {
 				incidentTypes
 			)
 		).toBeNull();
+	});
+
+	it('rekonstruiert Einträge mit veralteten Verstoßart-Labels über deren frühere Bedeutung', () => {
+		expect(
+			estimateHistoryEntryFine(
+				makeEntry({ incidentTypeLabels: ['Parken im Kreuzungsbereich'] }),
+				incidentTypes
+			)
+		).toEqual({ min: 10, max: 10 });
+		expect(
+			estimateHistoryEntryFine(
+				makeEntry({
+					incidentTypeLabels: [
+						'Halten/Parken auf oder vor einem Fußgängerüberweg (Mindestabstand 5 m)'
+					]
+				}),
+				incidentTypes
+			)
+		).toEqual({ min: 25, max: 25 });
 	});
 });

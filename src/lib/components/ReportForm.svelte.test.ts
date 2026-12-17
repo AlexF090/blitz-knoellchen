@@ -1,6 +1,7 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
+import type { ComponentProps } from 'svelte';
 import {
 	addEntry,
 	clearDraft,
@@ -74,9 +75,12 @@ const mockedSendVehicleReport = vi.mocked(sendVehicleReport);
 const mockedCreatePhotoEntry = vi.mocked(createPhotoEntry);
 const mockedFetchAddressSuggestions = vi.mocked(fetchAddressSuggestions);
 
-const defaultProps = {
-	demoRecipientEmail: 'demo@buergeramt-koeln.de',
-	liveRecipientEmail: 'live@buergeramt-koeln.de',
+const defaultProps: ComponentProps<typeof ReportForm> = {
+	recipientEmails: {
+		koeln: { demo: 'demo@buergeramt-koeln.de', live: 'live@buergeramt-koeln.de' },
+		bonn: { demo: 'demo@buergeramt-koeln.de', live: 'live@stadt-bonn.example.org' },
+		siegburg: { demo: 'demo@buergeramt-koeln.de', live: 'live@stadt-siegburg.example.org' }
+	},
 	senderEmail: 'noreply@blitz-knoellchen.de'
 };
 
@@ -143,7 +147,7 @@ const setDefaultMocks = () => {
 	mockedListEntries.mockResolvedValue([]);
 	mockedFetchAddress.mockResolvedValue(null);
 	mockedFetchAddressSuggestions.mockResolvedValue({ suggestions: [], failed: false });
-	mockedSendVehicleReport.mockResolvedValue(true);
+	mockedSendVehicleReport.mockResolvedValue({ ok: true });
 };
 
 const uploadPhotos = (...files: File[]) => {
@@ -377,7 +381,13 @@ describe('ReportForm', () => {
 		await expect
 			.element(page.getByText('Das Foto konnte nicht verarbeitet werden.'))
 			.toBeInTheDocument();
-		await expect.poll(() => page.getByRole('status').element().textContent).toBe('');
+		await expect
+			.poll(
+				() =>
+					page.getByLabelText('Beweisfotos *(Pflichtfeld)').getByRole('status').element()
+						.textContent
+			)
+			.toBe('');
 	});
 
 	it('übernimmt mehrere gleichzeitig gewählte Fotos in den Pool und ordnet höchstens drei dem Fahrzeug zu', async () => {
@@ -485,7 +495,7 @@ describe('ReportForm', () => {
 		setDefaultMocks();
 		mockedGetProfile.mockResolvedValue(validProfile);
 		mockDraft({ vehicles: [makeVehicle({ id: 'veh-1' })], photos: [makePhoto('photo-1')] });
-		mockedSendVehicleReport.mockResolvedValue(false);
+		mockedSendVehicleReport.mockResolvedValue({ ok: false });
 		await renderForm();
 		await resumeDraft();
 		await submitForm();
@@ -559,7 +569,7 @@ describe('ReportForm', () => {
 			vehicles: [makeVehicle({ id: 'veh-1' })],
 			photos: [makePhoto('photo-1')]
 		});
-		mockedSendVehicleReport.mockResolvedValue(true);
+		mockedSendVehicleReport.mockResolvedValue({ ok: true });
 
 		await renderForm();
 		await resumeDraft();
@@ -584,7 +594,7 @@ describe('ReportForm', () => {
 			vehicles: [makeVehicle({ id: 'veh-1' })],
 			photos: [makePhoto('photo-1')]
 		});
-		mockedSendVehicleReport.mockResolvedValue(true);
+		mockedSendVehicleReport.mockResolvedValue({ ok: true });
 
 		await renderForm();
 		await resumeDraft();
@@ -607,6 +617,341 @@ describe('ReportForm', () => {
 			.element(page.getByRole('dialog', { name: 'Anzeige erfolgreich versendet' }))
 			.toBeInTheDocument();
 		expect(mockedSendVehicleReport).toHaveBeenCalledTimes(1);
+	});
+
+	describe('Belehrung', () => {
+		const siegburgVehicle = () =>
+			makeVehicle({
+				id: 'veh-1',
+				licensePlate: 'K-AA1111',
+				locationStreet: 'Kaiserstraße',
+				locationHouseNumber: '1',
+				locationPostcode: '53721',
+				locationCity: 'Siegburg'
+			});
+		const declarationCheckbox = () =>
+			page.getByRole('checkbox', { name: 'Ich habe die Belehrung gelesen und bestätige sie.' });
+
+		const renderWithVehicle = async (vehicle: VehicleEntry) => {
+			setDefaultMocks();
+			mockedGetProfile.mockResolvedValue(validProfile);
+			mockDraft({ vehicles: [vehicle], photos: [makePhoto('photo-1')] });
+			mockedSendVehicleReport.mockResolvedValue({ ok: true });
+			await renderForm();
+			await resumeDraft();
+			await expect.element(page.getByLabelText('Kennzeichen')).toHaveValue('K-AA1111');
+		};
+
+		it('fragt nur nach der Belehrung, wenn ein Vorfall an Siegburg geht', async () => {
+			// Ohne Straße bleibt der Tatort-Block aufgeklappt, die Auswahl ist also erreichbar.
+			await renderWithVehicle(makeVehicle({ id: 'veh-1', locationStreet: '' }));
+			await expect.element(declarationCheckbox()).not.toBeInTheDocument();
+
+			await userEvent.selectOptions(
+				page.getByRole('combobox', { name: 'Bußgeldstelle' }),
+				'siegburg'
+			);
+
+			await expect.element(declarationCheckbox()).toBeInTheDocument();
+			await expect
+				.element(page.getByRole('region', { name: 'Belehrung' }))
+				.toMatchTextContent('§ 105 Abs. 1 OWiG');
+		});
+
+		it('sendet ohne Bestätigung nicht und führt zur Checkbox', async () => {
+			await renderWithVehicle(siegburgVehicle());
+			await expect.element(declarationCheckbox()).not.toBeChecked();
+
+			await submitForm();
+
+			await expect.element(declarationCheckbox()).toHaveFocus();
+			await expect.element(declarationCheckbox()).toHaveAttribute('aria-invalid', 'true');
+			await expect
+				.element(page.getByText('Bitte bestätige die Belehrung.').first())
+				.toBeInTheDocument();
+			expect(mockedSendVehicleReport).not.toHaveBeenCalled();
+		});
+
+		it('fragt nach dem Entfernen des Siegburger Fahrzeugs bei einem neuen Siegburger Fahrzeug erneut', async () => {
+			// Ohne Straße bleibt der Tatort-Block aufgeklappt, die Auswahl ist also erreichbar.
+			await renderWithVehicle(makeVehicle({ id: 'veh-1', locationStreet: '' }));
+			const citySelect = page.getByRole('combobox', { name: 'Bußgeldstelle' });
+			await userEvent.selectOptions(citySelect, 'siegburg');
+			await userEvent.click(declarationCheckbox());
+			await expect.element(declarationCheckbox()).toBeChecked();
+
+			await userEvent.selectOptions(citySelect, 'bonn');
+			await expect.element(declarationCheckbox()).not.toBeInTheDocument();
+			await userEvent.selectOptions(citySelect, 'siegburg');
+
+			await expect.element(declarationCheckbox()).not.toBeChecked();
+		});
+
+		it('behält die Bestätigung, während die PLZ beim Tippen keine Stadt ergibt', async () => {
+			// Ohne Straße bleibt der Tatort-Block aufgeklappt, die PLZ ist also erreichbar.
+			await renderWithVehicle({ ...siegburgVehicle(), locationStreet: '' });
+			await userEvent.click(declarationCheckbox());
+			await expect.element(declarationCheckbox()).toBeChecked();
+
+			await userEvent.fill(page.getByLabelText('PLZ'), '5372');
+			await expect.element(declarationCheckbox()).not.toBeInTheDocument();
+			await userEvent.fill(page.getByLabelText('PLZ'), '53721');
+
+			await expect.element(declarationCheckbox()).toBeChecked();
+		});
+
+		it('verwirft die Bestätigung bei einem eindeutigen Wechsel auf eine Stadt ohne Belehrung', async () => {
+			await renderWithVehicle({ ...siegburgVehicle(), locationStreet: '' });
+			await userEvent.click(declarationCheckbox());
+
+			await userEvent.fill(page.getByLabelText('PLZ'), '53111');
+			await expect.element(declarationCheckbox()).not.toBeInTheDocument();
+			await userEvent.fill(page.getByLabelText('PLZ'), '53721');
+
+			await expect.element(declarationCheckbox()).not.toBeChecked();
+		});
+
+		it('sendet mit Bestätigung und überträgt sie an den Server', async () => {
+			await renderWithVehicle(siegburgVehicle());
+
+			await userEvent.click(declarationCheckbox());
+			await submitForm();
+
+			await expect
+				.element(page.getByRole('dialog', { name: 'Anzeige erfolgreich versendet' }))
+				.toBeInTheDocument();
+			expect(mockedSendVehicleReport.mock.calls[0][0].get('legalDeclarationConfirmed')).toBe(
+				'true'
+			);
+		});
+	});
+
+	describe('Hinweise zu entfernten Angaben des Entwurfs', () => {
+		const unknownCityNotice = 'Die gespeicherte Bußgeldstelle gibt es nicht.';
+		const citySelect = () => page.getByRole('combobox', { name: 'Bußgeldstelle' });
+
+		const resumeWith = async (vehicle: VehicleEntry) => {
+			setDefaultMocks();
+			mockedGetProfile.mockResolvedValue(validProfile);
+			mockDraft({ vehicles: [vehicle], photos: [makePhoto('photo-1')] });
+			await renderForm();
+			await resumeDraft();
+		};
+
+		it('meldet unbekannte Verstoßarten und entfernt sie aus dem Fahrzeug', async () => {
+			await resumeWith(makeVehicle({ incidentTypeIds: ['gibtsnicht'] }));
+
+			await expect
+				.element(page.getByRole('status').filter({ hasText: 'Eine gespeicherte Verstoßart' }))
+				.toBeInTheDocument();
+		});
+
+		it('zeigt den Hinweis zur Bußgeldstelle nach Wahl und Rücksetzen auf Automatik nicht erneut', async () => {
+			// Ohne Straße bleibt der Tatort-Block aufgeklappt, die Auswahl ist also erreichbar.
+			await resumeWith(makeVehicle({ locationStreet: '', cityId: 'mars' }));
+			await expect.element(page.getByText(unknownCityNotice)).toBeInTheDocument();
+
+			await userEvent.selectOptions(citySelect(), 'bonn');
+			await expect.element(page.getByText(unknownCityNotice)).not.toBeInTheDocument();
+			await userEvent.selectOptions(citySelect(), '');
+
+			await expect.element(page.getByText(unknownCityNotice)).not.toBeInTheDocument();
+		});
+
+		it('lässt den Hinweis zur Bußgeldstelle beim bloßen Fokus stehen', async () => {
+			await resumeWith(makeVehicle({ locationStreet: '', cityId: 'mars' }));
+
+			citySelect().element().focus();
+
+			await expect.element(page.getByText(unknownCityNotice)).toBeInTheDocument();
+		});
+	});
+
+	describe('Wechsel der Bußgeldstelle über Breakpoints', () => {
+		const switchNotice = 'Bußgeldstelle wegen der PLZ auf Siegburg gewechselt.';
+		let originalViewport = { width: 0, height: 0 };
+
+		beforeEach(() => {
+			originalViewport = { width: window.innerWidth, height: window.innerHeight };
+		});
+
+		afterEach(async () => {
+			await page.viewport(originalViewport.width, originalViewport.height);
+		});
+
+		it('behält den Wechsel-Hinweis, wenn die Ansicht zwischen Mobil und Desktop wechselt', async () => {
+			await page.viewport(500, 900);
+			setDefaultMocks();
+			mockedGetProfile.mockResolvedValue(validProfile);
+			// Ohne Straße bleibt der Tatort-Block aufgeklappt, das PLZ-Feld ist also erreichbar.
+			mockDraft({
+				vehicles: [makeVehicle({ locationStreet: '', locationPostcode: '53111', cityId: 'bonn' })],
+				photos: [makePhoto('photo-1')]
+			});
+			await renderForm();
+			await resumeDraft();
+			await userEvent.fill(page.getByLabelText('PLZ'), '53721');
+			await expect.element(page.getByText(switchNotice)).toBeInTheDocument();
+
+			await page.viewport(1400, 900);
+
+			// Nur die Desktop-Ansicht hat die Zusammenfassung als eigene Spalte.
+			await expect.element(page.getByRole('complementary')).toBeInTheDocument();
+			await expect.element(page.getByText(switchNotice)).toBeInTheDocument();
+		});
+	});
+
+	describe('Versand ohne Empfänger', () => {
+		afterEach(() => {
+			appMode.reset();
+		});
+
+		it('sperrt „Jetzt senden“, wenn kein Fahrzeug einen Empfänger hat', async () => {
+			appMode.set('live');
+			setDefaultMocks();
+			mockedGetProfile.mockResolvedValue(validProfile);
+			mockDraft({ vehicles: [makeVehicle({ id: 'veh-1' })], photos: [makePhoto('photo-1')] });
+			await renderForm({
+				...defaultProps,
+				recipientEmails: {
+					...defaultProps.recipientEmails,
+					koeln: { demo: 'demo@buergeramt-koeln.de', live: null }
+				}
+			});
+			await resumeDraft();
+			await expect.element(page.getByLabelText('Kennzeichen')).toHaveValue('K-AA1111');
+
+			await userEvent.click(page.getByRole('button', { name: 'Absenden' }));
+
+			const confirmDialog = page.getByRole('dialog', { name: /absenden\?/ });
+			await expect
+				.element(confirmDialog)
+				.toMatchTextContent(
+					'Für die Bußgeldstelle Köln ist kein Empfänger hinterlegt. Es kann nichts gesendet werden.'
+				);
+			await expect
+				.element(confirmDialog.getByText('Geht an die Bußgeldstelle'))
+				.not.toBeInTheDocument();
+			await expect
+				.element(confirmDialog.getByRole('button', { name: 'Jetzt senden' }))
+				.toBeDisabled();
+		});
+	});
+
+	describe('Moduswechsel während des Versands', () => {
+		afterEach(() => {
+			appMode.reset();
+		});
+
+		it('behält Modus und Empfänger des Versandstarts für alle Fahrzeuge', async () => {
+			appMode.set('live');
+			setDefaultMocks();
+			mockedGetProfile.mockResolvedValue(validProfile);
+			mockDraft({
+				vehicles: [
+					makeVehicle({ id: 'veh-1' }),
+					makeVehicle({
+						id: 'veh-2',
+						photoIds: ['photo-2'],
+						licensePlate: 'BN-BB2222',
+						locationPostcode: '53111',
+						locationCity: 'Bonn'
+					})
+				],
+				photos: [makePhoto('photo-1'), makePhoto('photo-2')]
+			});
+			// Der Melder wechselt in den Demo-Modus, während das erste Fahrzeug noch gesendet wird.
+			mockedSendVehicleReport.mockImplementationOnce(async () => {
+				appMode.set('demo');
+				return { ok: true };
+			});
+			mockedSendVehicleReport.mockResolvedValue({ ok: true });
+			await renderForm();
+			await resumeDraft();
+			await expect.element(page.getByLabelText('Kennzeichen').first()).toHaveValue('K-AA1111');
+			await userEvent.click(page.getByRole('button', { name: 'Absenden' }));
+
+			await userEvent.click(
+				page
+					.getByRole('dialog', { name: /absenden\?/ })
+					.getByRole('button', { name: 'Jetzt senden' })
+			);
+
+			await vi.waitFor(() => expect(mockedAddEntry).toHaveBeenCalledTimes(2));
+			const secondBody = mockedSendVehicleReport.mock.calls[1][0];
+			expect(secondBody.get('mode')).toBe('live');
+			expect(mockedAddEntry.mock.calls[1][0].incident?.email).toMatchObject({
+				recipient: 'live@stadt-bonn.example.org',
+				mode: 'live'
+			});
+		});
+	});
+
+	describe('Empfänger im Bestätigungsdialog', () => {
+		afterEach(() => {
+			appMode.reset();
+		});
+
+		const openConfirmDialog = async (vehicles: VehicleEntry[]) => {
+			setDefaultMocks();
+			mockedGetProfile.mockResolvedValue(validProfile);
+			mockDraft({ vehicles, photos: [makePhoto('photo-1'), makePhoto('photo-2')] });
+			await renderForm();
+			await resumeDraft();
+			await expect.element(page.getByLabelText('Kennzeichen').first()).toHaveValue('K-AA1111');
+			await userEvent.click(page.getByRole('button', { name: 'Absenden' }));
+			return page.getByRole('dialog', { name: /absenden\?/ });
+		};
+
+		it('nennt im Live-Modus die Bußgeldstelle der Stadt des Tatorts', async () => {
+			appMode.set('live');
+			const confirmDialog = await openConfirmDialog([makeVehicle({ id: 'veh-1' })]);
+
+			await expect
+				.element(confirmDialog)
+				.toMatchTextContent('Geht an die Bußgeldstelle Köln: live@buergeramt-koeln.de');
+		});
+
+		it('listet bei Tatorten in verschiedenen Städten jede Bußgeldstelle auf', async () => {
+			appMode.set('live');
+			const confirmDialog = await openConfirmDialog([
+				makeVehicle({ id: 'veh-1' }),
+				makeVehicle({
+					id: 'veh-2',
+					photoIds: ['photo-2'],
+					licensePlate: 'BN-BB2222',
+					locationStreet: 'Markt',
+					locationHouseNumber: '2',
+					locationPostcode: '53111',
+					locationCity: 'Bonn'
+				})
+			]);
+
+			const recipients = confirmDialog.getByRole('listitem');
+			await expect.element(recipients.nth(0)).toMatchTextContent('Köln: live@buergeramt-koeln.de');
+			await expect
+				.element(recipients.nth(1))
+				.toMatchTextContent('Bonn: live@stadt-bonn.example.org');
+		});
+
+		it('nennt im Demo-Modus nur die Test-Adresse, auch bei mehreren Städten', async () => {
+			appMode.set('demo');
+			const confirmDialog = await openConfirmDialog([
+				makeVehicle({ id: 'veh-1' }),
+				makeVehicle({
+					id: 'veh-2',
+					photoIds: ['photo-2'],
+					licensePlate: 'BN-BB2222',
+					locationPostcode: '53111',
+					locationCity: 'Bonn'
+				})
+			]);
+
+			await expect
+				.element(confirmDialog)
+				.toMatchTextContent('Demo-Modus, geht nur an die Test-Adresse: demo@buergeramt-koeln.de');
+			await expect.element(confirmDialog).not.toMatchTextContent('Bußgeldstelle');
+		});
 	});
 
 	it('sendet nicht, wenn die Zusammenfassung mit „Zurück“ geschlossen wird', async () => {
@@ -742,6 +1087,76 @@ describe('ReportForm', () => {
 		await expect.poll(() => document.activeElement?.id).toBe('incidentTypeIds-veh-1');
 	});
 
+	it('verlangt bei einem Entwurf mit veralteter Verstoßart eine neue Auswahl', async () => {
+		setDefaultMocks();
+		mockedGetProfile.mockResolvedValue(validProfile);
+		mockDraft({
+			vehicles: [makeVehicle({ id: 'veh-1', incidentTypeIds: ['kreuzung'] })],
+			photos: [makePhoto('photo-1')]
+		});
+
+		await renderForm();
+		await resumeDraft();
+		await expect.element(page.getByLabelText('Kennzeichen')).toBeInTheDocument();
+
+		await submitForm();
+
+		expect(mockedSendVehicleReport).not.toHaveBeenCalled();
+		await expect.poll(() => document.activeElement?.id).toBe('incidentTypeIds-veh-1');
+	});
+
+	it('weist beim Fortsetzen auf entfernte Verstoßarten und eine unbekannte Bußgeldstelle hin', async () => {
+		setDefaultMocks();
+		mockedGetProfile.mockResolvedValue(validProfile);
+		mockDraft({
+			vehicles: [makeVehicle({ id: 'veh-1', incidentTypeIds: ['kreuzung'], cityId: 'mars' })],
+			photos: [makePhoto('photo-1')]
+		});
+
+		await renderForm();
+		await resumeDraft();
+
+		const notice = page
+			.getByRole('status')
+			.filter({ hasText: 'gibt es in dieser Form nicht mehr' });
+		await expect.element(notice).toBeInTheDocument();
+		await expect.element(notice).toMatchTextContent('Bitte wähle sie neu aus.');
+		await expect
+			.element(notice)
+			.toMatchTextContent('Die gespeicherte Bußgeldstelle gibt es nicht.');
+	});
+
+	it('nimmt den Hinweis zur Bußgeldstelle zurück, sobald eine gewählt ist', async () => {
+		setDefaultMocks();
+		mockedGetProfile.mockResolvedValue(validProfile);
+		// Ohne Straße bleibt der Tatort-Block aufgeklappt, die Auswahl ist also erreichbar.
+		mockDraft({
+			vehicles: [makeVehicle({ id: 'veh-1', locationStreet: '', cityId: 'mars' })],
+			photos: [makePhoto('photo-1')]
+		});
+
+		await renderForm();
+		await resumeDraft();
+		const notice = page.getByText('Die gespeicherte Bußgeldstelle gibt es nicht.');
+		await expect.element(notice).toBeInTheDocument();
+
+		await userEvent.selectOptions(page.getByRole('combobox', { name: 'Bußgeldstelle' }), 'bonn');
+
+		await expect.element(notice).not.toBeInTheDocument();
+	});
+
+	it('zeigt keinen Hinweis, wenn der Entwurf unverändert übernommen wird', async () => {
+		setDefaultMocks();
+		mockedGetProfile.mockResolvedValue(validProfile);
+		mockDraft({ vehicles: [makeVehicle({ id: 'veh-1' })], photos: [makePhoto('photo-1')] });
+
+		await renderForm();
+		await resumeDraft();
+		await expect.element(page.getByLabelText('Kennzeichen')).toBeInTheDocument();
+
+		expect(document.body.textContent).not.toContain('gibt es in dieser Form nicht mehr');
+	});
+
 	it('scrollt bei fehlender Fotoauswahl zum Fahrzeugblock, wenn kein Feld fokussierbar ist', async () => {
 		setDefaultMocks();
 		mockedGetProfile.mockResolvedValue(validProfile);
@@ -771,7 +1186,9 @@ describe('ReportForm', () => {
 			],
 			photos: [makePhoto('photo-1'), makePhoto('photo-2')]
 		});
-		mockedSendVehicleReport.mockResolvedValueOnce(true).mockResolvedValueOnce(false);
+		mockedSendVehicleReport
+			.mockResolvedValueOnce({ ok: true })
+			.mockResolvedValueOnce({ ok: false });
 
 		await renderForm();
 		await resumeDraft();
@@ -794,7 +1211,7 @@ describe('ReportForm', () => {
 			vehicles: [makeVehicle({ id: 'veh-1' })],
 			photos: [makePhoto('photo-1')]
 		});
-		mockedSendVehicleReport.mockResolvedValue(false);
+		mockedSendVehicleReport.mockResolvedValue({ ok: false });
 
 		await renderForm();
 		await resumeDraft();
@@ -1406,7 +1823,9 @@ describe('ReportForm', () => {
 			await renderForm();
 			await resumeDraft();
 			await attemptAndCancelConfirmation();
-			const incidentType = page.getByRole('checkbox', { name: 'Halten/Parken im Halteverbot' });
+			const incidentType = page.getByRole('checkbox', {
+				name: /^Halten\/Parken im Halteverbot(?! „)/
+			});
 			const message = 'Mindestens eine Verstoßart ist erforderlich.';
 
 			await userEvent.click(incidentType);

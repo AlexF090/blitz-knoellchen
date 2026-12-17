@@ -18,7 +18,7 @@ vi.mock('#lib/server/rateLimiters.ts', () => ({
 	getSendRateLimiter: () => ({ tryConsume: (key: string) => tryConsumeMock(key) })
 }));
 
-const getRecipientEmailMock = vi.fn((cityId: string, mode: string) => {
+const getRecipientEmailMock = vi.fn((cityId: string, mode: string): string | null => {
 	void cityId;
 	void mode;
 	return 'empfaenger@example.com';
@@ -68,11 +68,27 @@ const buildFormData = (
 	return formData;
 };
 
-const buildEvent = (formData: FormData, clientAddress = '10.0.0.1'): RequestEvent =>
-	({
-		request: { formData: async () => formData } as unknown as Request,
+// Der Handler liest nur `request.formData()` und `getClientAddress()`. Ein vollständiges
+// `RequestEvent` (Plattform, Cookies, Locals ...) nachzubauen brächte keinen Testwert; deshalb ist
+// dies der einzige Ort mit einer Typzusicherung.
+const buildEvent = (formData: FormData, clientAddress = '10.0.0.1'): RequestEvent => {
+	const narrowEvent = {
+		request: new Request('http://localhost/api/send', { method: 'POST', body: formData }),
 		getClientAddress: () => clientAddress
-	}) as unknown as RequestEvent;
+	};
+	return narrowEvent as unknown as RequestEvent;
+};
+
+/** Liest den JSON-Body des ersten Brevo-Aufrufs; wirft, wenn er kein String ist. */
+const readSentPayload = (fetchMock: {
+	mock: { calls: ReadonlyArray<readonly [string, RequestInit]> };
+}) => {
+	const body = fetchMock.mock.calls[0][1].body;
+	if (typeof body !== 'string') {
+		throw new Error('Der Brevo-Aufruf hat keinen String-Body gesendet.');
+	}
+	return JSON.parse(body);
+};
 
 describe('POST /api/send', () => {
 	afterEach(() => {
@@ -81,7 +97,7 @@ describe('POST /api/send', () => {
 	});
 
 	it('liefert 400 mit Fehlern bei ungültigen Formulardaten', async () => {
-		const response = await POST(buildEvent(buildFormData({ firstName: '' })) as never);
+		const response = await POST(buildEvent(buildFormData({ firstName: '' })));
 
 		expect(response.status).toBe(400);
 		const body = await response.json();
@@ -94,11 +110,30 @@ describe('POST /api/send', () => {
 		formData.delete('incidentTypeIds');
 		formData.append('incidentTypeIds', 'unbekannte-art');
 
-		const response = await POST(buildEvent(formData) as never);
+		const response = await POST(buildEvent(formData));
 
 		expect(response.status).toBe(400);
-		await expect(response.json()).resolves.toEqual({ error: 'Unbekannte Verstoßart.' });
+		const body = await response.json();
+		expect(body.errors.vehicles[0].incidentTypeIds).toBe('Unbekannte Verstoßart.');
 	});
+
+	it.each(['kreuzung', 'fussgaengerueberweg', 'radweg'])(
+		'lehnt die veraltete Verstoßart %s ab und sendet nicht',
+		async (legacyId) => {
+			const fetchMock = vi.fn();
+			vi.stubGlobal('fetch', fetchMock);
+			const formData = buildFormData();
+			formData.delete('incidentTypeIds');
+			formData.append('incidentTypeIds', legacyId);
+
+			const response = await POST(buildEvent(formData));
+
+			expect(response.status).toBe(400);
+			const body = await response.json();
+			expect(body.errors.vehicles[0].incidentTypeIds).toBe('Unbekannte Verstoßart.');
+			expect(fetchMock).not.toHaveBeenCalled();
+		}
+	);
 
 	it.each([
 		['impairmentIds', 'unbekannte-behinderung'],
@@ -109,7 +144,7 @@ describe('POST /api/send', () => {
 		const formData = buildFormData();
 		formData.append(field, id);
 
-		const response = await POST(buildEvent(formData) as never);
+		const response = await POST(buildEvent(formData));
 
 		expect(response.status).toBe(400);
 		const body = await response.json();
@@ -123,7 +158,7 @@ describe('POST /api/send', () => {
 		const formData = buildFormData({ timeMode: 'halteverstoss' });
 		formData.append('incidentTypeIds', 'parkverbot');
 
-		const response = await POST(buildEvent(formData) as never);
+		const response = await POST(buildEvent(formData));
 
 		expect(response.status).toBe(400);
 		const body = await response.json();
@@ -140,7 +175,7 @@ describe('POST /api/send', () => {
 			const formData = buildFormData({ [field]: 'a'.repeat(2001) });
 			// Die Beschreibung gefährdeter Personen zählt nur mit gewählter Personengruppe.
 			formData.append('endangeredPersonIds', 'fussgaenger');
-			const response = await POST(buildEvent(formData) as never);
+			const response = await POST(buildEvent(formData));
 
 			expect(response.status).toBe(400);
 			const body = await response.json();
@@ -155,7 +190,7 @@ describe('POST /api/send', () => {
 		const formData = buildFormData();
 		formData.append('endangeredPersonIds', 'fussgaenger');
 
-		const response = await POST(buildEvent(formData) as never);
+		const response = await POST(buildEvent(formData));
 
 		expect(response.status).toBe(400);
 		const body = await response.json();
@@ -174,11 +209,11 @@ describe('POST /api/send', () => {
 		vi.stubGlobal('fetch', fetchMock);
 
 		const response = await POST(
-			buildEvent(buildFormData({ endangeredPersonsNote: 'Stehengebliebener Text' })) as never
+			buildEvent(buildFormData({ endangeredPersonsNote: 'Stehengebliebener Text' }))
 		);
 
 		expect(response.status).toBe(200);
-		const payload = JSON.parse(fetchMock.mock.calls[0][1].body as string);
+		const payload = readSentPayload(fetchMock);
 		expect(payload.textContent).not.toContain('Stehengebliebener Text');
 	});
 
@@ -194,10 +229,10 @@ describe('POST /api/send', () => {
 		formData.append('endangeredPersonIds', 'kinder-schulweg');
 		formData.append('endangeredPersonIds', 'radfahrende');
 
-		const response = await POST(buildEvent(formData) as never);
+		const response = await POST(buildEvent(formData));
 
 		expect(response.status).toBe(200);
-		const payload = JSON.parse(fetchMock.mock.calls[0][1].body as string);
+		const payload = readSentPayload(fetchMock);
 		const text: string = payload.textContent;
 		expect(text).toContain('- Der Gehweg war vollständig blockiert.');
 		expect(text).toContain(
@@ -217,7 +252,7 @@ describe('POST /api/send', () => {
 			'foto.jpg'
 		);
 
-		const response = await POST(buildEvent(formData) as never);
+		const response = await POST(buildEvent(formData));
 
 		expect(response.status).toBe(400);
 		await expect(response.json()).resolves.toEqual({ error: 'Nur JPEG-Fotos sind erlaubt.' });
@@ -229,7 +264,7 @@ describe('POST /api/send', () => {
 		vi.stubGlobal('fetch', fetchMock);
 		tryConsumeMock.mockResolvedValueOnce(false);
 
-		const blocked = await POST(buildEvent(buildFormData(), '192.0.2.1') as never);
+		const blocked = await POST(buildEvent(buildFormData(), '192.0.2.1'));
 
 		expect(blocked.status).toBe(429);
 		expect(tryConsumeMock).toHaveBeenCalledWith('192.0.2.1');
@@ -244,10 +279,10 @@ describe('POST /api/send', () => {
 		});
 		vi.stubGlobal('fetch', fetchMock);
 
-		const response = await POST(buildEvent(buildFormData({ licensePlate: 'k ab 1234' })) as never);
+		const response = await POST(buildEvent(buildFormData({ licensePlate: 'k ab 1234' })));
 
 		expect(response.status).toBe(200);
-		const payload = JSON.parse(fetchMock.mock.calls[0][1].body as string);
+		const payload = readSentPayload(fetchMock);
 		expect(payload.textContent).toContain('K-AB1234');
 	});
 
@@ -259,7 +294,7 @@ describe('POST /api/send', () => {
 		});
 		vi.stubGlobal('fetch', fetchMock);
 
-		const response = await POST(buildEvent(buildFormData()) as never);
+		const response = await POST(buildEvent(buildFormData()));
 
 		expect(response.status).toBe(200);
 		await expect(response.json()).resolves.toEqual({ ok: true });
@@ -267,10 +302,9 @@ describe('POST /api/send', () => {
 		expect(fetchMock).toHaveBeenCalledTimes(1);
 		const [url, init] = fetchMock.mock.calls[0];
 		expect(url).toBe('https://api.brevo.com/v3/smtp/email');
-		const headers = init.headers as Record<string, string>;
-		expect(headers['api-key']).toBe('test-brevo-key');
+		expect(new Headers(init.headers).get('api-key')).toBe('test-brevo-key');
 
-		const payload = JSON.parse(init.body as string);
+		const payload = readSentPayload(fetchMock);
 		expect(payload.sender).toEqual({ email: 'absender@example.com' });
 		expect(payload.to).toEqual([{ email: 'empfaenger@example.com' }]);
 		expect(payload.replyTo).toEqual({ email: 'max@example.com' });
@@ -287,7 +321,7 @@ describe('POST /api/send', () => {
 		vi.stubGlobal('fetch', fetchMock);
 		vi.spyOn(console, 'error').mockImplementation(() => {});
 
-		const response = await POST(buildEvent(buildFormData()) as never);
+		const response = await POST(buildEvent(buildFormData()));
 
 		expect(response.status).toBe(502);
 		await expect(response.json()).resolves.toEqual({ error: 'Versand fehlgeschlagen.' });
@@ -301,9 +335,131 @@ describe('POST /api/send', () => {
 			})
 		);
 
-		const response = await POST(buildEvent(buildFormData()) as never);
+		const response = await POST(buildEvent(buildFormData()));
 
 		expect(response.status).toBe(502);
 		await expect(response.json()).resolves.toEqual({ error: 'Versand fehlgeschlagen.' });
+	});
+});
+
+describe('POST /api/send: zuständige Stadt', () => {
+	const stubBrevo = () => {
+		const fetchMock = vi.fn(async (url: string, init: RequestInit) => {
+			void url;
+			void init;
+			return new Response(null, { status: 201 });
+		});
+		vi.stubGlobal('fetch', fetchMock);
+		return fetchMock;
+	};
+
+	afterEach(() => {
+		vi.unstubAllGlobals();
+		getRecipientEmailMock.mockClear();
+	});
+
+	it.each([
+		['50667', 'Köln', 'koeln'],
+		['53111', 'Bonn', 'bonn']
+	])('sendet einen Tatort mit PLZ %s an die Bußgeldstelle %s', async (postcode, city, cityId) => {
+		stubBrevo();
+		const response = await POST(
+			buildEvent(buildFormData({ locationPostcode: postcode, locationCity: city }))
+		);
+
+		expect(response.status).toBe(200);
+		expect(getRecipientEmailMock).toHaveBeenCalledWith(cityId, 'demo');
+	});
+
+	it('antwortet 503 und sendet nicht, wenn die Stadt keinen Empfänger hat', async () => {
+		const fetchMock = stubBrevo();
+		const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+		getRecipientEmailMock.mockReturnValueOnce(null);
+
+		const response = await POST(
+			buildEvent(buildFormData({ locationPostcode: '53111', locationCity: 'Bonn' }))
+		);
+
+		expect(response.status).toBe(503);
+		await expect(response.json()).resolves.toEqual({
+			error: 'Für die Bußgeldstelle Bonn ist kein Empfänger hinterlegt.'
+		});
+		expect(fetchMock).not.toHaveBeenCalled();
+		expect(errorSpy).toHaveBeenCalledWith(expect.stringContaining('nicht konfiguriert'), {
+			cityId: 'bonn',
+			mode: 'demo'
+		});
+		errorSpy.mockRestore();
+	});
+
+	it('nennt bei Köln keine Belehrung in der Mail', async () => {
+		const fetchMock = stubBrevo();
+		await POST(buildEvent(buildFormData()));
+		const payload = readSentPayload(fetchMock);
+		expect(payload.textContent).not.toContain('§ 469 StPO');
+	});
+
+	it('sendet nach Siegburg mit bestätigter Belehrung und nennt sie in der Mail', async () => {
+		const fetchMock = stubBrevo();
+		const response = await POST(
+			buildEvent(
+				buildFormData({
+					locationPostcode: '53721',
+					locationCity: 'Siegburg',
+					legalDeclarationConfirmed: 'true'
+				})
+			)
+		);
+
+		expect(response.status).toBe(200);
+		expect(getRecipientEmailMock).toHaveBeenCalledWith('siegburg', 'demo');
+		const payload = readSentPayload(fetchMock);
+		expect(payload.textContent).toContain('§ 105 Abs. 1 OWiG in Verbindung mit § 469 StPO');
+	});
+
+	it('lehnt Siegburg ohne bestätigte Belehrung ab und sendet nicht', async () => {
+		const fetchMock = stubBrevo();
+		const response = await POST(
+			buildEvent(buildFormData({ locationPostcode: '53721', locationCity: 'Siegburg' }))
+		);
+
+		expect(response.status).toBe(400);
+		const body = await response.json();
+		expect(body.errors.legalDeclarationConfirmed).toBe('Bitte bestätige die Belehrung.');
+		expect(fetchMock).not.toHaveBeenCalled();
+	});
+
+	it('lehnt einen Tatort außerhalb aller Städte ab und sendet nicht', async () => {
+		const fetchMock = stubBrevo();
+		const response = await POST(
+			buildEvent(buildFormData({ locationPostcode: '50354', locationCity: 'Hürth' }))
+		);
+
+		expect(response.status).toBe(400);
+		const body = await response.json();
+		expect(body.errors.vehicles[0].locationPostcode).toContain('Köln, Bonn und Siegburg');
+		expect(fetchMock).not.toHaveBeenCalled();
+	});
+
+	it('folgt einer manuell gewählten Stadt statt der PLZ', async () => {
+		stubBrevo();
+		const response = await POST(
+			buildEvent(
+				buildFormData({ locationPostcode: '51467', locationCity: 'Köln', cityId: 'koeln' })
+			)
+		);
+
+		expect(response.status).toBe(200);
+		expect(getRecipientEmailMock).toHaveBeenCalledWith('koeln', 'demo');
+	});
+
+	it('lehnt eine unbekannte Stadt-Auswahl ab und sendet nicht', async () => {
+		const fetchMock = stubBrevo();
+		const response = await POST(buildEvent(buildFormData({ cityId: 'muenchen' })));
+
+		expect(response.status).toBe(400);
+		const body = await response.json();
+		expect(body.errors.vehicles[0].cityId).toBe('Diese Bußgeldstelle gibt es nicht.');
+		expect(fetchMock).not.toHaveBeenCalled();
 	});
 });

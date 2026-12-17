@@ -7,7 +7,13 @@
 	import { appMode } from '#lib/appMode.svelte.ts';
 	import { estimateFees, sumFineEstimatesWithFees } from '#lib/fines/estimateFees.ts';
 	import { estimateVehicleFine } from '#lib/fines/estimateVehicleFine.ts';
-	import { CITIES } from '#lib/config/cities.ts';
+	import { INCIDENT_TYPES, type CityId } from '#lib/config/cities.ts';
+	import type { CitySwitchState } from '#lib/config/citySelection.ts';
+	import { findRecipientEmail, type RecipientEmails } from '#lib/config/recipientEmails.ts';
+	import {
+		listCitiesWithoutRecipient,
+		listReportRecipients
+	} from '#lib/report/reportRecipients.ts';
 	import { appendCoordinatesNote } from '#lib/geocode/appendCoordinatesNote.ts';
 	import { applyAddressSuggestion } from '#lib/geocode/applyAddressSuggestion.ts';
 	import { fetchAddress } from '#lib/geocode/client.ts';
@@ -33,8 +39,20 @@
 	import { createProfileStore } from '#lib/profile/profileStore.svelte.ts';
 	import { PHOTO_WARNINGS, pruneWarnings } from '#lib/report/photoWarnings.ts';
 	import { sendVehicleReport } from '#lib/report/sendClient.ts';
-	import type { VehicleSendResult } from '#lib/report/sendResults.ts';
+	import {
+		describeResumeNotice,
+		dismissResumeNotices,
+		findPendingResumeNotices,
+		prepareVehiclesForResume,
+		type ResumeNotice
+	} from '#lib/history/draftResume.ts';
+	import {
+		describeNothingSent,
+		describePartialSend,
+		type VehicleSendResult
+	} from '#lib/report/sendResults.ts';
 	import { submitVehicleReports } from '#lib/report/submitVehicleReports.ts';
+	import { numberVehicleMailsPerRecipient } from '#lib/report/vehicleMailNumbering.ts';
 	import {
 		buttonDestructive,
 		buttonPrimary,
@@ -45,6 +63,7 @@
 	import { createEmptyForm, createEmptyVehicle } from '#lib/validation/emptyForm.ts';
 	import {
 		findFirstErrorTarget,
+		LEGAL_DECLARATION_ELEMENT_ID,
 		vehicleBlockElementId,
 		type ErrorTarget
 	} from '#lib/validation/fieldOrder.ts';
@@ -53,10 +72,17 @@
 		keepCheckedVehicleErrors,
 		listFormIssues,
 		listVehicleOverview,
+		isLegalDeclarationChecked,
 		selectCheckedIssues,
 		type VehicleOverviewEntry
 	} from '#lib/validation/missingFields.ts';
 	import { ChevronRight, TriangleAlert } from '@lucide/svelte';
+	import {
+		findRequiredLegalDeclarations,
+		keepLegalDeclarationConfirmation
+	} from '#lib/config/resolveCity.ts';
+	import Checkbox from './Checkbox.svelte';
+	import FieldError from './FieldError.svelte';
 	import {
 		isFormValid,
 		MAX_PHOTOS_PER_VEHICLE,
@@ -82,27 +108,37 @@
 	import VehicleOverview from './VehicleOverview.svelte';
 
 	interface Props {
-		demoRecipientEmail: string;
-		liveRecipientEmail: string;
+		/** Empfänger je Stadt und Modus; jedes Fahrzeug geht an die Stadt seines Tatorts. */
+		recipientEmails: RecipientEmails;
 		senderEmail: string;
 	}
 
-	let { demoRecipientEmail, liveRecipientEmail, senderEmail }: Props = $props();
+	let { recipientEmails, senderEmail }: Props = $props();
 
-	const recipientEmail = $derived(
-		appMode.current === 'live' ? liveRecipientEmail : demoRecipientEmail
-	);
-
-	const city = CITIES.koeln;
+	/** Empfänger einer Stadt im aktuellen Modus; liest den Modus reaktiv mit. */
+	const recipientEmailFor = (cityId: CityId) =>
+		findRecipientEmail(recipientEmails, cityId, appMode.current);
 
 	const profileStore = createProfileStore();
 
 	let form = $state<ReportFormData>(createEmptyForm());
 	// Jedes Fahrzeug ist eine eigene Anzeige: Hier werden die Schätzungen addiert.
 	const vehicleFineEstimates = $derived(
-		form.vehicles.map((vehicle) => estimateFees(estimateVehicleFine(vehicle, city.incidentTypes)))
+		form.vehicles.map((vehicle) => estimateFees(estimateVehicleFine(vehicle, INCIDENT_TYPES)))
 	);
 	const vehicleIds = $derived(form.vehicles.map((vehicle) => vehicle.id));
+	/** Nummer der Mail je Fahrzeug unter den Mails an dieselbe Bußgeldstelle, wie sie der Versand vergibt. */
+	const mailNumbering = $derived(numberVehicleMailsPerRecipient(form.vehicles, recipientEmailFor));
+	// Die Bestätigung gehört zur Belehrung einer Stadt: Geht kein Fahrzeug mehr dorthin, entfällt sie.
+	$effect(() => {
+		const stillConfirmed = keepLegalDeclarationConfirmation(
+			form.legalDeclarationConfirmed,
+			form.vehicles
+		);
+		if (stillConfirmed !== form.legalDeclarationConfirmed) {
+			form.legalDeclarationConfirmed = stillConfirmed;
+		}
+	});
 	let errors = $state<FormErrors>({});
 	let photosCardElement = $state<HTMLDivElement | undefined>(undefined);
 	let photoProgress = $state<PhotoQueueProgress | null>(null);
@@ -129,6 +165,16 @@
 	let vehicleGeocodeWarnings = $state<Record<string, string>>({});
 	/** Fahrzeug-id -> `true`, wenn die Karte zugeklappt ist; fehlende Einträge gelten als offen. */
 	let collapsedVehicles = $state<Record<string, boolean>>({});
+	/** Fahrzeug-id -> PLZ-Stand und Wechsel-Hinweis der Bußgeldstelle; überlebt den Neuaufbau der Karten. */
+	let citySwitches = $state<Record<string, CitySwitchState>>({});
+	/** Angaben, die beim Fortsetzen des Entwurfs entfernt wurden und neu gewählt werden müssen. */
+	let resumeNotices = $state<ResumeNotice[]>([]);
+	// Ein Hinweis entfällt, sobald der Melder die betroffene Angabe neu gesetzt hat, und bleibt
+	// dann weg, auch wenn die Angabe später wieder den alten Stand hat.
+	$effect(() => {
+		const pending = findPendingResumeNotices(resumeNotices, form.vehicles);
+		if (pending.length !== resumeNotices.length) resumeNotices = pending;
+	});
 	let sendError = $state<string | null>(null);
 	let sendResults = $state<VehicleSendResult[]>([]);
 	let submitting = $state(false);
@@ -178,7 +224,7 @@
 	 * live, außer für Vorfälle, die erst nach dem Versuch entstanden sind.
 	 */
 	const shownIssues = $derived(
-		checkedVehicleIds ? selectCheckedIssues(formIssues, checkedVehicleIds) : []
+		checkedVehicleIds ? selectCheckedIssues(formIssues, form.vehicles, checkedVehicleIds) : []
 	);
 
 	// Profilfelder zeigen ihre Fehler nach dem ersten Absende-Versuch live; Vorfälle überschreiben
@@ -195,6 +241,17 @@
 			return errorRevealCount;
 		}
 	});
+
+	/** Belehrungen der Städte, an die die Vorfälle gehen; leer, wenn keine Stadt eine verlangt. */
+	const requiredLegalDeclarations = $derived(findRequiredLegalDeclarations(form.vehicles));
+	// Wie die übrigen Felder erst nach dem Absende-Versuch, dann live.
+	// Und nur, wenn ein geprüfter Vorfall die Belehrung verlangt: Ein später hinzugekommener
+	// Vorfall startet ohne Warnungen.
+	const shownLegalDeclarationError = $derived(
+		checkedVehicleIds && isLegalDeclarationChecked(form.vehicles, checkedVehicleIds)
+			? liveErrors?.legalDeclarationConfirmed
+			: undefined
+	);
 
 	/** Stand je Vorfall für die Übersicht in der Desktop-Zusammenfassung. */
 	const vehicleOverview = $derived(
@@ -276,11 +333,14 @@
 
 	/** Übernimmt den wartenden Entwurf ins Formular und stellt die Ansicht wieder her. */
 	const resumeDraft = async (draft: LoadedDraft) => {
-		form.vehicles = draft.vehicles;
+		const resumed = prepareVehiclesForResume(draft.vehicles);
+		form.vehicles = resumed.vehicles;
+		resumeNotices = resumed.notices;
 		form.photos = draft.photos;
 		collapsedVehicles = Object.fromEntries(
 			draft.ui.collapsedVehicleIds.map((vehicleId) => [vehicleId, true])
 		);
+		citySwitches = {};
 		vehicleGeocodeWarnings = draft.ui.geocodeWarnings;
 		pendingDraft = undefined;
 		draftStatus = 'active';
@@ -595,17 +655,21 @@
 			?.scrollIntoView({ behavior: scrollBehavior(), block: 'start' });
 	};
 
-	/** Verwirft die Zuklapp-Zustände von Karten, die es nicht mehr gibt. */
-	const pruneCollapsedVehicles = () => {
-		collapsedVehicles = Object.fromEntries(
-			Object.entries(collapsedVehicles).filter(([vehicleId]) => vehicleIds.includes(vehicleId))
-		);
+	/** Verwirft Zuklapp- und Hinweis-Zustände von Karten, die es nicht mehr gibt. */
+	const pruneVehicleViewState = () => {
+		const keepKnownVehicles = <Value,>(states: Record<string, Value>) =>
+			Object.fromEntries(
+				Object.entries(states).filter(([vehicleId]) => vehicleIds.includes(vehicleId))
+			);
+		collapsedVehicles = keepKnownVehicles(collapsedVehicles);
+		citySwitches = keepKnownVehicles(citySwitches);
 	};
 
 	/**
 	 * Beginnt eine neue Meldung: Laufende Foto-Verarbeitung und Adresssuchen enden, Fehler und
-	 * Absende-Versuch sind vergessen und der Foto-Bereich wird neu aufgebaut. Formularfelder, Profil
-	 * und Entwurf bleiben Sache des Aufrufers.
+	 * Absende-Versuch sind vergessen, die Bestätigung der Belehrung gilt nur für eine Meldung und
+	 * der Foto-Bereich wird neu aufgebaut. Übrige Formularfelder, Profil und Entwurf bleiben Sache
+	 * des Aufrufers.
 	 */
 	const startNewReport = () => {
 		photoQueueAbort?.abort();
@@ -617,6 +681,8 @@
 		checkedVehicleIds = null;
 		photoProcessingError = null;
 		photoProgress = null;
+		resumeNotices = [];
+		form.legalDeclarationConfirmed = false;
 	};
 
 	/**
@@ -635,7 +701,7 @@
 			sendError = null;
 			sendResults = [];
 		}
-		pruneCollapsedVehicles();
+		pruneVehicleViewState();
 		// errors.vehicles hängt an der Fahrzeug-POSITION, nicht an der id (s. VehicleBlock
 		// errors={errors.vehicles?.[index]}) — ohne Neuindizierung verschieben sich die Fehler
 		// auf die verbleibenden Fahrzeuge.
@@ -664,6 +730,7 @@
 		form = createEmptyForm();
 		vehicleGeocodeWarnings = {};
 		collapsedVehicles = {};
+		citySwitches = {};
 		sendError = null;
 		sendResults = [];
 		submitting = false;
@@ -706,6 +773,8 @@
 	const focusErrorTarget = async (target: ErrorTarget) => {
 		if (target.type === 'photos') {
 			photosCardElement?.scrollIntoView({ behavior: scrollBehavior(), block: 'center' });
+		} else if (target.type === 'formField') {
+			document.getElementById(target.elementId)?.focus();
 		} else if (target.type === 'profileField') {
 			// Im Lesemodus gibt es die Profilfelder nicht; erst aufklappen, dann fokussieren.
 			if (!isEditingProfile) {
@@ -777,18 +846,21 @@
 		sendError = null;
 		sendResults = [];
 
+		// Der Modus gilt für den ganzen Versand: Wechselt er währenddessen, gehen alle Fahrzeuge
+		// weiter an Empfänger und Modus vom Start.
+		const mode = appMode.current;
+
 		try {
 			await saveProfileFields();
 
 			const results = await submitVehicleReports({
 				form,
-				city,
-				mode: appMode.current,
+				mode,
 				send: sendVehicleReport,
 				saveHistoryEntry: addEntry,
 				createId: () => crypto.randomUUID(),
 				now: Date.now,
-				recipientEmail,
+				recipientEmailFor: (cityId) => findRecipientEmail(recipientEmails, cityId, mode),
 				// Die beim Öffnen geladene Historie: Meldungen dieses Versands zählen nicht mit.
 				findPreviousReports: (plate, country) =>
 					previousReportFinder.find(historyEntries, plate, country)
@@ -799,8 +871,7 @@
 
 			const failedCount = results.filter((r) => !r.ok).length;
 			if (failedCount === results.length) {
-				sendError =
-					'Der Versand ist fehlgeschlagen. Deine Angaben bleiben erhalten — bitte erneut versuchen.';
+				sendError = describeNothingSent(results);
 				return;
 			}
 
@@ -820,13 +891,9 @@
 
 			if (form.vehicles.length === 0) {
 				startNewReport();
-				form = {
-					...form,
-					photos: [],
-					vehicles: []
-				};
+				form = { ...form, photos: [], vehicles: [] };
 			}
-			pruneCollapsedVehicles();
+			pruneVehicleViewState();
 			vehicleGeocodeWarnings = pruneWarnings(vehicleGeocodeWarnings, form.vehicles);
 			// Ersetzt einen ausstehenden Autosave und schreibt sofort: Ein leeres Formular löscht
 			// den Entwurf, sonst bleibt der Rest für den erneuten Versuch gespeichert.
@@ -839,6 +906,18 @@
 </script>
 
 {#snippet alerts()}
+	<!-- Die Live-Region steht dauerhaft im DOM, nur ihr Inhalt wechselt; leer belegt sie keinen Platz. -->
+	<div role="status" class="empty:sr-only">
+		{#if resumeNotices.length > 0}
+			<ul
+				class="flex list-none flex-col gap-1 rounded-group bg-warning-bg px-4 py-3 font-medium text-warning-fg"
+			>
+				{#each resumeNotices as notice (`${notice.vehicleId}-${notice.field}-${notice.message}`)}
+					<li>{describeResumeNotice(notice, form.vehicles)}</li>
+				{/each}
+			</ul>
+		{/if}
+	</div>
 	{#if sendError}
 		<p
 			role="alert"
@@ -853,12 +932,7 @@
 			transition:fly={{ y: -8, duration: transitionDuration(200) }}
 			class="rounded-group bg-warning-bg px-4 py-3 font-medium text-warning-fg"
 		>
-			{sendResults.filter((r) => r.ok).length} von {sendResults.length} Anzeigen erfolgreich versendet.
-			Fehlgeschlagen: {sendResults
-				.filter((r) => !r.ok)
-				.map((r) => r.licensePlate)
-				.join(', ')}. Bitte erneut auf „Absenden" klicken, um es für die verbleibenden Fahrzeuge
-			erneut zu versuchen.
+			{describePartialSend(sendResults)}
 		</p>
 	{/if}
 {/snippet}
@@ -926,10 +1000,11 @@
 					bind:vehicle={form.vehicles[index]}
 					{index}
 					total={form.vehicles.length}
+					mailNumbering={mailNumbering.get(vehicle.id)}
 					errors={errors.vehicles?.[index]}
 					checked={checkedVehicleIds?.has(vehicle.id) ?? false}
 					pool={form.photos}
-					incidentTypes={city.incidentTypes}
+					incidentTypes={INCIDENT_TYPES}
 					maxPhotos={MAX_PHOTOS_PER_VEHICLE}
 					geocodeWarning={vehicleGeocodeWarnings[vehicle.id]}
 					profile={{
@@ -941,8 +1016,10 @@
 						email: form.email,
 						phone: form.phone
 					}}
-					{city}
-					{recipientEmail}
+					{recipientEmailFor}
+					bind:citySwitch={citySwitches[vehicle.id]}
+					onCitySelected={() =>
+						(resumeNotices = dismissResumeNotices(resumeNotices, vehicle.id, 'cityId'))}
 					{historyEntries}
 					{previousReportFinder}
 					bind:open={
@@ -966,6 +1043,44 @@
 			+ Weiteres Fahrzeug hinzufügen
 		</button>
 	</div>
+{/snippet}
+
+{#snippet legalDeclarationSection()}
+	{#if requiredLegalDeclarations.length > 0}
+		<section aria-labelledby="legal-declaration-heading">
+			<h2 id="legal-declaration-heading" class="section-header">Belehrung</h2>
+			<div class="group-inset p-4">
+				<div id="legal-declaration-text" class="flex flex-col gap-3 text-lg text-ink">
+					{#each requiredLegalDeclarations as declaration (declaration.cityLabel)}
+						<p>
+							<span class="font-semibold">Bußgeldstelle {declaration.cityLabel}:</span>
+							{declaration.text}
+						</p>
+					{/each}
+				</div>
+				<label class="mt-4 flex min-h-11 cursor-pointer items-center gap-3 text-lg text-ink">
+					<Checkbox
+						id={LEGAL_DECLARATION_ELEMENT_ID}
+						name={LEGAL_DECLARATION_ELEMENT_ID}
+						required
+						aria-required="true"
+						aria-invalid={Boolean(shownLegalDeclarationError)}
+						aria-describedby={shownLegalDeclarationError
+							? `legal-declaration-text ${LEGAL_DECLARATION_ELEMENT_ID}-error`
+							: 'legal-declaration-text'}
+						bind:checked={form.legalDeclarationConfirmed}
+					/>
+					Ich habe die Belehrung gelesen und bestätige sie.
+				</label>
+				{#if shownLegalDeclarationError}
+					<FieldError
+						id="{LEGAL_DECLARATION_ELEMENT_ID}-error"
+						message={shownLegalDeclarationError}
+					/>
+				{/if}
+			</div>
+		</section>
+	{/if}
 {/snippet}
 
 {#snippet totalCost()}
@@ -1060,6 +1175,7 @@
 				{#if form.vehicles.length > 0}
 					{@render vehicleList()}
 					{@render addVehicleButton()}
+					{@render legalDeclarationSection()}
 				{/if}
 			{/if}
 		</div>
@@ -1103,6 +1219,7 @@
 				{@render vehicleList()}
 				{@render addVehicleButton()}
 			</div>
+			{@render legalDeclarationSection()}
 		{/if}
 		{@render totalCost()}
 
@@ -1124,8 +1241,9 @@
 <SubmitConfirmDialog
 	bind:dialog={submitConfirmDialog}
 	vehicles={form.vehicles}
-	incidentTypes={city.incidentTypes}
-	{recipientEmail}
+	incidentTypes={INCIDENT_TYPES}
+	recipients={listReportRecipients(form.vehicles, recipientEmailFor)}
+	citiesWithoutRecipient={listCitiesWithoutRecipient(form.vehicles, recipientEmailFor)}
 	mode={appMode.current}
 	onConfirm={sendReports}
 />

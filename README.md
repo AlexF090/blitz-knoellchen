@@ -2,8 +2,9 @@
 
 [![CI](https://github.com/AlexF090/blitz-knoellchen/actions/workflows/ci.yml/badge.svg)](https://github.com/AlexF090/blitz-knoellchen/actions/workflows/ci.yml)
 
-Progressive Web App, mit der sich Falschparker in rund 30 Sekunden vom Smartphone aus bei der
-Bußgeldstelle Köln anzeigen lassen — Foto machen, Rest füllt sich selbst aus, absenden.
+Progressive Web App, mit der sich Falschparker in Köln, Bonn und Siegburg in rund 30 Sekunden vom
+Smartphone aus bei der Bußgeldstelle der jeweiligen Stadt anzeigen lassen — Foto machen, Rest füllt
+sich selbst aus, absenden.
 
 **→ [Live-Demo](https://blitz-knoellchen.appool.de)**
 
@@ -61,7 +62,9 @@ Blitz-Knöllchen dreht diesen Ablauf um:
    Behinderung und gefährdete Personen. Wer gefährdete Personen angibt, beschreibt kurz, wer
    gefährdet wurde. Ein angefangener Entwurf bleibt bis zu sieben Tage lokal
    gespeichert; beim nächsten Öffnen lässt er sich fortsetzen oder verwerfen.
-4. **Vorschau und Absenden.** Die fertige E-Mail lässt sich vor dem Versand ansehen. Verschickt
+4. **Vorschau und Absenden.** Jede Anzeige geht an die Bußgeldstelle der Stadt des Tatorts,
+   erkannt an der PLZ und bei Bedarf von Hand wählbar. Für Siegburg bestätigt der Melder zusätzlich
+   eine Belehrung. Die fertige E-Mail lässt sich vor dem Versand ansehen. Verschickt
    wird sie serverseitig über Brevo, mit komprimiertem Foto im Anhang, in das Datum und GPS wieder
    eingebettet werden. Der Melder bekommt automatisch eine Kopie.
 5. **Historie.** Versendete Anzeigen liegen lokal auf dem Gerät (IndexedDB) inklusive Thumbnail —
@@ -130,8 +133,10 @@ in `.gitignore` und darf nie committet werden.
    (Gmail, GMX, iCloud …) funktioniert nicht: ohne eigenen DNS-Zugriff scheitert die
    DMARC-Alignment-Prüfung bei strengen Empfängern. Begründung im ADR „E-Mail-Versand über Brevo"
    in [`docs/architektur.md`](./docs/architektur.md).
-3. `RECIPIENT_EMAIL_DEMO` auf eine eigene Test-Adresse setzen, `RECIPIENT_EMAIL_LIVE` auf die
-   tatsächliche Adresse der Bußgeldstelle (`bussgeldstelle@stadt-koeln.de`).
+3. `RECIPIENT_EMAIL_DEMO` auf eine eigene Test-Adresse setzen, die drei Live-Variablen auf die
+   Adressen der Bußgeldstellen: `RECIPIENT_EMAIL_LIVE_KOELN` (`bussgeldstelle@stadt-koeln.de`),
+   `RECIPIENT_EMAIL_LIVE_BONN` (`stvo@bonn.de`), `RECIPIENT_EMAIL_LIVE_SIEGBURG`
+   (`fremdanzeigen@siegburg.de`).
 
 ### Geoapify einrichten
 
@@ -169,10 +174,10 @@ Bindings (Rate-Limits) und Custom Domain stehen in `wrangler.jsonc`.
 
 1. Das Repository ist im Cloudflare-Dashboard über Workers Builds verbunden: Jeder Push auf
    `main` baut mit `npm run build` und deployt mit `npx wrangler deploy`. Preview-Builds sind aus.
-   Unter Settings → Builds → Variables stehen die fünf Pflicht-Variablen mit dem Platzhalter
+   Unter Settings → Builds → Variables stehen die sieben Pflicht-Variablen mit dem Platzhalter
    `nur-fuer-den-build`: SvelteKit prüft beim Build, ob sie gesetzt sind. Weil keine Variable
    `static: true` trägt, landen die Platzhalter nicht im Code; zur Laufzeit gelten die Secrets.
-2. Die fünf Pflicht-Variablen aus der Tabelle unten als Secrets am Worker setzen
+2. Die sieben Pflicht-Variablen aus der Tabelle unten als Secrets am Worker setzen
    (`npx wrangler secret put <NAME>` oder Dashboard → Settings → Variables and Secrets). Sie
    werden zur Laufzeit gelesen; die Build-Variablen aus Schritt 1 sind nur Platzhalter. `BREVO_API_URL` und
    `SEND_LIMIT_PER_MINUTE` aus `.env.example` sind nur für E2E-Tests gedacht und gehören nicht
@@ -190,13 +195,15 @@ Bindings (Rate-Limits) und Custom Domain stehen in `wrangler.jsonc`.
 
 ## Umgebungsvariablen
 
-| Variable               | Zweck                                                           |
-| ---------------------- | --------------------------------------------------------------- |
-| `BREVO_API_KEY`        | API-Key für den E-Mail-Versand über Brevo                       |
-| `EMAIL_FROM`           | Feste Absenderadresse (in Brevo authentifizierte eigene Domain) |
-| `RECIPIENT_EMAIL_DEMO` | Empfänger im Demo-Modus (eigene Test-Adresse)                   |
-| `RECIPIENT_EMAIL_LIVE` | Empfänger im Live-Modus (Bußgeldstelle Köln)                    |
-| `GEOAPIFY_API_KEY`     | API-Key für Reverse-Geocoding und Adress-Autocomplete           |
+| Variable                        | Zweck                                                           |
+| ------------------------------- | --------------------------------------------------------------- |
+| `BREVO_API_KEY`                 | API-Key für den E-Mail-Versand über Brevo                       |
+| `EMAIL_FROM`                    | Feste Absenderadresse (in Brevo authentifizierte eigene Domain) |
+| `RECIPIENT_EMAIL_DEMO`          | Empfänger im Demo-Modus (eigene Test-Adresse)                   |
+| `RECIPIENT_EMAIL_LIVE_KOELN`    | Empfänger im Live-Modus (Bußgeldstelle Köln)                    |
+| `RECIPIENT_EMAIL_LIVE_BONN`     | Empfänger im Live-Modus (Bußgeldstelle Bonn)                    |
+| `RECIPIENT_EMAIL_LIVE_SIEGBURG` | Empfänger im Live-Modus (Ordnungsamt Siegburg)                  |
+| `GEOAPIFY_API_KEY`              | API-Key für Reverse-Geocoding und Adress-Autocomplete           |
 
 ## Installation auf dem Smartphone
 

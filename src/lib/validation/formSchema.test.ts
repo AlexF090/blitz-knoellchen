@@ -14,7 +14,8 @@ import {
 	type PhotoEntry,
 	type ProfileFields,
 	type ReportFormData,
-	type VehicleEntry
+	type VehicleEntry,
+	UNSUPPORTED_LOCATION_MESSAGE
 } from './formSchema';
 
 const makePhoto = (): PhotoEntry => ({
@@ -58,9 +59,79 @@ const makeValidData = (): ReportFormData => {
 		addressCity: 'Köln',
 		email: 'max@example.com',
 		photos: [photo],
-		vehicles: [makeVehicle({}, [photo.id])]
+		vehicles: [makeVehicle({}, [photo.id])],
+		legalDeclarationConfirmed: false
 	};
 };
+
+describe('validateVehicleFields: zuständige Stadt', () => {
+	const fieldsOf = (overrides: Partial<VehicleEntry>) =>
+		validateVehicleFields(makeVehicle(overrides, []));
+
+	it.each(['50667', '53111', '53721'])('akzeptiert die PLZ %s ohne Auswahl', (postcode) => {
+		expect(fieldsOf({ locationPostcode: postcode })).not.toHaveProperty('locationPostcode');
+	});
+
+	it('meldet einen Tatort außerhalb aller Städte an der PLZ', () => {
+		expect(fieldsOf({ locationPostcode: '50354', locationCity: 'Hürth' }).locationPostcode).toBe(
+			UNSUPPORTED_LOCATION_MESSAGE
+		);
+	});
+
+	it('nennt alle Städte in der Meldung', () => {
+		expect(UNSUPPORTED_LOCATION_MESSAGE).toContain('Köln, Bonn und Siegburg');
+	});
+
+	it('akzeptiert eine fremde PLZ, wenn die Bußgeldstelle ausgewählt ist', () => {
+		const errors = fieldsOf({ locationPostcode: '51467', cityId: 'koeln' });
+		expect(errors).not.toHaveProperty('locationPostcode');
+		expect(errors).not.toHaveProperty('cityId');
+	});
+
+	it('meldet eine unbekannte Bußgeldstelle an der Auswahl', () => {
+		expect(fieldsOf({ cityId: 'muenchen' }).cityId).toBe('Diese Bußgeldstelle gibt es nicht.');
+	});
+
+	it('behält bei falsch formatierter PLZ die Formatmeldung', () => {
+		expect(fieldsOf({ locationPostcode: '123' }).locationPostcode).toBe(
+			'Postleitzahl muss aus 5 Ziffern bestehen.'
+		);
+	});
+});
+
+describe('validateReportForm: Belehrung', () => {
+	const withPostcodes = (...postcodes: string[]): ReportFormData => {
+		const data = makeValidData();
+		data.vehicles = postcodes.map((postcode) =>
+			makeVehicle({ locationPostcode: postcode }, [data.photos[0].id])
+		);
+		return data;
+	};
+
+	it('verlangt keine Bestätigung für Köln und Bonn', () => {
+		expect(isFormValid(validateReportForm(withPostcodes('50667', '53111')))).toBe(true);
+	});
+
+	it('verlangt die Bestätigung, sobald ein Fahrzeug nach Siegburg geht', () => {
+		const errors = validateReportForm(withPostcodes('50667', '53721'));
+		expect(errors.legalDeclarationConfirmed).toBe(REQUIRED_MESSAGES.legalDeclarationConfirmed);
+	});
+
+	it('verlangt die Bestätigung auch bei manuell gewählter Stadt Siegburg', () => {
+		const data = withPostcodes('50667');
+		data.vehicles[0].cityId = 'siegburg';
+		expect(validateReportForm(data).legalDeclarationConfirmed).toBeDefined();
+	});
+
+	it('akzeptiert Siegburg mit erteilter Bestätigung', () => {
+		const data = { ...withPostcodes('53721'), legalDeclarationConfirmed: true };
+		expect(isFormValid(validateReportForm(data))).toBe(true);
+	});
+
+	it('zählt die fehlende Bestätigung als leere Pflichtangabe', () => {
+		expect(isRequiredMessage(REQUIRED_MESSAGES.legalDeclarationConfirmed)).toBe(true);
+	});
+});
 
 describe('validateReportForm', () => {
 	it('akzeptiert gültige Eingaben', () => {
@@ -403,7 +474,7 @@ describe('validateVehicle: timeMode', () => {
 		expect(errors.endTime).toBeUndefined();
 	});
 
-	it.each(['parkverbot', 'schwerbehindert', 'kreuzung'])(
+	it.each(['parkverbot', 'schwerbehindert', 'kreuzung-davor'])(
 		'verlangt bei „%s“ einen Parkverstoß statt eines Halteverstoßes',
 		(incidentTypeId) => {
 			const vehicle = makeVehicle({ incidentTypeIds: ['gehweg', incidentTypeId] }, []);
@@ -412,9 +483,9 @@ describe('validateVehicle: timeMode', () => {
 	);
 
 	it('nennt alle gewählten reinen Parkverstöße in der Meldung', () => {
-		const vehicle = makeVehicle({ incidentTypeIds: ['parkverbot', 'kreuzung'] }, []);
+		const vehicle = makeVehicle({ incidentTypeIds: ['parkverbot', 'kreuzung-davor'] }, []);
 		expect(validateVehicle(vehicle, []).timeMode).toBe(
-			'„Parken im Parkverbot“ und „Parken im Kreuzungsbereich“ sind nur als Parkverstoß anzeigbar: Bitte „Parkverstoß“ mit Zeitraum wählen.'
+			'„Parken im Parkverbot“ und „Parken bis 5 m vor einer Kreuzung oder Einmündung“ sind nur als Parkverstoß anzeigbar: Bitte „Parkverstoß“ mit Zeitraum wählen.'
 		);
 	});
 
@@ -617,5 +688,13 @@ describe('isRequiredMessage', () => {
 
 	it('erkennt Meldungen zu ungültigen Werten nicht als Pflichtmeldung', () => {
 		expect(isRequiredMessage('Postleitzahl muss aus 5 Ziffern bestehen.')).toBe(false);
+	});
+});
+
+describe('validateReportForm: Verstoßarten', () => {
+	it.each(['unbekannte-art', 'kreuzung'])('lehnt die nicht auswählbare Verstoßart %s ab', (id) => {
+		const data = makeValidData();
+		data.vehicles[0].incidentTypeIds = ['halteverbot', id];
+		expect(validateReportForm(data).vehicles?.[0].incidentTypeIds).toBe('Unbekannte Verstoßart.');
 	});
 });

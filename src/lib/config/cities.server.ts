@@ -1,25 +1,35 @@
-import { RECIPIENT_EMAIL_DEMO, RECIPIENT_EMAIL_LIVE } from '$app/env/private';
+import {
+	RECIPIENT_EMAIL_DEMO,
+	RECIPIENT_EMAIL_LIVE_BONN,
+	RECIPIENT_EMAIL_LIVE_KOELN,
+	RECIPIENT_EMAIL_LIVE_SIEGBURG
+} from '$app/env/private';
 import type { AppMode } from '#lib/appMode.svelte.ts';
+import type { CityId } from '#lib/config/cities.ts';
+import { findOwnValue } from '#lib/config/findOwnValue.ts';
 
 export type { AppMode };
 
 // Getrennt von cities.ts, weil $app/env/private niemals von clientseitigem Code importiert
-// werden darf (SvelteKit lehnt das beim Build ab). Ein zweiter Städte-Eintrag würde hier zwei
-// weitere env-gestützte Zeilen bekommen.
-const DEMO_RECIPIENT_EMAILS: Record<string, string> = {
-	koeln: RECIPIENT_EMAIL_DEMO
+// werden darf (SvelteKit lehnt das beim Build ab). Im Demo-Modus gehen alle Städte an dieselbe
+// Test-Adresse.
+const DEMO_RECIPIENT_EMAILS: Record<CityId, string> = {
+	koeln: RECIPIENT_EMAIL_DEMO,
+	bonn: RECIPIENT_EMAIL_DEMO,
+	siegburg: RECIPIENT_EMAIL_DEMO
 };
-const LIVE_RECIPIENT_EMAILS: Record<string, string> = {
-	koeln: RECIPIENT_EMAIL_LIVE
+const LIVE_RECIPIENT_EMAILS: Record<CityId, string> = {
+	koeln: RECIPIENT_EMAIL_LIVE_KOELN,
+	bonn: RECIPIENT_EMAIL_LIVE_BONN,
+	siegburg: RECIPIENT_EMAIL_LIVE_SIEGBURG
 };
 
 /**
- * Liefert die Empfänger-Adresse der Bußgeldstelle für eine Stadt im jeweiligen Modus.
- * Wirft, wenn für die Kombination keine Adresse konfiguriert ist.
+ * Liefert die Empfänger-Adresse der Bußgeldstelle für eine Stadt im jeweiligen Modus, oder `null`,
+ * wenn für die Kombination keine Adresse gesetzt ist (unbekannte Stadt oder leere Variable).
+ * Ein leerer Wert sperrt nur diese Stadt; der Aufrufer meldet die fehlende Konfiguration.
  */
-export const getRecipientEmail = (cityId: string, mode: AppMode): string => {
+export const getRecipientEmail = (cityId: string, mode: AppMode): string | null => {
 	const table = mode === 'live' ? LIVE_RECIPIENT_EMAILS : DEMO_RECIPIENT_EMAILS;
-	const email = table[cityId];
-	if (!email) throw new Error(`Keine ${mode}-Empfänger-E-Mail für Stadt "${cityId}" konfiguriert.`);
-	return email;
+	return findOwnValue<string>(table, cityId) || null;
 };

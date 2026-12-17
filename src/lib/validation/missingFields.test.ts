@@ -5,10 +5,12 @@ import { validateReportForm, type ReportFormData } from './formSchema.ts';
 import {
 	formatMissingCount,
 	formatMissingCountShort,
+	isLegalDeclarationChecked,
 	keepCheckedVehicleErrors,
 	listFormIssues,
 	listVehicleOverview,
-	selectCheckedIssues
+	selectCheckedIssues,
+	type FormIssue
 } from './missingFields.ts';
 
 describe('listFormIssues', () => {
@@ -37,6 +39,19 @@ describe('listFormIssues', () => {
 			fieldElementId: 'color-v',
 			blockElementId: 'vehicle-block-v'
 		});
+	});
+
+	it('nennt die fehlende Bestätigung der Belehrung nach den Fahrzeugen', () => {
+		const issues = listFormIssues(
+			{ legalDeclarationConfirmed: 'Bitte bestätige die Belehrung.', vehicles: [{ make: 'x' }] },
+			['v1']
+		);
+
+		expect(issues.map((issue) => issue.target)).toEqual([
+			expect.objectContaining({ type: 'vehicleField' }),
+			{ type: 'formField', elementId: 'legalDeclarationConfirmed' }
+		]);
+		expect(issues[1].message).toBe('Bitte bestätige die Belehrung.');
 	});
 
 	it('nennt bei mehreren Fahrzeugen den Vorfall', () => {
@@ -81,14 +96,22 @@ describe('listFormIssues', () => {
 			email: 'alex@example.org',
 			phone: '',
 			photos: [],
-			vehicles: [createEmptyVehicle('v')]
+			vehicles: [createEmptyVehicle('v')],
+			legalDeclarationConfirmed: false
 		} satisfies ReportFormData;
 		const errors = validateReportForm(form);
 		expect(listFormIssues(errors, ['v'])[0].target).toEqual(findFirstErrorTarget(errors, ['v']));
 	});
 });
 
+const KOELN_POSTCODE = '50667';
+const SIEGBURG_POSTCODE = '53721';
+
 describe('selectCheckedIssues', () => {
+	const vehicles = [
+		{ id: 'old', locationPostcode: KOELN_POSTCODE },
+		{ id: 'new', locationPostcode: KOELN_POSTCODE }
+	];
 	const issues = listFormIssues(
 		{
 			photos: 'Foto fehlt',
@@ -99,18 +122,58 @@ describe('selectCheckedIssues', () => {
 	);
 
 	it('behält Profil, Fotos und geprüfte Vorfälle, lässt später entstandene weg', () => {
-		expect(selectCheckedIssues(issues, new Set(['old'])).map((issue) => issue.message)).toEqual([
+		expect(
+			selectCheckedIssues(issues, vehicles, new Set(['old'])).map((issue) => issue.message)
+		).toEqual(['Foto fehlt', 'Vorname fehlt', 'Vorfall 1: Farbe fehlt']);
+	});
+
+	it('lässt ohne geprüfte Vorfälle nur Profil und Fotos übrig', () => {
+		expect(selectCheckedIssues(issues, vehicles, new Set()).map((issue) => issue.message)).toEqual([
 			'Foto fehlt',
-			'Vorname fehlt',
+			'Vorname fehlt'
+		]);
+	});
+});
+
+describe('Belehrungs-Fehler nach dem Absende-Versuch', () => {
+	const issues = listFormIssues(
+		{ vehicles: [{ color: 'Farbe fehlt' }, {}], legalDeclarationConfirmed: 'Belehrung fehlt' },
+		['koeln', 'siegburg']
+	);
+	const vehicles = [
+		{ id: 'koeln', locationPostcode: KOELN_POSTCODE },
+		{ id: 'siegburg', locationPostcode: SIEGBURG_POSTCODE }
+	];
+
+	it('zeigt ihn nicht, wenn nur ein später hinzugekommener Vorfall die Belehrung verlangt', () => {
+		const checked = new Set(['koeln']);
+		expect(isLegalDeclarationChecked(vehicles, checked)).toBe(false);
+		expect(selectCheckedIssues(issues, vehicles, checked).map((issue) => issue.message)).toEqual([
 			'Vorfall 1: Farbe fehlt'
 		]);
 	});
 
-	it('lässt ohne geprüfte Vorfälle nur Profil und Fotos übrig', () => {
-		expect(selectCheckedIssues(issues, new Set()).map((issue) => issue.message)).toEqual([
-			'Foto fehlt',
-			'Vorname fehlt'
+	it('zeigt ihn, sobald der Vorfall mit Belehrung geprüft ist', () => {
+		const checked = new Set(['koeln', 'siegburg']);
+		expect(isLegalDeclarationChecked(vehicles, checked)).toBe(true);
+		expect(selectCheckedIssues(issues, vehicles, checked).map((issue) => issue.message)).toEqual([
+			'Vorfall 1: Farbe fehlt',
+			'Belehrung fehlt'
 		]);
+	});
+
+	it('verlangt eine Belehrung nur von Fahrzeugen, deren Stadt sie verlangt', () => {
+		expect(isLegalDeclarationChecked([vehicles[0]], new Set(['koeln']))).toBe(false);
+	});
+
+	it('blendet andere Formularfelder nicht aus', () => {
+		const otherFormFieldIssue: FormIssue = {
+			message: 'Anderes Feld fehlt',
+			target: { type: 'formField', elementId: 'other-field' }
+		};
+		expect(
+			selectCheckedIssues([otherFormFieldIssue], vehicles, new Set()).map((issue) => issue.message)
+		).toEqual(['Anderes Feld fehlt']);
 	});
 });
 

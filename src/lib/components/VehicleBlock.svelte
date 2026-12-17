@@ -3,7 +3,13 @@
 	 * Eine auf- und zuklappbare Karte pro gemeldetem Fahrzeug: Fotoauswahl, Tatort, Fahrzeugdaten
 	 * und Verstöße. Zugeklappt zeigt sie nur noch die Zusammenfassung.
 	 */
-	import type { City, IncidentType } from '#lib/config/cities.ts';
+	import { untrack } from 'svelte';
+	import type { CityId, IncidentType } from '#lib/config/cities.ts';
+	import { applyPostcodeChange, type CitySwitchState } from '#lib/config/citySelection.ts';
+	import {
+		describeMissingRecipient,
+		resolveVehicleRecipient
+	} from '#lib/report/resolveVehicleRecipient.ts';
 	import {
 		ENDANGERED_PERSON_OPTIONS,
 		ENDANGERMENT_NOTICE,
@@ -42,6 +48,7 @@
 	import { Check, Eye, Pencil, Trash2 } from '@lucide/svelte';
 	import { fade } from 'svelte/transition';
 	import CheckboxGroupFieldset from './CheckboxGroupFieldset.svelte';
+	import CityStatusNotice from './CityStatusNotice.svelte';
 	import ConfirmDialog from './ConfirmDialog.svelte';
 	import FieldError from './FieldError.svelte';
 	import FineEstimateNote from './FineEstimateNote.svelte';
@@ -56,6 +63,7 @@
 	import type { PreviousReport } from '#lib/history/previousReport.ts';
 	import { provideSubmitAttempt } from '#lib/validation/submitAttempt.ts';
 	import VehicleDetailsFieldset from './VehicleDetailsFieldset.svelte';
+	import type { VehicleMailNumbering } from '#lib/report/vehicleMailNumbering.ts';
 	import VehiclePreviewDialog from './VehiclePreviewDialog.svelte';
 
 	/**
@@ -71,6 +79,8 @@
 		vehicle: VehicleEntry;
 		index: number;
 		total: number;
+		/** Nummer der Mail unter den Mails an dieselbe Bußgeldstelle, für die Vorschau. */
+		mailNumbering?: VehicleMailNumbering;
 		errors?: VehicleErrors;
 		/** Der Vorfall bestand beim letzten Absende-Versuch; seine Felder zeigen Fehler live. */
 		checked?: boolean;
@@ -81,8 +91,8 @@
 		geocodeWarning?: string;
 		/** „Deine Angaben“ — nur für die E-Mail-Vorschau, wird hier nicht bearbeitet. */
 		profile: ProfileFields;
-		city: City;
-		recipientEmail: string;
+		/** Empfänger einer Stadt im aktuellen Modus, oder `null`, wenn sie keinen hat. */
+		recipientEmailFor: (cityId: CityId) => string | null;
 		/** Bisher gesendete Anzeigen; daraus ergeben sich frühere Meldungen zum Fahrzeug. */
 		historyEntries?: HistoryEntry[];
 		previousReportFinder?: PreviousReportFinder;
@@ -96,12 +106,20 @@
 		onPhotoReplaced?: (previousPhotoId: string, replacement: PhotoEntry) => void;
 		/** Ob die Karte aufgeklappt ist; der Aufrufer kann den Zustand mitführen. */
 		open?: boolean;
+		/** Der Melder hat die Bußgeldstelle dieses Fahrzeugs gewählt (auch „Automatisch“). */
+		onCitySelected?: () => void;
+		/**
+		 * PLZ-Stand und Wechsel-Hinweis der Bußgeldstelle. Der Aufrufer hält ihn, weil er einen
+		 * Neuaufbau der Karte (Wechsel zwischen Desktop- und Mobilansicht) überstehen muss.
+		 */
+		citySwitch?: CitySwitchState;
 	}
 
 	let {
 		vehicle = $bindable(),
 		index,
 		total,
+		mailNumbering,
 		errors,
 		checked = false,
 		pool,
@@ -109,15 +127,44 @@
 		maxPhotos,
 		geocodeWarning,
 		profile,
-		city,
-		recipientEmail,
+		recipientEmailFor,
 		historyEntries = [],
 		previousReportFinder,
 		onRemove,
 		onPhotoToggled,
 		onPhotoReplaced,
-		open = $bindable(true)
+		open = $bindable(true),
+		onCitySelected,
+		citySwitch = $bindable()
 	}: Props = $props();
+
+	/** Stadt, an deren Bußgeldstelle die Anzeige geht; `null` außerhalb aller Städte. */
+	const recipient = $derived(resolveVehicleRecipient(vehicle, recipientEmailFor));
+	const city = $derived(recipient.city);
+	const recipientEmail = $derived(recipient.email);
+
+	const missingRecipientNotice = $derived(describeMissingRecipient(recipient));
+
+	// Hinweis auf den Wechsel zur Stadt der PLZ. Er lebt hier statt im Tatort-Block, weil die PLZ
+	// auch bei zugeklappter Karte wechselt (z. B. verspätete Foto-Adresse) und der Hinweis das
+	// Zuklappen überstehen muss. Er endet mit der nächsten PLZ-Änderung oder wenn der Melder die
+	// Bußgeldstelle selbst wählt.
+	const citySwitchNotice = $derived(citySwitch?.notice ?? null);
+
+	// Die PLZ ändert sich per Eingabe, Adressvorschlag oder Foto-Standort; ein Effekt am Wert deckt
+	// alle Wege ab. Die Regeln stehen in `applyPostcodeChange`.
+	$effect(() => {
+		const state = untrack(() => citySwitch);
+		const outcome = applyPostcodeChange(
+			vehicle,
+			state?.postcode ?? vehicle.locationPostcode,
+			state?.notice ?? null
+		);
+		if (state?.postcode !== outcome.postcode || state.notice !== outcome.notice) {
+			citySwitch = { postcode: outcome.postcode, notice: outcome.notice };
+		}
+		if (vehicle.cityId !== outcome.cityId) vehicle.cityId = outcome.cityId;
+	});
 
 	provideSubmitAttempt({
 		get attempted() {
@@ -394,6 +441,8 @@
 				{/snippet}
 			</SummaryList>
 		</div>
+		<CityStatusNotice message={citySwitchNotice} class="mt-2 px-4" />
+		<CityStatusNotice message={missingRecipientNotice} class="mt-2 px-4" />
 		{#if hasShownFieldError}
 			<p role="alert" class="mt-2 px-4 text-base font-medium text-error-fg">
 				Angaben unvollständig
@@ -479,7 +528,18 @@
 				</div>
 			</div>
 
-			<IncidentLocationFieldset bind:vehicle {errors} {geocodeWarning} photo={firstPhoto} />
+			<IncidentLocationFieldset
+				bind:vehicle
+				{errors}
+				{geocodeWarning}
+				photo={firstPhoto}
+				{citySwitchNotice}
+				{missingRecipientNotice}
+				onCitySelected={() => {
+					if (citySwitch) citySwitch = { ...citySwitch, notice: null };
+					onCitySelected?.();
+				}}
+			/>
 
 			<VehicleDetailsFieldset
 				bind:vehicle
@@ -674,6 +734,7 @@
 	{vehicle}
 	{index}
 	{total}
+	{mailNumbering}
 	{pool}
 	{city}
 	{profile}

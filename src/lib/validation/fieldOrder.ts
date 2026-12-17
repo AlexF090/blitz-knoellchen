@@ -20,6 +20,7 @@ const VEHICLE_FIELD_ORDER: (keyof VehicleErrors)[] = [
 	'locationStreet',
 	'locationPostcode',
 	'locationCity',
+	'cityId',
 	'licensePlateCountry',
 	'licensePlate',
 	'vehicleType',
@@ -32,6 +33,9 @@ const VEHICLE_FIELD_ORDER: (keyof VehicleErrors)[] = [
 	'notes'
 ];
 
+/** Id der Checkbox, mit der der Melder die Belehrung einer Stadt bestätigt. */
+export const LEGAL_DECLARATION_ELEMENT_ID = 'legalDeclarationConfirmed';
+
 /** Id des Elements, das einen Vorfall umschließt; Sprungziel, wenn ein Feld fehlt. */
 export const vehicleBlockElementId = (vehicleId: string): string => `vehicle-block-${vehicleId}`;
 
@@ -39,6 +43,8 @@ export const vehicleBlockElementId = (vehicleId: string): string => `vehicle-blo
 export type ErrorTarget =
 	| { type: 'photos' }
 	| { type: 'profileField'; elementId: string }
+	// Ein Feld des ganzen Formulars unter den Vorfällen, z. B. die Bestätigung der Belehrung.
+	| { type: 'formField'; elementId: string }
 	// photoIds hat kein einzelnes fokussierbares Eingabefeld (Foto-Grid) — blockElementId ist der
 	// Scroll-Fallback, wenn fieldElementId im DOM nicht existiert (der Aufrufer entscheidet das, da
 	// nur er das DOM kennt). Checkbox-Gruppen und der Zeitmodus fokussieren ihr Fieldset.
@@ -66,6 +72,10 @@ export const findFirstErrorTarget = (
 			fieldElementId: `${field}-${vehicleId}`,
 			blockElementId: vehicleBlockElementId(vehicleId)
 		};
+	}
+
+	if (formErrors.legalDeclarationConfirmed) {
+		return { type: 'formField', elementId: LEGAL_DECLARATION_ELEMENT_ID };
 	}
 
 	return null;

@@ -21,7 +21,9 @@ env:
   BREVO_API_KEY: ci-dummy-key
   EMAIL_FROM: ci@example.com
   RECIPIENT_EMAIL_DEMO: ci-demo@example.com
-  RECIPIENT_EMAIL_LIVE: ci-live@example.com
+  RECIPIENT_EMAIL_LIVE_KOELN: ci-live-koeln@example.com
+  RECIPIENT_EMAIL_LIVE_BONN: ci-live-bonn@example.com
+  RECIPIENT_EMAIL_LIVE_SIEGBURG: ci-live-siegburg@example.com
   GEOAPIFY_API_KEY: ci-dummy-key
 
 # Actions per Commit-SHA gepinnt, der Kommentar nennt die Version. Dependabot hält beides aktuell.

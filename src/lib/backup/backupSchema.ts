@@ -5,6 +5,7 @@ import type {
 	HistorySentEmail,
 	UserProfile
 } from '#lib/history/db.ts';
+import { CITY_ID_OF_ENTRIES_WITHOUT_CITY } from '#lib/config/cities.ts';
 import { blobToDataUrl, dataUrlToBlob, isBase64DataUrl } from '#lib/backup/blobBase64.ts';
 import { ISO_DATE_PATTERN, TIME_OF_DAY_PATTERN } from '#lib/validation/dateTimePatterns.ts';
 
@@ -13,8 +14,17 @@ export const BACKUP_FORMAT = 'blitz-knoellchen-backup';
 /** Aktuelle Version des Dateiformats; höhere Versionen kennt diese App-Version nicht. */
 export const BACKUP_VERSION = 1;
 
+/**
+ * Ein Vorfall in der Sicherungsdatei. Die Stadt ist beim Lesen optional: Fehlt sie oder ist sie leer, gilt
+ * `CITY_ID_OF_ENTRIES_WITHOUT_CITY`. Der Export schreibt sie immer.
+ */
+export interface SerializedHistoryIncident extends Omit<HistoryIncident, 'cityId'> {
+	cityId?: string;
+}
+
 /** Ein Historie-Eintrag in der Sicherungsdatei: Vorschaubilder als Data-URLs statt Blobs. */
-export interface SerializedHistoryEntry extends Omit<HistoryEntry, 'thumbnails'> {
+export interface SerializedHistoryEntry extends Omit<HistoryEntry, 'thumbnails' | 'incident'> {
+	incident?: SerializedHistoryIncident;
 	thumbnails: string[];
 }
 
@@ -88,8 +98,11 @@ const isSentEmail = (value: unknown): value is HistorySentEmail =>
 	isString(value.subject) &&
 	isString(value.body);
 
-const isHistoryIncident = (value: unknown): value is HistoryIncident =>
+const isHistoryIncident = (value: unknown): value is SerializedHistoryIncident =>
 	isRecord(value) &&
+	// Eine unbekannte Stadt (z. B. aus einer neueren App-Version) bleibt erhalten: Die Historie zeigt
+	// sie mit festem Text (`describeHistoryCity`), und der Rest der Sicherung bleibt nutzbar.
+	isOptional(value.cityId, isString) &&
 	(value.timeMode === 'halteverstoss' || value.timeMode === 'parkverstoss') &&
 	isString(value.date) &&
 	ISO_DATE_PATTERN.test(value.date) &&
@@ -137,8 +150,13 @@ const isSerializedEntry = (value: unknown): value is SerializedHistoryEntry =>
 	Array.isArray(value.thumbnails) &&
 	value.thumbnails.every(isImageDataUrl);
 
-const deserializeEntry = (entry: SerializedHistoryEntry): HistoryEntry => ({
+// Jeder Vorfall im Speicher hat eine Stadt; fehlt sie in der Datei oder ist sie leer, gilt wie in
+// der Datenbank-Migration die Standardstadt.
+const deserializeEntry = ({ incident, ...entry }: SerializedHistoryEntry): HistoryEntry => ({
 	...entry,
+	...(incident
+		? { incident: { ...incident, cityId: incident.cityId || CITY_ID_OF_ENTRIES_WITHOUT_CITY } }
+		: {}),
 	thumbnails: entry.thumbnails.map(dataUrlToBlob)
 });
 

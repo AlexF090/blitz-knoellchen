@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { CITIES } from '#lib/config/cities.ts';
+import { INCIDENT_TYPES } from '#lib/config/cities.ts';
 import {
 	estimateFine,
+	findCatalogNumber,
+	pickFineTier,
 	formatFineRange,
 	formatFineSurcharge,
 	incidentFineRange,
@@ -12,14 +14,41 @@ import type { IncidentFines } from './estimateFine.ts';
 
 const sidewalk: { fines: IncidentFines } = {
 	fines: {
-		stopping: { base: 50, obstruction: 55, endangerment: 70 },
-		parking: { base: 55, obstruction: 70, endangerment: 80 }
+		stopping: {
+			base: 50,
+			obstruction: 55,
+			endangerment: 70,
+			catalogNumbers: { base: '112050', obstruction: '112051', endangerment: '112552' }
+		},
+		parking: {
+			base: 55,
+			obstruction: 70,
+			endangerment: 80,
+			catalogNumbers: { base: '112454', obstruction: '112655', endangerment: '112658' }
+		}
 	}
 };
 const noParkingZone: { fines: IncidentFines } = {
-	fines: { parking: { base: 25, obstruction: 40 } }
+	fines: {
+		parking: {
+			base: 25,
+			obstruction: 40,
+			catalogNumbers: { base: '141322', obstruction: '141323' }
+		}
+	}
 };
-const driveway: { fines: IncidentFines } = { fines: { parking: { base: 10, obstruction: 15 } } };
+const driveway: { fines: IncidentFines } = {
+	fines: {
+		parking: {
+			base: 10,
+			obstruction: 15,
+			catalogNumbers: { base: '112292', obstruction: '112293' }
+		}
+	}
+};
+const careless: { fines: IncidentFines } = {
+	fines: { parking: { base: 20, catalogNumbers: { base: '101106' } } }
+};
 
 const parked = { isStopping: false, hasObstruction: false, hasEndangerment: false };
 
@@ -120,7 +149,7 @@ describe('formatFineRange', () => {
 
 describe('Regelsätze der Konfiguration', () => {
 	it('hat für jede Verstoßart steigende Stufen', () => {
-		for (const type of CITIES.koeln.incidentTypes) {
+		for (const type of INCIDENT_TYPES) {
 			for (const schedule of [type.fines.stopping, type.fines.parking]) {
 				if (!schedule) continue;
 				expect(schedule.obstruction ?? schedule.base).toBeGreaterThanOrEqual(schedule.base);
@@ -132,7 +161,7 @@ describe('Regelsätze der Konfiguration', () => {
 	});
 
 	it('kennt bei reinen Parkverstößen keinen Halte-Satz', () => {
-		for (const type of CITIES.koeln.incidentTypes.filter((type) => type.parkingOnly)) {
+		for (const type of INCIDENT_TYPES.filter((type) => type.parkingOnly)) {
 			expect(type.fines.stopping).toBeUndefined();
 		}
 	});
@@ -142,5 +171,75 @@ describe('formatFineSurcharge', () => {
 	it('zeigt den Aufschlag mit Pluszeichen', () => {
 		expect(formatFineSurcharge({ min: 5, max: 45 })).toBe('ca. +5–45 €');
 		expect(formatFineSurcharge({ min: 15, max: 15 })).toBe('ca. +15 €');
+	});
+});
+
+describe('pickFineTier', () => {
+	const schedule = sidewalk.fines.parking;
+	const noEffects = { hasObstruction: false, hasEndangerment: false };
+
+	it('wählt ohne Folgen den Grundtatbestand', () => {
+		expect(pickFineTier(schedule, noEffects)).toBe('base');
+	});
+
+	it('wählt bei Behinderung die Behinderungsstufe', () => {
+		expect(pickFineTier(schedule, { ...noEffects, hasObstruction: true })).toBe('obstruction');
+	});
+
+	it('wählt bei Gefährdung die Gefährdungsstufe', () => {
+		expect(pickFineTier(schedule, { ...noEffects, hasEndangerment: true })).toBe('endangerment');
+	});
+
+	it('fällt ohne Gefährdungsstufe auf die Behinderungsstufe zurück', () => {
+		expect(pickFineTier(noParkingZone.fines.parking, { ...noEffects, hasEndangerment: true })).toBe(
+			'obstruction'
+		);
+	});
+
+	it('fällt ohne jede Steigerung auf den Grundtatbestand zurück', () => {
+		expect(
+			pickFineTier(careless.fines.parking, { hasObstruction: true, hasEndangerment: true })
+		).toBe('base');
+	});
+});
+
+describe('findCatalogNumber', () => {
+	const parkedCircumstances = { isStopping: false, hasObstruction: false, hasEndangerment: false };
+
+	it('liefert die TBNR des Grundtatbestands beim Parken', () => {
+		expect(findCatalogNumber(sidewalk.fines, parkedCircumstances)).toBe('112454');
+	});
+
+	it('liefert beim Halten die Halte-TBNR', () => {
+		expect(findCatalogNumber(sidewalk.fines, { ...parkedCircumstances, isStopping: true })).toBe(
+			'112050'
+		);
+	});
+
+	it('nimmt beim Halten die Park-TBNR, wenn es keinen Halte-Tatbestand gibt', () => {
+		expect(findCatalogNumber(driveway.fines, { ...parkedCircumstances, isStopping: true })).toBe(
+			'112292'
+		);
+	});
+
+	it('folgt derselben Stufe wie der geschätzte Betrag', () => {
+		const circumstances = { ...parkedCircumstances, hasEndangerment: true };
+		expect(findCatalogNumber(sidewalk.fines, circumstances)).toBe('112658');
+		expect(estimateFine({ ...circumstances, incidentTypes: [sidewalk] })?.max).toBe(80);
+	});
+
+	it('fällt ohne Gefährdungsstufe auf die Behinderungs-TBNR zurück', () => {
+		expect(
+			findCatalogNumber(noParkingZone.fines, { ...parkedCircumstances, hasEndangerment: true })
+		).toBe('141323');
+	});
+});
+
+describe('sorgfalt-behinderung', () => {
+	const type = INCIDENT_TYPES.find((candidate) => candidate.id === 'sorgfalt-behinderung');
+
+	it('hat für Halten und Parken denselben Satz samt TBNR 101106', () => {
+		expect(type?.fines.stopping).toEqual(type?.fines.parking);
+		expect(type?.fines.stopping?.catalogNumbers.base).toBe('101106');
 	});
 });

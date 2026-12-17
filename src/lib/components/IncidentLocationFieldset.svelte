@@ -4,10 +4,14 @@
 	 * Adresse des Verstoßes. Vollständig ausgefüllt startet er zugeklappt als Kompaktzeile; stammen
 	 * Zeitpunkt und Adresse aus dem Foto, steht dort „aus Foto“.
 	 */
-	import { Camera } from '@lucide/svelte';
+	import { Camera, ChevronDown } from '@lucide/svelte';
+	import { CITIES } from '#lib/config/cities.ts';
+	import { describeCityOverrideMismatch } from '#lib/config/citySelection.ts';
+	import { findCityByPostcode } from '#lib/config/resolveCity.ts';
 	import { applyAddressSuggestion } from '#lib/geocode/applyAddressSuggestion.ts';
 	import { triggerHaptic } from '#lib/haptics/vibrate.ts';
-	import { fieldErrorBase } from '#lib/ui/inputStyles.ts';
+	import { citySelectMessageIds, describeCitySelect } from '#lib/ui/citySelectDescription.ts';
+	import { fieldErrorBase, inputStatus, selectBase } from '#lib/ui/inputStyles.ts';
 	import type { PhotoEntry, VehicleEntry, VehicleErrors } from '#lib/validation/formSchema.ts';
 	import { decideLocationAutoCollapse, deriveLocationOrigin } from '#lib/report/locationOrigin.ts';
 	import { resolveShownError } from '#lib/validation/fieldStatus.ts';
@@ -15,7 +19,9 @@
 	import { readSubmitAttempt } from '#lib/validation/submitAttempt.ts';
 	import { buildLocationSummary } from '#lib/report/vehicleSummary.ts';
 	import AddressAutocomplete from './AddressAutocomplete.svelte';
+	import CityStatusNotice from './CityStatusNotice.svelte';
 	import CollapsibleFieldset from './CollapsibleFieldset.svelte';
+	import FieldStatusIcon from './FieldStatusIcon.svelte';
 	import FormField from './FormField.svelte';
 	import SegmentedControl from './SegmentedControl.svelte';
 
@@ -26,9 +32,29 @@
 		geocodeWarning?: string;
 		/** Erstes zugeordnetes Foto; daraus leitet sich die Herkunft „aus Foto“ ab. */
 		photo?: PhotoEntry;
+		/**
+		 * Hinweis auf den Wechsel zur Stadt der PLZ. Den Wechsel führt der Aufrufer aus, weil er auch
+		 * bei geschlossenem Tatort-Block und zugeklappter Karte gilt.
+		 */
+		citySwitchNotice?: string | null;
+		/**
+		 * Hinweis, wenn die Bußgeldstelle keinen Empfänger hat und die Anzeige nicht gesendet werden
+		 * kann; `null`, wenn sie einen hat oder die Stadt noch offen ist.
+		 */
+		missingRecipientNotice?: string | null;
+		/** Der Melder hat eine Bußgeldstelle gewählt (oder „Automatisch“). */
+		onCitySelected?: () => void;
 	}
 
-	let { vehicle = $bindable(), errors, geocodeWarning, photo }: Props = $props();
+	let {
+		vehicle = $bindable(),
+		errors,
+		geocodeWarning,
+		photo,
+		citySwitchNotice = null,
+		missingRecipientNotice = null,
+		onCitySelected
+	}: Props = $props();
 
 	// Die Regeln stehen nur in `validateVehicleFields`; die Felder lesen daraus ihren Live-Zustand.
 	const liveErrors = $derived(validateVehicleFields(vehicle));
@@ -50,7 +76,8 @@
 		'endTime',
 		'locationStreet',
 		'locationPostcode',
-		'locationCity'
+		'locationCity',
+		'cityId'
 	] as const;
 
 	const isLocationComplete = $derived(LOCATION_ERROR_FIELDS.every((field) => !liveErrors[field]));
@@ -89,6 +116,16 @@
 
 	const locationSummary = $derived(buildLocationSummary(vehicle));
 
+	const postcodeCity = $derived(findCityByPostcode(vehicle.locationPostcode));
+	const cityOverrideMismatch = $derived(describeCityOverrideMismatch(vehicle));
+	const cityMessageIds = $derived(citySelectMessageIds(vehicle.id));
+
+	/** Leere Auswahl heißt „automatisch“: Dann gilt die Stadt der PLZ, und `cityId` fehlt. */
+	const selectCity = (cityId: string) => {
+		vehicle.cityId = cityId === '' ? undefined : cityId;
+		onCitySelected?.();
+	};
+
 	/** Schaltet zwischen Zeitraum (Parkverstoß) und Einzelzeitpunkt (Halteverstoß) um. */
 	const selectTimeMode = (mode: VehicleEntry['timeMode']) => {
 		vehicle.timeMode = mode;
@@ -98,6 +135,15 @@
 		triggerHaptic('selection');
 	};
 </script>
+
+{#snippet missingRecipientText()}
+	{#if missingRecipientNotice}<p
+			id={cityMessageIds.missingRecipient}
+			class="mt-1.5 text-base font-medium text-error-fg"
+		>
+			{missingRecipientNotice}
+		</p>{/if}
+{/snippet}
 
 <CollapsibleFieldset
 	id="location-{vehicle.id}"
@@ -232,8 +278,61 @@
 			/>
 		</div>
 	</div>
+	<FormField
+		id={cityMessageIds.select}
+		label="Bußgeldstelle"
+		error={errors?.cityId}
+		liveError={liveErrors.cityId}
+		liveValidation
+		value={vehicle.cityId ?? ''}
+		wrapperClass="mt-2 min-w-0"
+	>
+		{#snippet control(context)}
+			<div class="relative">
+				<select
+					id={cityMessageIds.select}
+					name={cityMessageIds.select}
+					value={vehicle.cityId ?? ''}
+					aria-invalid={Boolean(context.shownError)}
+					aria-describedby={describeCitySelect(vehicle.id, {
+						hasError: Boolean(context.shownError),
+						hasMismatchHint: Boolean(cityOverrideMismatch),
+						hasSwitchNotice: Boolean(citySwitchNotice),
+						hasMissingRecipientNotice: Boolean(missingRecipientNotice)
+					})}
+					onfocus={context.onfocus}
+					onblur={context.onblur}
+					onchange={(event) => {
+						selectCity(event.currentTarget.value);
+						context.commit();
+					}}
+					class="{selectBase} {inputStatus[context.status]}"
+				>
+					<option value="">
+						{postcodeCity ? `Automatisch: ${postcodeCity.label}` : 'Automatisch (aus der PLZ)'}
+					</option>
+					{#each Object.values(CITIES) as city (city.id)}
+						<option value={city.id}>{city.label}</option>
+					{/each}
+				</select>
+				<FieldStatusIcon visible={context.status === 'valid'} position="beforeChevron" />
+				<span
+					class="pointer-events-none absolute top-1 right-3 bottom-0 flex items-center text-ink-muted"
+				>
+					<ChevronDown class="size-5" aria-hidden="true" />
+				</span>
+			</div>
+		{/snippet}
+	</FormField>
+	<CityStatusNotice id={cityMessageIds.hint} message={cityOverrideMismatch} class="mt-1.5" />
+	{@render missingRecipientText()}
+	<CityStatusNotice id={cityMessageIds.switched} message={citySwitchNotice} class="mt-1.5" />
 
 	{#snippet summary()}
+		<!-- Der Block klappt nach der Foto-Übernahme von selbst zu; der Hinweis bliebe sonst unsichtbar.
+		     Nur die sichtbare Ansicht (Rumpf oder Zusammenfassung) trägt die Live-Region und die id. -->
+		{@render missingRecipientText()}
+		<CityStatusNotice id={cityMessageIds.switched} message={citySwitchNotice} class="mt-1.5" />
 		<div class="flex items-start gap-3">
 			<dl class="min-w-0 flex-1">
 				<dt class="sr-only">{locationSummary.address.label}</dt>

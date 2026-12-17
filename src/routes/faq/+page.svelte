@@ -31,6 +31,16 @@
 			answer: bussgeldSnippet
 		},
 		{
+			id: 'staedte',
+			question: 'Für welche Städte funktioniert die App, und wohin geht meine Anzeige?',
+			answer: staedteSnippet
+		},
+		{
+			id: 'belehrung-siegburg',
+			question: 'Warum muss ich bei Anzeigen in Siegburg eine Belehrung bestätigen?',
+			answer: belehrungSiegburgSnippet
+		},
+		{
 			id: 'eingangsbestaetigung',
 			question: 'Bekomme ich eine Eingangsbestätigung der Bußgeldstelle?',
 			answer: eingangsbestaetigungSnippet
@@ -93,12 +103,12 @@
 
 {#snippet appSnippet()}
 	<p>
-		Blitz-Knöllchen ist der schnellste Weg, einen Falschparker formlos bei der Bußgeldstelle Köln
-		anzuzeigen: Foto machen – Datum, Uhrzeit und Adresse werden automatisch ausgelesen und
-		vorausgefüllt –, kurz prüfen, absenden. Erkennt die App die Adresse einmal nicht, trägst du
-		Straße, Hausnummer, PLZ und Ort einfach manuell ein; beim Tippen schlägt sie dir passende
-		Adressen vor. Die App wird privat und nicht-gewerblich betrieben, für dich entstehen keine
-		Kosten.
+		Blitz-Knöllchen ist der schnellste Weg, einen Falschparker in Köln, Bonn oder Siegburg formlos
+		bei der Bußgeldstelle der Stadt anzuzeigen: Foto machen – Datum, Uhrzeit und Adresse werden
+		automatisch ausgelesen und vorausgefüllt –, kurz prüfen, absenden. Erkennt die App die Adresse
+		einmal nicht, trägst du Straße, Hausnummer, PLZ und Ort einfach manuell ein; beim Tippen schlägt
+		sie dir passende Adressen vor. Die App wird privat und nicht-gewerblich betrieben, für dich
+		entstehen keine Kosten.
 	</p>
 {/snippet}
 
@@ -162,16 +172,40 @@
 	</p>
 {/snippet}
 
+{#snippet staedteSnippet()}
+	<p>
+		Die App meldet Verstöße in Köln, Bonn und Siegburg. Jede Anzeige geht an die Bußgeldstelle der
+		Stadt, in der der Verstoß war; die App erkennt sie an der Postleitzahl des Tatorts. Bei mehreren
+		Fahrzeugen kann so jedes an eine andere Stadt gehen. Am Stadtrand gehört eine Straße mitunter zu
+		einer anderen Stadt als ihre Postleitzahl; dann wählst du unter „Bußgeldstelle“ im Tatort die
+		richtige Stadt selbst aus. Vor dem Absenden zeigt die App, an welche Adresse die Anzeige geht.
+	</p>
+{/snippet}
+
+{#snippet belehrungSiegburgSnippet()}
+	<p>
+		Die Stadt Siegburg verlangt in ihrem Formular für Fremdanzeigen eine Belehrung: Wer vorsätzlich
+		oder leichtfertig eine unwahre Anzeige erstattet, dem können nach § 105 Abs. 1 OWiG in
+		Verbindung mit § 469 StPO die Kosten des Verfahrens und die notwendigen Auslagen der Betroffenen
+		auferlegt werden. Mit dem Haken bestätigst du, dass du die Belehrung gelesen hast, dass deine
+		Angaben wahr sind und dass du sie im Fall einer Hauptverhandlung als Zeugin oder Zeuge
+		bestätigen würdest. Die Belehrung steht dann auch in der E-Mail an die Stadt. Für Köln und Bonn
+		ist sie nicht nötig.
+	</p>
+{/snippet}
+
 {#snippet eingangsbestaetigungSnippet()}
 	<p>
-		Nein, nicht direkt. Die Bußgeldstelle Köln verschickt eine automatische Eingangsbestätigung an
-		die Absenderadresse der E-Mail – das ist die Adresse dieser App, nicht deine. Dein Beleg ist die
-		Kopie (Bcc), die du beim Versand automatisch bekommst. Antwortet dir ein Sachbearbeiter, landet
-		die Antwort direkt bei dir, weil deine Adresse als Antwortadresse hinterlegt ist.
+		Nein, nicht direkt. Bußgeldstellen wie die in Köln verschicken eine automatische
+		Eingangsbestätigung an die Absenderadresse der E-Mail – das ist die Adresse dieser App, nicht
+		deine. Dein Beleg ist die Kopie (Bcc), die du beim Versand automatisch bekommst. Antwortet dir
+		ein Sachbearbeiter, landet die Antwort direkt bei dir, weil deine Adresse als Antwortadresse
+		hinterlegt ist.
 	</p>
 	<p class="mt-2">
-		Die Eingangsbestätigung weist darauf hin, dass Einsprüche gegen einen Bescheid per einfacher
-		E-Mail unzulässig sind. Das betrifft nur Betroffene eines Bußgeldbescheids, nicht deine Anzeige.
+		Die Kölner Eingangsbestätigung weist darauf hin, dass Einsprüche gegen einen Bescheid per
+		einfacher E-Mail unzulässig sind. Das betrifft nur Betroffene eines Bußgeldbescheids, nicht
+		deine Anzeige.
 	</p>
 	<p class="mt-2">
 		Der Betreiber bewahrt die Antworten der Bußgeldstelle 6 Monate auf und löscht sie danach. So
@@ -236,11 +270,11 @@
 					<td class="py-2">Brevo als Versanddienstleister</td>
 				</tr>
 				<tr class="border-b-hairline border-separator align-top">
-					<td class="py-2 pr-3">Bußgeldstelle Köln</td>
+					<td class="py-2 pr-3">Bußgeldstelle Köln, Bonn oder Siegburg (Stadt des Tatorts)</td>
 					<td class="py-2 pr-3">Vollständige Anzeige inkl. Foto</td>
 					<td class="py-2 pr-3">Bei der Bußgeldstelle</td>
 					<td class="py-2 pr-3">Nach deren gesetzlichen Aufbewahrungspflichten</td>
-					<td class="py-2">Bußgeldstelle Köln</td>
+					<td class="py-2">Die jeweilige Bußgeldstelle</td>
 				</tr>
 				<tr class="border-b-hairline border-separator align-top">
 					<td class="py-2 pr-3">Postfach des Betreibers</td>
@@ -268,7 +302,7 @@
 	<p class="mt-2">
 		Du bekommst beim Versand automatisch eine Kopie, der Betreiber nicht – er sieht den Inhalt
 		einzelner Anzeigen also nicht, nur die Antworten der Bußgeldstelle an die Absenderadresse (mehr
-		zum Empfänger Bußgeldstelle Köln in der
+		zur empfangenden Bußgeldstelle in der
 		<a href={resolve('/datenschutz')} class="underline">Datenschutzerklärung, Abschnitt 8</a>).
 		Neben deinen eigenen Angaben werden zwangsläufig auch Daten der gemeldeten Person verarbeitet –
 		Kennzeichen, Tatort, Tatzeit und das Beweisfoto, das ggf. auch die Person zeigt – ausschließlich
@@ -309,8 +343,8 @@
 {#snippet versandUndSpeicherungSnippet()}
 	<p>
 		Beim Absenden gehen deine Formularangaben über einen eigenen Endpunkt an Brevo (EU-Anbieter),
-		der die E-Mail in deinem Auftrag an die Bußgeldstelle Köln verschickt – dein E-Mail-Postfach
-		oder -Passwort wird dafür nicht benötigt (Details in der
+		der die E-Mail in deinem Auftrag an die Bußgeldstelle der Stadt des Tatorts verschickt – dein
+		E-Mail-Postfach oder -Passwort wird dafür nicht benötigt (Details in der
 		<a href={resolve('/datenschutz')} class="underline">Datenschutzerklärung, Abschnitt 5</a>).
 		Zusätzlich liegen dein Profil, die Historie und ein noch nicht abgesendeter Formularentwurf
 		(max. 7 Tage, beim Öffnen der App kannst du ihn fortsetzen oder verwerfen) lokal in der

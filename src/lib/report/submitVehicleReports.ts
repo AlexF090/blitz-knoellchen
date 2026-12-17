@@ -1,31 +1,41 @@
 import type { AppMode } from '#lib/appMode.svelte.ts';
-import type { City } from '#lib/config/cities.ts';
+import type { CityId } from '#lib/config/cities.ts';
 import { withAttachmentSpacing } from '#lib/email/attachmentSpacing.ts';
 import {
 	buildEmailTemplateInput,
-	resolveVehicleIncidentTypes
+	resolveVehicleIncidentTypes,
+	type BuildEmailTemplateInputOptions
 } from '#lib/email/buildEmailTemplateInput.ts';
 import { sanitizePreviousReports, type PreviousReport } from '#lib/history/previousReport.ts';
 import { buildHistoryEntry } from '#lib/history/buildHistoryEntry.ts';
 import type { HistoryEntry } from '#lib/history/db.ts';
-import type { PhotoEntry, ReportFormData, VehicleEntry } from '#lib/validation/formSchema.ts';
+import type { PhotoEntry, ReportFormData } from '#lib/validation/formSchema.ts';
 import { normalizeLicensePlate } from '#lib/validation/formSchema.ts';
-import { buildSendFormData } from './sendFormData';
-import type { VehicleSendResult } from './sendResults';
+import {
+	describeCitiesWithoutRecipient,
+	resolveVehicleRecipient
+} from './resolveVehicleRecipient.ts';
+import type { SendOutcome } from './sendClient.ts';
+import { buildSendFormData } from './sendFormData.ts';
+import type { VehicleSendResult } from './sendResults.ts';
+import {
+	SINGLE_VEHICLE_MAIL_NUMBERING,
+	numberVehicleMailsPerRecipient,
+	type VehicleMailNumbering
+} from './vehicleMailNumbering.ts';
 
 /** Die abzusendende Anzeige plus die von außen injizierten Seiteneffekte. */
 export interface SubmitVehicleReportsInput {
 	form: ReportFormData;
-	city: City;
 	mode: AppMode;
 	// Netzwerk-, Storage- und Zufallsquellen kommen von außen — analog zu buildHistoryEntry hält
 	// das die Funktion ohne Rendering und ohne Modul-Mocking testbar.
-	send: (body: FormData) => Promise<boolean>;
+	send: (body: FormData) => Promise<SendOutcome>;
 	saveHistoryEntry: (entry: HistoryEntry) => Promise<unknown>;
 	createId: () => string;
 	now: () => number;
-	/** Der Empfänger der Anzeigen, wie er im Historie-Eintrag stehen soll. */
-	recipientEmail: string;
+	/** Empfänger einer Stadt im Modus des Versands, wie er im Historie-Eintrag stehen soll. */
+	recipientEmailFor: (cityId: CityId) => string | null;
 	/** Frühere Meldungen zum Fahrzeug; ohne Funktion wird nichts erwähnt. */
 	findPreviousReports?: (licensePlate: string, country: string) => Promise<PreviousReport[]>;
 }
@@ -36,13 +46,13 @@ const FALLBACK_EMAIL_SUBJECT = 'Anzeige versendet';
 const FALLBACK_EMAIL_BODY =
 	'Die Anzeige wurde versendet. Der Mailtext konnte lokal nicht rekonstruiert werden.';
 
-interface StoredEmailInput {
-	city: City;
+/** Wie die Bausteine der E-Mail, nur mit dem ganzen Formular statt Profil und Fahrzeuganzahl. */
+interface StoredEmailInput extends Omit<
+	BuildEmailTemplateInputOptions,
+	'profile' | 'vehicleIndex' | 'vehicleTotal' | 'previousReports'
+> {
 	form: ReportFormData;
-	vehicle: VehicleEntry;
-	incidentTypes: ReturnType<typeof resolveVehicleIncidentTypes>;
-	photoCount: number;
-	vehicleIndex: number;
+	numbering: VehicleMailNumbering;
 	previousReports: PreviousReport[];
 }
 
@@ -57,7 +67,7 @@ const buildStoredEmail = ({
 	vehicle,
 	incidentTypes,
 	photoCount,
-	vehicleIndex,
+	numbering,
 	previousReports
 }: StoredEmailInput): { subject: string; body: string } => {
 	try {
@@ -67,9 +77,10 @@ const buildStoredEmail = ({
 				vehicle,
 				incidentTypes,
 				photoCount,
-				vehicleIndex,
-				vehicleTotal: form.vehicles.length,
-				previousReports: sanitizePreviousReports(previousReports)
+				vehicleIndex: numbering.index,
+				vehicleTotal: numbering.total,
+				previousReports: sanitizePreviousReports(previousReports),
+				city
 			})
 		);
 	} catch (error) {
@@ -88,19 +99,40 @@ const buildStoredEmail = ({
 // der Schleife keine bereits versendete Anzeige verliert.
 export const submitVehicleReports = async ({
 	form,
-	city,
 	mode,
 	send,
 	saveHistoryEntry,
 	createId,
 	now,
-	recipientEmail,
+	recipientEmailFor,
 	findPreviousReports
 }: SubmitVehicleReportsInput): Promise<VehicleSendResult[]> => {
 	const photoById = new Map(form.photos.map((photo) => [photo.id, photo]));
 	const results: VehicleSendResult[] = [];
+	// Die Nummer in Betreff und Text zählt je Bußgeldstelle, so wie dort die Mails eintreffen.
+	const mailNumbering = numberVehicleMailsPerRecipient(form.vehicles, recipientEmailFor);
 
-	for (const [index, vehicle] of form.vehicles.entries()) {
+	for (const vehicle of form.vehicles) {
+		// Die Validierung lässt kein Fahrzeug ohne zuständige Stadt durch; falls doch, wird es nicht
+		// gesendet statt an eine falsche Bußgeldstelle.
+		const { city, email: recipientEmail } = resolveVehicleRecipient(vehicle, recipientEmailFor);
+		if (!city || !recipientEmail) {
+			const skipReason = city
+				? describeCitiesWithoutRecipient([city.label])
+				: 'Zur Tatort-PLZ gibt es keine zuständige Bußgeldstelle.';
+			console.error('Fahrzeug wird nicht gesendet', { vehicleId: vehicle.id, skipReason });
+			results.push({
+				vehicleId: vehicle.id,
+				licensePlate: normalizeLicensePlate(vehicle.licensePlate, vehicle.licensePlateCountry),
+				ok: false,
+				skipReason
+			});
+			continue;
+		}
+
+		// Hat einen Eintrag, sobald Stadt und Empfänger feststehen, also nach dem Überspringen oben.
+		const numbering = mailNumbering.get(vehicle.id) ?? SINGLE_VEHICLE_MAIL_NUMBERING;
+
 		const vehiclePhotos = vehicle.photoIds
 			.map((id) => photoById.get(id))
 			.filter((photo): photo is PhotoEntry => photo !== undefined);
@@ -116,14 +148,15 @@ export const submitVehicleReports = async ({
 					)
 				: [];
 
-		const ok = await send(
+		const outcome = await send(
 			buildSendFormData({
 				profile: form,
 				vehicle,
-				vehicleIndex: index + 1,
-				vehicleTotal: form.vehicles.length,
+				vehicleIndex: numbering.index,
+				vehicleTotal: numbering.total,
 				mode,
 				previousReports,
+				legalDeclarationConfirmed: form.legalDeclarationConfirmed,
 				photos: vehiclePhotos.map((photo, photoIndex) => ({
 					blob: photo.blob,
 					fileName: `beweisfoto-${photoIndex + 1}.jpg`
@@ -134,22 +167,23 @@ export const submitVehicleReports = async ({
 		results.push({
 			vehicleId: vehicle.id,
 			licensePlate: normalizeLicensePlate(vehicle.licensePlate, vehicle.licensePlateCountry),
-			ok
+			ok: outcome.ok,
+			...(outcome.ok || !outcome.blockedReason ? {} : { skipReason: outcome.blockedReason })
 		});
 
-		if (!ok) continue;
+		if (!outcome.ok) continue;
 
 		// Die E-Mail ist bereits raus: Ein Fehler beim Schreiben der Historie darf den Versand nicht
 		// als gescheitert erscheinen lassen, sonst verschickt ein erneuter Klick die Anzeige doppelt.
 		try {
-			const incidentTypes = resolveVehicleIncidentTypes(city, vehicle);
+			const incidentTypes = resolveVehicleIncidentTypes(vehicle);
 			const { subject, body } = buildStoredEmail({
 				city,
 				form,
 				vehicle,
 				incidentTypes,
 				photoCount: vehiclePhotos.length,
-				vehicleIndex: index + 1,
+				numbering,
 				previousReports
 			});
 			await saveHistoryEntry(
@@ -159,6 +193,7 @@ export const submitVehicleReports = async ({
 					firstName: form.firstName,
 					lastName: form.lastName,
 					vehicle,
+					cityId: city.id,
 					incidentTypes,
 					photos: vehiclePhotos,
 					sentEmail: { recipient: recipientEmail, mode, subject, body: withAttachmentSpacing(body) }

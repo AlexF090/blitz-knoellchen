@@ -1,25 +1,21 @@
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { CITIES } from './cities';
+import { INCIDENT_TYPES } from './cities';
 import { INCIDENT_TYPE_ICONS } from './incidentTypeIcons';
 
 const staticFile = (src: string) =>
 	fileURLToPath(new URL(`../../../static${src}`, import.meta.url));
 
 describe('INCIDENT_TYPE_ICONS', () => {
-	it('hat für jede Verstoßart jeder Stadt ein Icon', () => {
-		for (const city of Object.values(CITIES)) {
-			for (const type of city.incidentTypes) {
-				expect(INCIDENT_TYPE_ICONS[type.id], type.id).toBeDefined();
-			}
+	it('hat für jede auswählbare Verstoßart ein Icon', () => {
+		for (const type of INCIDENT_TYPES) {
+			expect(INCIDENT_TYPE_ICONS[type.id], type.id).toBeDefined();
 		}
 	});
 
 	it('enthält keine Icons für unbekannte Verstoßarten', () => {
-		const knownIds = new Set(
-			Object.values(CITIES).flatMap((city) => city.incidentTypes.map((type) => type.id))
-		);
+		const knownIds = new Set(INCIDENT_TYPES.map((type) => type.id));
 		for (const id of Object.keys(INCIDENT_TYPE_ICONS)) {
 			expect(knownIds.has(id), id).toBe(true);
 		}

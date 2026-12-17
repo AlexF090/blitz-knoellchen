@@ -6,6 +6,9 @@ export const BREVO_FAILURE_EMAIL = 'max+e2e-brevo-fail@example.com';
 
 const BREVO_MOCK_PORT = 4175;
 
+/** Sende-Endpunkt des Brevo-Mocks, auf den die App in E2E-Läufen per `BREVO_API_URL` zeigt. */
+export const BREVO_MOCK_SEND_URL = `http://localhost:${BREVO_MOCK_PORT}/v3/smtp/email`;
+
 // Alles, was die Seite selbst ausliefert (App-Origin unter Test), ist erlaubt — inkl. der
 // per page.route() in einzelnen Testdateien gezielt gemockten Endpunkte (/api/geocode*), die als
 // zuletzt registrierte Route ohnehin Vorrang vor diesem Catch-all haben. Alles andere (jeder

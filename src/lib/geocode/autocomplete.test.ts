@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { createGeoapifyAutocompleteProvider } from './autocomplete';
+import { createGeoapifyAutocompleteProvider, enclosingRectangle } from './autocomplete';
 
 const respondWith = (results: unknown) =>
 	vi.fn(async () => new Response(JSON.stringify({ results }))) as unknown as typeof fetch;
@@ -21,7 +21,7 @@ describe('createGeoapifyAutocompleteProvider', () => {
 		expect(fetchFn).not.toHaveBeenCalled();
 	});
 
-	it('fragt den EU-Endpunkt an und begrenzt die Suche per Rechteck auf Köln', async () => {
+	it('fragt den EU-Endpunkt an und begrenzt die Suche auf Köln, Bonn und Siegburg', async () => {
 		const fetchFn = respondWith([]);
 		const provider = createGeoapifyAutocompleteProvider('test-key', fetchFn);
 
@@ -30,7 +30,8 @@ describe('createGeoapifyAutocompleteProvider', () => {
 		const url = new URL(String(vi.mocked(fetchFn).mock.calls[0][0]));
 		expect(url.host).toBe('api-eu.geoapify.com');
 		expect(url.searchParams.get('text')).toBe('Domklo');
-		expect(url.searchParams.get('filter')).toMatch(/^rect:[\d.]+,[\d.]+,[\d.]+,[\d.]+$/);
+		// Westen von Köln, Süden von Bonn, Osten von Siegburg, Norden von Köln.
+		expect(url.searchParams.get('filter')).toBe('rect:6.7725,50.6327,7.3105,51.085');
 		expect(url.searchParams.get('lang')).toBe('de');
 		expect(url.searchParams.get('apiKey')).toBe('test-key');
 	});
@@ -133,5 +134,16 @@ describe('createGeoapifyAutocompleteProvider', () => {
 		const provider = createGeoapifyAutocompleteProvider('test-key', fetchFn);
 
 		await expect(provider.search('Domklo')).resolves.toEqual([]);
+	});
+});
+
+describe('enclosingRectangle', () => {
+	it('umschließt alle Rechtecke', () => {
+		expect(
+			enclosingRectangle([
+				{ west: 1, south: 10, east: 3, north: 12 },
+				{ west: 2, south: 8, east: 5, north: 11 }
+			])
+		).toEqual({ west: 1, south: 8, east: 5, north: 12 });
 	});
 });
