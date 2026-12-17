@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { CITIES } from './cities.ts';
 import {
+	describeHistoryCity,
 	findCityById,
 	findCityByPostcode,
 	findRequiredLegalDeclarations,
@@ -48,6 +49,16 @@ describe('findCityById', () => {
 	it('liefert für unbekannte ids und geerbte Objekt-Schlüssel null', () => {
 		expect(findCityById('muenchen')).toBeNull();
 		expect(findCityById('toString')).toBeNull();
+	});
+});
+
+describe('describeHistoryCity', () => {
+	it('nennt den Namen einer bekannten Stadt', () => {
+		expect(describeHistoryCity('bonn')).toBe('Bonn');
+	});
+
+	it('zeigt für eine unbekannte gespeicherte id festen Text statt der id', () => {
+		expect(describeHistoryCity('muenchen')).toBe('Unbekannte Bußgeldstelle');
 	});
 });
 

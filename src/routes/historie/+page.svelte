@@ -11,7 +11,7 @@
 	import PageHeader from '#lib/components/PageHeader.svelte';
 	import PhotoViewer, { type ViewerPhoto } from '#lib/components/PhotoViewer.svelte';
 	import { KNOWN_INCIDENT_TYPES } from '#lib/config/cities.ts';
-	import { findCityById } from '#lib/config/resolveCity.ts';
+	import { describeHistoryCity } from '#lib/config/resolveCity.ts';
 	import { estimateFees, sumFineEstimatesWithFees } from '#lib/fines/estimateFees.ts';
 	import { clearEntries, deleteEntry, listEntries, type HistoryEntry } from '#lib/history/db.ts';
 	import { estimateHistoryEntryFine } from '#lib/history/historyFine.ts';
@@ -248,7 +248,7 @@
 				<p class="text-lg text-ink-muted">{entry.locationAddress}</p>
 				{#if entry.incident}
 					<p class="text-base text-ink-muted">
-						Bußgeldstelle {findCityById(entry.incident.cityId)?.label ?? entry.incident.cityId}
+						Bußgeldstelle {describeHistoryCity(entry.incident.cityId)}
 					</p>
 				{/if}
 				{#if entry.licensePlate}

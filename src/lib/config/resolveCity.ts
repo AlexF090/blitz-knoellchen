@@ -18,6 +18,10 @@ export const findCityByPostcode = (postcode: string): City | null => {
 /** Liefert die Stadt per id, oder `null`, wenn es sie nicht gibt. */
 export const findCityById = (cityId: string): City | null => findOwnValue<City>(CITIES, cityId);
 
+/** Name der Bußgeldstelle für die Historie; eine unbekannte gespeicherte id zeigt festen Text statt der rohen id. */
+export const describeHistoryCity = (cityId: string): string =>
+	findCityById(cityId)?.label ?? 'Unbekannte Bußgeldstelle';
+
 /**
  * Bestimmt die Stadt, an deren Bußgeldstelle die Anzeige eines Fahrzeugs geht. Eine manuelle
  * Auswahl hat Vorrang vor der PLZ; eine unbekannte Auswahl ergibt `null` statt still auf die PLZ
