@@ -29,11 +29,13 @@ const baseInput: BuildSendFormDataInput = {
 		locationStreet: 'Domkloster',
 		locationHouseNumber: '4',
 		locationPostcode: '50667',
-		locationCity: 'Köln'
+		locationCity: 'Köln',
+		cityId: 'bonn'
 	},
 	vehicleIndex: 1,
 	vehicleTotal: 2,
 	mode: 'live',
+	legalDeclarationConfirmed: true,
 	photos: [{ blob: new Blob(['foto']), fileName: 'beweisfoto-1.jpg' }]
 };
 
@@ -57,6 +59,7 @@ describe('buildSendFormData / parseSendFormData round trip', () => {
 		expect(parsed.vehicleIndex).toBe(1);
 		expect(parsed.vehicleTotal).toBe(2);
 		expect(parsed.mode).toBe('live');
+		expect(parsed.legalDeclarationConfirmed).toBe(true);
 		expect(parsed.photoBlobs).toHaveLength(1);
 		expect(parsed.photoBlobs[0].name).toBe('beweisfoto-1.jpg');
 	});
@@ -143,4 +146,30 @@ describe('buildSendFormData / parseSendFormData round trip', () => {
 		body.set('previousReports', JSON.stringify([{ date: 'morgen', source: 'incident' }]));
 		expect(parseSendFormData(body).previousReports).toEqual([]);
 	});
+});
+
+describe('parseSendFormData: Stadt und Belehrung', () => {
+	it('lässt die Stadt ohne manuelle Auswahl offen', () => {
+		const parsed = parseSendFormData(
+			buildSendFormData({ ...baseInput, vehicle: { ...baseInput.vehicle, cityId: undefined } })
+		);
+		expect(parsed.vehicle.cityId).toBeUndefined();
+	});
+
+	it('überträgt eine fehlende Bestätigung als nicht erteilt', () => {
+		const parsed = parseSendFormData(
+			buildSendFormData({ ...baseInput, legalDeclarationConfirmed: false })
+		);
+		expect(parsed.legalDeclarationConfirmed).toBe(false);
+	});
+
+	it.each([null, '', 'yes', '1', 'TRUE'])(
+		'wertet den manipulierten Wert %j nicht als Bestätigung',
+		(value) => {
+			const formData = buildSendFormData(baseInput);
+			if (value === null) formData.delete('legalDeclarationConfirmed');
+			else formData.set('legalDeclarationConfirmed', value);
+			expect(parseSendFormData(formData).legalDeclarationConfirmed).toBe(false);
+		}
+	);
 });

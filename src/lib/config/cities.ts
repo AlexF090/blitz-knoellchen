@@ -85,6 +85,11 @@ export interface City {
 	autocompleteRectangle: GeoRectangle;
 	incidentTypes: IncidentType[];
 	buildEmailBody: (input: EmailTemplateInput) => { subject: string; body: string };
+	/**
+	 * Belehrung, die der Melder vor dem Absenden ausdrücklich bestätigt und die in der E-Mail
+	 * steht; fehlt bei Städten, die keine verlangen.
+	 */
+	legalDeclaration?: string;
 }
 
 // Regelsätze und TBNR: bundeseinheitlicher Tatbestandskatalog, geprüft über weg.li/charges
@@ -447,7 +452,11 @@ export const CITIES: Record<string, City> = {
 		postcodes: parsePostcodes('53721'),
 		autocompleteRectangle: { west: 7.1742, south: 50.7798, east: 7.3105, north: 50.828 },
 		incidentTypes: INCIDENT_TYPES,
-		buildEmailBody
+		buildEmailBody,
+		// Sinngemäß nach dem Formular „Fremdanzeige“ der Stadt Siegburg (Stand 2026-12-16), das eine
+		// Belehrung über die Kostenfolge und die Bestätigung der Angaben verlangt.
+		legalDeclaration:
+			'Ich wurde darüber belehrt, dass mir nach § 105 Abs. 1 OWiG in Verbindung mit § 469 StPO die Kosten des Verfahrens und die notwendigen Auslagen der Betroffenen auferlegt werden können, wenn ich vorsätzlich oder leichtfertig eine unwahre Anzeige erstatte. Ich bestätige ausdrücklich, dass meine Angaben wahr sind, und bin bereit, sie im Fall einer Hauptverhandlung als Zeugin oder Zeuge zu bestätigen.'
 	}
 };
 

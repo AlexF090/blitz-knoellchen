@@ -30,6 +30,8 @@ export interface BuildSendFormDataInput {
 	photos: { blob: Blob; fileName: string }[];
 	/** Frühere Meldungen, die der Melder in der E-Mail nennen will; leer = nicht erwähnen. */
 	previousReports?: PreviousReport[];
+	/** Ob der Melder die Belehrung der zuständigen Stadt bestätigt hat. */
+	legalDeclarationConfirmed: boolean;
 }
 
 /** Serialisiert die Anzeige eines Fahrzeugs als FormData für POST /api/send. */
@@ -43,7 +45,8 @@ export const buildSendFormData = ({
 	vehicleTotal,
 	mode,
 	photos,
-	previousReports = []
+	previousReports = [],
+	legalDeclarationConfirmed
 }: BuildSendFormDataInput): FormData => {
 	const body = new FormData();
 	body.set('firstName', profile.firstName);
@@ -61,6 +64,8 @@ export const buildSendFormData = ({
 	body.set('locationHouseNumber', vehicle.locationHouseNumber ?? '');
 	body.set('locationPostcode', vehicle.locationPostcode);
 	body.set('locationCity', vehicle.locationCity);
+	body.set('cityId', vehicle.cityId ?? '');
+	body.set('legalDeclarationConfirmed', String(legalDeclarationConfirmed));
 	body.set('vehicleIndex', String(vehicleIndex));
 	body.set('vehicleTotal', String(vehicleTotal));
 	body.set('licensePlate', vehicle.licensePlate);
@@ -88,6 +93,7 @@ export interface ParsedSendFormData {
 	mode: AppMode;
 	previousReports: PreviousReport[];
 	photoBlobs: File[];
+	legalDeclarationConfirmed: boolean;
 }
 
 // Nur Textwerte (keine Dateien), ohne Duplikate.
@@ -142,8 +148,11 @@ export const parseSendFormData = (formData: FormData): ParsedSendFormData => {
 			locationStreet: String(formData.get('locationStreet') ?? ''),
 			locationHouseNumber: String(formData.get('locationHouseNumber') ?? '') || undefined,
 			locationPostcode: String(formData.get('locationPostcode') ?? ''),
-			locationCity: String(formData.get('locationCity') ?? '')
+			locationCity: String(formData.get('locationCity') ?? ''),
+			cityId: String(formData.get('cityId') ?? '') || undefined
 		},
+		// Nur der exakte Wert gilt als Bestätigung; alles andere zählt als nicht erteilt.
+		legalDeclarationConfirmed: formData.get('legalDeclarationConfirmed') === 'true',
 		vehicleIndex: Number(formData.get('vehicleIndex') ?? '1'),
 		vehicleTotal: Number(formData.get('vehicleTotal') ?? '1'),
 		// Fällt bei fehlendem/ungültigem Wert bewusst auf 'demo' zurück — nie ungewollt live an die

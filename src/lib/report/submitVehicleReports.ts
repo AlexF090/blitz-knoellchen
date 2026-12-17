@@ -124,6 +124,7 @@ export const submitVehicleReports = async ({
 				vehicleTotal: form.vehicles.length,
 				mode,
 				previousReports,
+				legalDeclarationConfirmed: form.legalDeclarationConfirmed ?? false,
 				photos: vehiclePhotos.map((photo, photoIndex) => ({
 					blob: photo.blob,
 					fileName: `beweisfoto-${photoIndex + 1}.jpg`

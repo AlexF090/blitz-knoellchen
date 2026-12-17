@@ -1,3 +1,4 @@
+import { joinGermanList } from '#lib/format/joinGermanList.ts';
 import { CITIES, type City } from './cities.ts';
 
 /** Was die Stadt eines Fahrzeugs bestimmt: Tatort-PLZ und eine optionale manuelle Auswahl. */
@@ -27,3 +28,29 @@ export const resolveVehicleCity = ({
 	cityId
 }: CityResolutionFields): City | null =>
 	cityId ? findCityById(cityId) : findCityByPostcode(locationPostcode);
+
+/** Die Namen aller Städte als Aufzählung, z. B. „Köln, Bonn und Siegburg“. */
+export const SUPPORTED_CITY_NAMES = joinGermanList(Object.values(CITIES).map((city) => city.label));
+
+/** Eine Belehrung, die der Melder für mindestens ein Fahrzeug bestätigen muss. */
+export interface RequiredLegalDeclaration {
+	cityLabel: string;
+	text: string;
+}
+
+/**
+ * Sammelt die Belehrungen der Städte, an die die Fahrzeuge gehen, je Stadt einmal. Fahrzeuge
+ * ohne zuständige Stadt tragen nichts bei; sie scheitern ohnehin an der Validierung.
+ */
+export const findRequiredLegalDeclarations = (
+	vehicles: CityResolutionFields[]
+): RequiredLegalDeclaration[] => {
+	const declarations = new Map<string, RequiredLegalDeclaration>();
+	for (const vehicle of vehicles) {
+		const city = resolveVehicleCity(vehicle);
+		if (city?.legalDeclaration) {
+			declarations.set(city.id, { cityLabel: city.label, text: city.legalDeclaration });
+		}
+	}
+	return [...declarations.values()];
+};

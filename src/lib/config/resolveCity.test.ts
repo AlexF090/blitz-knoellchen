@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { CITIES } from './cities.ts';
-import { findCityById, findCityByPostcode, resolveVehicleCity } from './resolveCity.ts';
+import {
+	findCityById,
+	findCityByPostcode,
+	findRequiredLegalDeclarations,
+	resolveVehicleCity
+} from './resolveCity.ts';
 
 describe('findCityByPostcode', () => {
 	it.each([
@@ -90,5 +95,27 @@ describe('CITIES Zuständigkeitsgebiet', () => {
 			expect(rectangle.west, id).toBeLessThan(rectangle.east);
 			expect(rectangle.south, id).toBeLessThan(rectangle.north);
 		}
+	});
+});
+
+describe('findRequiredLegalDeclarations', () => {
+	it('verlangt für Köln und Bonn keine Belehrung', () => {
+		expect(
+			findRequiredLegalDeclarations([{ locationPostcode: '50667' }, { locationPostcode: '53111' }])
+		).toEqual([]);
+	});
+
+	it('nennt die Siegburger Belehrung je Stadt nur einmal', () => {
+		const declarations = findRequiredLegalDeclarations([
+			{ locationPostcode: '53721' },
+			{ locationPostcode: '50667', cityId: 'siegburg' }
+		]);
+		expect(declarations).toHaveLength(1);
+		expect(declarations[0].cityLabel).toBe('Siegburg');
+		expect(declarations[0].text).toContain('§ 469 StPO');
+	});
+
+	it('übergeht Fahrzeuge ohne zuständige Stadt', () => {
+		expect(findRequiredLegalDeclarations([{ locationPostcode: '50354' }])).toEqual([]);
 	});
 });

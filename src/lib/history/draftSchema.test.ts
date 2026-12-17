@@ -60,6 +60,16 @@ describe('parseStoredDraft', () => {
 		expect(parse('ja')).toBe(false);
 	});
 
+	it('behält eine bekannte Stadt-Auswahl und lässt unbekannte oder alte Werte weg', () => {
+		const parse = (cityId: unknown) =>
+			parseStoredDraft(makeDraft({ vehicles: [makeVehicle({ cityId })] }), NOW, MAX_AGE)
+				?.vehicles[0];
+		expect(parse('bonn')?.cityId).toBe('bonn');
+		for (const value of ['muenchen', 'toString', 42, undefined]) {
+			expect(parse(value), String(value)).not.toHaveProperty('cityId');
+		}
+	});
+
 	it('übernimmt bekannte ids und die Notiz, verwirft unbekannte und doppelte ids', () => {
 		const raw = makeDraft({
 			vehicles: [
