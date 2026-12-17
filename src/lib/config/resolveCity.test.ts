@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { CITIES } from './cities.ts';
 import {
+	describeCityOverrideMismatch,
 	findCityById,
 	findCityByPostcode,
 	findRequiredLegalDeclarations,
@@ -117,5 +118,25 @@ describe('findRequiredLegalDeclarations', () => {
 
 	it('übergeht Fahrzeuge ohne zuständige Stadt', () => {
 		expect(findRequiredLegalDeclarations([{ locationPostcode: '50354' }])).toEqual([]);
+	});
+});
+
+describe('describeCityOverrideMismatch', () => {
+	it('weist darauf hin, wenn die gewählte Stadt nicht zur PLZ passt', () => {
+		expect(describeCityOverrideMismatch({ locationPostcode: ' 53111 ', cityId: 'siegburg' })).toBe(
+			'Die PLZ 53111 gehört zu Bonn. Die Anzeige geht trotzdem an die Bußgeldstelle Siegburg.'
+		);
+	});
+
+	it('schweigt ohne Auswahl, bei passender Auswahl und bei PLZ außerhalb aller Städte', () => {
+		expect(describeCityOverrideMismatch({ locationPostcode: '53111' })).toBeNull();
+		expect(describeCityOverrideMismatch({ locationPostcode: '53111', cityId: 'bonn' })).toBeNull();
+		expect(describeCityOverrideMismatch({ locationPostcode: '50354', cityId: 'koeln' })).toBeNull();
+	});
+
+	it('schweigt bei unbekannter Auswahl, die meldet die Validierung', () => {
+		expect(
+			describeCityOverrideMismatch({ locationPostcode: '53111', cityId: 'berlin' })
+		).toBeNull();
 	});
 });

@@ -54,3 +54,16 @@ export const findRequiredLegalDeclarations = (
 	}
 	return [...declarations.values()];
 };
+
+/**
+ * Hinweis, wenn die manuell gewählte Bußgeldstelle nicht zur Stadt der Tatort-PLZ passt, sonst
+ * `null`. Er blockiert nicht: Am Stadtrand gehört eine Straße mitunter zu einer anderen Stadt als
+ * ihre PLZ. Ohne erkannte Stadt der PLZ ist die Auswahl gerade der vorgesehene Weg, also kein Hinweis.
+ */
+export const describeCityOverrideMismatch = (vehicle: CityResolutionFields): string | null => {
+	if (!vehicle.cityId) return null;
+	const chosenCity = findCityById(vehicle.cityId);
+	const postcodeCity = findCityByPostcode(vehicle.locationPostcode);
+	if (!chosenCity || !postcodeCity || chosenCity.id === postcodeCity.id) return null;
+	return `Die PLZ ${vehicle.locationPostcode.trim()} gehört zu ${postcodeCity.label}. Die Anzeige geht trotzdem an die Bußgeldstelle ${chosenCity.label}.`;
+};

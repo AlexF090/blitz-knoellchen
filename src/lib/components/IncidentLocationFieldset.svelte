@@ -4,10 +4,12 @@
 	 * Adresse des Verstoßes. Vollständig ausgefüllt startet er zugeklappt als Kompaktzeile; stammen
 	 * Zeitpunkt und Adresse aus dem Foto, steht dort „aus Foto“.
 	 */
-	import { Camera } from '@lucide/svelte';
+	import { Camera, ChevronDown } from '@lucide/svelte';
+	import { CITIES } from '#lib/config/cities.ts';
+	import { describeCityOverrideMismatch, findCityByPostcode } from '#lib/config/resolveCity.ts';
 	import { applyAddressSuggestion } from '#lib/geocode/applyAddressSuggestion.ts';
 	import { triggerHaptic } from '#lib/haptics/vibrate.ts';
-	import { fieldErrorBase } from '#lib/ui/inputStyles.ts';
+	import { fieldErrorBase, inputStatus, selectBase } from '#lib/ui/inputStyles.ts';
 	import type { PhotoEntry, VehicleEntry, VehicleErrors } from '#lib/validation/formSchema.ts';
 	import { decideLocationAutoCollapse, deriveLocationOrigin } from '#lib/report/locationOrigin.ts';
 	import { resolveShownError } from '#lib/validation/fieldStatus.ts';
@@ -16,6 +18,7 @@
 	import { buildLocationSummary } from '#lib/report/vehicleSummary.ts';
 	import AddressAutocomplete from './AddressAutocomplete.svelte';
 	import CollapsibleFieldset from './CollapsibleFieldset.svelte';
+	import FieldStatusIcon from './FieldStatusIcon.svelte';
 	import FormField from './FormField.svelte';
 	import SegmentedControl from './SegmentedControl.svelte';
 
@@ -50,7 +53,8 @@
 		'endTime',
 		'locationStreet',
 		'locationPostcode',
-		'locationCity'
+		'locationCity',
+		'cityId'
 	] as const;
 
 	const isLocationComplete = $derived(LOCATION_ERROR_FIELDS.every((field) => !liveErrors[field]));
@@ -88,6 +92,23 @@
 	});
 
 	const locationSummary = $derived(buildLocationSummary(vehicle));
+
+	const postcodeCity = $derived(findCityByPostcode(vehicle.locationPostcode));
+	const cityOverrideMismatch = $derived(describeCityOverrideMismatch(vehicle));
+
+	// Fehler und Hinweis können gleichzeitig stehen; der Screenreader liest beide vor.
+	const describeCitySelect = (shownError: string | undefined) =>
+		[
+			shownError ? `cityId-${vehicle.id}-error` : '',
+			cityOverrideMismatch ? `cityId-${vehicle.id}-hint` : ''
+		]
+			.filter(Boolean)
+			.join(' ') || undefined;
+
+	/** Leere Auswahl heißt „automatisch“: Dann gilt die Stadt der PLZ, und `cityId` fehlt. */
+	const selectCity = (cityId: string) => {
+		vehicle.cityId = cityId === '' ? undefined : cityId;
+	};
 
 	/** Schaltet zwischen Zeitraum (Parkverstoß) und Einzelzeitpunkt (Halteverstoß) um. */
 	const selectTimeMode = (mode: VehicleEntry['timeMode']) => {
@@ -232,6 +253,54 @@
 			/>
 		</div>
 	</div>
+	<FormField
+		id="cityId-{vehicle.id}"
+		label="Bußgeldstelle"
+		error={errors?.cityId}
+		liveError={liveErrors.cityId}
+		liveValidation
+		value={vehicle.cityId ?? ''}
+		wrapperClass="mt-2 min-w-0"
+	>
+		{#snippet control(context)}
+			<div class="relative">
+				<select
+					id="cityId-{vehicle.id}"
+					name="cityId-{vehicle.id}"
+					value={vehicle.cityId ?? ''}
+					aria-invalid={Boolean(context.shownError)}
+					aria-describedby={describeCitySelect(context.shownError)}
+					onfocus={context.onfocus}
+					onblur={context.onblur}
+					onchange={(event) => {
+						selectCity(event.currentTarget.value);
+						context.commit();
+					}}
+					class="{selectBase} {inputStatus[context.status]}"
+				>
+					<option value="">
+						{postcodeCity ? `Automatisch: ${postcodeCity.label}` : 'Automatisch (aus der PLZ)'}
+					</option>
+					{#each Object.values(CITIES) as city (city.id)}
+						<option value={city.id}>{city.label}</option>
+					{/each}
+				</select>
+				<FieldStatusIcon visible={context.status === 'valid'} position="beforeChevron" />
+				<span
+					class="pointer-events-none absolute top-1 right-3 bottom-0 flex items-center text-ink-muted"
+				>
+					<ChevronDown class="size-5" aria-hidden="true" />
+				</span>
+			</div>
+		{/snippet}
+	</FormField>
+	{#if cityOverrideMismatch}<p
+			id="cityId-{vehicle.id}-hint"
+			role="status"
+			class="mt-1.5 text-base font-medium text-warning-fg"
+		>
+			{cityOverrideMismatch}
+		</p>{/if}
 
 	{#snippet summary()}
 		<div class="flex items-start gap-3">

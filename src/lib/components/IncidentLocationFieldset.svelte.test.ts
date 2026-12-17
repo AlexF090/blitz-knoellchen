@@ -420,4 +420,78 @@ describe('IncidentLocationFieldset Gültig-Zustand', () => {
 		await vi.waitFor(() => expect(hasCheck('endTime-v-live-4')).toBe(false));
 		expect(document.getElementById('endTime-v-live-4-error')).toBeNull();
 	});
+
+	describe('Bußgeldstelle', () => {
+		const citySelect = () => page.getByRole('combobox', { name: 'Bußgeldstelle' });
+
+		it('nennt die Stadt der PLZ als automatische Auswahl und folgt der PLZ', async () => {
+			const vehicle = makeVehicle('v-city-1', { locationPostcode: '53111' });
+			await render(IncidentLocationFieldset, { vehicle });
+
+			await expect.element(citySelect()).toHaveValue('');
+			await expect
+				.element(citySelect().getByRole('option', { name: 'Automatisch: Bonn' }))
+				.toBeInTheDocument();
+
+			await userEvent.fill(page.getByLabelText('PLZ'), '53721');
+			await expect
+				.element(citySelect().getByRole('option', { name: 'Automatisch: Siegburg' }))
+				.toBeInTheDocument();
+		});
+
+		it('bietet ohne erkannte Stadt die Automatik ohne Stadtnamen an', async () => {
+			await render(IncidentLocationFieldset, {
+				vehicle: makeVehicle('v-city-2', { locationPostcode: '50354' })
+			});
+
+			await expect
+				.element(citySelect().getByRole('option', { name: 'Automatisch (aus der PLZ)' }))
+				.toBeInTheDocument();
+		});
+
+		it('speichert eine manuelle Auswahl und nimmt sie mit „Automatisch“ zurück', async () => {
+			const vehicle = makeVehicle('v-city-3', { locationPostcode: '50354' });
+			await render(IncidentLocationFieldset, { vehicle });
+
+			await userEvent.selectOptions(citySelect(), 'koeln');
+			expect(vehicle.cityId).toBe('koeln');
+
+			await userEvent.selectOptions(citySelect(), '');
+			expect(vehicle.cityId).toBeUndefined();
+		});
+
+		it('weist auf eine Auswahl hin, die nicht zur PLZ passt, und verknüpft den Hinweis', async () => {
+			const vehicle = makeVehicle('v-city-4', { locationPostcode: '53111' });
+			await render(IncidentLocationFieldset, { vehicle });
+			const hint = page.getByText('Die PLZ 53111 gehört zu Bonn.');
+
+			await expect.element(hint).not.toBeInTheDocument();
+			await userEvent.selectOptions(citySelect(), 'siegburg');
+
+			await expect.element(hint).toMatchTextContent('Bußgeldstelle Siegburg');
+			await expect
+				.element(citySelect())
+				.toHaveAttribute('aria-describedby', 'cityId-v-city-4-hint');
+
+			await userEvent.selectOptions(citySelect(), 'bonn');
+			await expect.element(hint).not.toBeInTheDocument();
+			await expect.element(citySelect()).not.toHaveAttribute('aria-describedby');
+		});
+
+		it('meldet eine unbekannte Bußgeldstelle nach dem Absende-Versuch', async () => {
+			const vehicle = makeVehicle('v-city-5', { locationPostcode: '53111', cityId: 'berlin' });
+			await render(IncidentLocationFieldset, {
+				vehicle,
+				errors: validateVehicleFields(vehicle)
+			});
+
+			await expect
+				.element(page.getByText('Diese Bußgeldstelle gibt es nicht.'))
+				.toBeInTheDocument();
+			await expect.element(citySelect()).toHaveAttribute('aria-invalid', 'true');
+			await expect
+				.element(citySelect())
+				.toHaveAttribute('aria-describedby', 'cityId-v-city-5-error');
+		});
+	});
 });
