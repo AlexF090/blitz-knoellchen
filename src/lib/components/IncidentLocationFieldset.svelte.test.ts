@@ -495,6 +495,21 @@ describe('IncidentLocationFieldset Gültig-Zustand', () => {
 				.toHaveAttribute('aria-describedby', 'cityId-v-city-6-switched');
 		});
 
+		it('zeigt den Hinweis auf den Wechsel auch im zugeklappten Tatort-Block', async () => {
+			const vehicle = makeVehicle('v-city-9', { locationPostcode: '53111', cityId: 'koeln' });
+			await render(IncidentLocationFieldset, { vehicle });
+			await userEvent.fill(page.getByLabelText('PLZ'), '53721');
+
+			await userEvent.click(page.getByRole('button', { name: /^Tatort/ }));
+
+			await expect
+				.element(page.getByRole('button', { name: /^Tatort/ }))
+				.toHaveAttribute('aria-expanded', 'false');
+			await expect
+				.element(page.getByText('Bußgeldstelle wegen der PLZ auf Siegburg gewechselt.'))
+				.toBeInTheDocument();
+		});
+
 		it('lässt die manuelle Wahl bei unvollständiger oder passender PLZ stehen', async () => {
 			const vehicle = makeVehicle('v-city-7', { locationPostcode: '53111', cityId: 'bonn' });
 			await render(IncidentLocationFieldset, { vehicle });

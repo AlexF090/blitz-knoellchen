@@ -17,6 +17,38 @@ export const describeCitySwitchForPostcode = ({
 	return `Bußgeldstelle wegen der PLZ auf ${postcodeCity.label} gewechselt.`;
 };
 
+/** Zustand der Bußgeldstellen-Wahl eines Fahrzeugs, den eine PLZ-Änderung fortschreibt. */
+export interface PostcodeChangeOutcome {
+	/** Die PLZ, gegen die die nächste Änderung geprüft wird. */
+	postcode: string;
+	/** Die Bußgeldstelle nach der Änderung; `undefined` heißt „automatisch“. */
+	cityId: string | undefined;
+	/** Der Hinweis auf einen Wechsel; `null`, wenn keiner (mehr) gilt. */
+	notice: string | null;
+}
+
+/**
+ * Schreibt die Bußgeldstellen-Wahl nach einer PLZ-Änderung fort. Bleibt die PLZ gleich, ändert
+ * sich nichts, auch ein stehender Hinweis bleibt: Er endet erst mit der nächsten PLZ-Änderung
+ * oder wenn der Melder die Bußgeldstelle selbst wählt. Eine neue PLZ ersetzt den Hinweis; löst
+ * sie einen Wechsel aus, fällt die Wahl auf „automatisch“.
+ */
+export const applyPostcodeChange = (
+	vehicle: CityResolutionFields,
+	previousPostcode: string,
+	currentNotice: string | null
+): PostcodeChangeOutcome => {
+	if (vehicle.locationPostcode === previousPostcode) {
+		return { postcode: previousPostcode, cityId: vehicle.cityId, notice: currentNotice };
+	}
+	const notice = describeCitySwitchForPostcode(vehicle);
+	return {
+		postcode: vehicle.locationPostcode,
+		cityId: notice ? undefined : vehicle.cityId,
+		notice
+	};
+};
+
 /** Welche Meldungen das Auswahlfeld „Bußgeldstelle“ gerade zeigt. */
 export interface CitySelectMessages {
 	hasError: boolean;

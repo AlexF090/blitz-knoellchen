@@ -4,9 +4,10 @@
 	 * Adresse des Verstoßes. Vollständig ausgefüllt startet er zugeklappt als Kompaktzeile; stammen
 	 * Zeitpunkt und Adresse aus dem Foto, steht dort „aus Foto“.
 	 */
+	import { untrack } from 'svelte';
 	import { Camera, ChevronDown } from '@lucide/svelte';
 	import { CITIES } from '#lib/config/cities.ts';
-	import { describeCitySelect, describeCitySwitchForPostcode } from '#lib/config/citySelection.ts';
+	import { applyPostcodeChange, describeCitySelect } from '#lib/config/citySelection.ts';
 	import { describeCityOverrideMismatch, findCityByPostcode } from '#lib/config/resolveCity.ts';
 	import { applyAddressSuggestion } from '#lib/geocode/applyAddressSuggestion.ts';
 	import { triggerHaptic } from '#lib/haptics/vibrate.ts';
@@ -97,19 +98,22 @@
 	const postcodeCity = $derived(findCityByPostcode(vehicle.locationPostcode));
 	const cityOverrideMismatch = $derived(describeCityOverrideMismatch(vehicle));
 
-	// Hinweis auf den Wechsel zur Stadt der PLZ; er bleibt stehen, bis der Melder die Auswahl selbst
-	// ändert oder eine weitere PLZ-Änderung keinen Wechsel mehr auslöst.
+	// Hinweis auf den Wechsel zur Stadt der PLZ. Er endet mit der nächsten PLZ-Änderung oder wenn
+	// der Melder die Bußgeldstelle selbst wählt (`applyPostcodeChange`, `selectCity`).
 	let citySwitchNotice = $state<string | null>(null);
 	let previousPostcode = vehicle.locationPostcode;
 
 	// Die PLZ ändert sich per Eingabe, Adressvorschlag oder Foto-Standort; ein Effekt am Wert deckt
-	// alle Wege ab. Eine manuelle Wahl, die nicht zur neuen PLZ passt, gilt als überholt.
+	// alle Wege ab. Die Regeln stehen in `applyPostcodeChange`.
 	$effect(() => {
-		const postcode = vehicle.locationPostcode;
-		if (postcode === previousPostcode) return;
-		previousPostcode = postcode;
-		citySwitchNotice = describeCitySwitchForPostcode(vehicle);
-		if (citySwitchNotice) vehicle.cityId = undefined;
+		const outcome = applyPostcodeChange(
+			vehicle,
+			previousPostcode,
+			untrack(() => citySwitchNotice)
+		);
+		previousPostcode = outcome.postcode;
+		citySwitchNotice = outcome.notice;
+		if (vehicle.cityId !== outcome.cityId) vehicle.cityId = outcome.cityId;
 	});
 
 	/** Leere Auswahl heißt „automatisch“: Dann gilt die Stadt der PLZ, und `cityId` fehlt. */
@@ -127,6 +131,16 @@
 		triggerHaptic('selection');
 	};
 </script>
+
+{#snippet citySwitchNoticeText()}
+	{#if citySwitchNotice}<p
+			id="cityId-{vehicle.id}-switched"
+			role="status"
+			class="mt-1.5 text-base font-medium text-warning-fg"
+		>
+			{citySwitchNotice}
+		</p>{/if}
+{/snippet}
 
 <CollapsibleFieldset
 	id="location-{vehicle.id}"
@@ -313,15 +327,11 @@
 		>
 			{cityOverrideMismatch}
 		</p>{/if}
-	{#if citySwitchNotice}<p
-			id="cityId-{vehicle.id}-switched"
-			role="status"
-			class="mt-1.5 text-base font-medium text-warning-fg"
-		>
-			{citySwitchNotice}
-		</p>{/if}
+	{@render citySwitchNoticeText()}
 
 	{#snippet summary()}
+		<!-- Der Block klappt nach der Foto-Übernahme von selbst zu; der Hinweis bliebe sonst unsichtbar. -->
+		{@render citySwitchNoticeText()}
 		<div class="flex items-start gap-3">
 			<dl class="min-w-0 flex-1">
 				<dt class="sr-only">{locationSummary.address.label}</dt>

@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { describeCitySelect, describeCitySwitchForPostcode } from './citySelection';
+import {
+	applyPostcodeChange,
+	describeCitySelect,
+	describeCitySwitchForPostcode
+} from './citySelection';
 
 describe('describeCitySwitchForPostcode', () => {
 	it('meldet den Wechsel, wenn die PLZ in einer anderen Stadt als die manuelle Wahl liegt', () => {
@@ -50,5 +54,38 @@ describe('describeCitySelect', () => {
 		expect(
 			describeCitySelect('v1', { hasError: false, hasMismatchHint: false, hasSwitchNotice: true })
 		).toBe('cityId-v1-switched');
+	});
+});
+
+describe('applyPostcodeChange', () => {
+	const notice = 'Bußgeldstelle wegen der PLZ auf Siegburg gewechselt.';
+
+	it('ändert nichts, solange die PLZ gleich bleibt, und behält den Hinweis', () => {
+		expect(
+			applyPostcodeChange({ locationPostcode: '53721', cityId: 'siegburg' }, '53721', notice)
+		).toEqual({ postcode: '53721', cityId: 'siegburg', notice });
+	});
+
+	it('verwirft die Wahl und meldet den Wechsel, wenn die neue PLZ zu einer anderen Stadt gehört', () => {
+		expect(
+			applyPostcodeChange({ locationPostcode: '53721', cityId: 'koeln' }, '53111', null)
+		).toEqual({ postcode: '53721', cityId: undefined, notice });
+	});
+
+	it('behält die Wahl bei passender oder unvollständiger PLZ und nimmt einen alten Hinweis zurück', () => {
+		expect(
+			applyPostcodeChange({ locationPostcode: '53113', cityId: 'bonn' }, '53111', notice)
+		).toEqual({ postcode: '53113', cityId: 'bonn', notice: null });
+		expect(
+			applyPostcodeChange({ locationPostcode: '537', cityId: 'bonn' }, '5372', notice)
+		).toEqual({ postcode: '537', cityId: 'bonn', notice: null });
+	});
+
+	it('meldet nichts ohne manuelle Wahl', () => {
+		expect(applyPostcodeChange({ locationPostcode: '53721' }, '53111', null)).toEqual({
+			postcode: '53721',
+			cityId: undefined,
+			notice: null
+		});
 	});
 });
