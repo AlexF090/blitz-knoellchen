@@ -130,6 +130,14 @@ describe('findPendingResumeNotices', () => {
 		expect(findPendingResumeNotices(notices, reordered)).toEqual(notices);
 	});
 
+	it('behält den Verstoßart-Hinweis, wenn der Melder nur eine Verstoßart abwählt', () => {
+		const { vehicles, notices } = resumed([
+			vehicle({ incidentTypeIds: ['halteverbot', 'kreuzung'] })
+		]);
+		const deselected = [{ ...vehicles[0], incidentTypeIds: [] }];
+		expect(findPendingResumeNotices(notices, deselected)).toEqual(notices);
+	});
+
 	it('entfernt den Bußgeldstellen-Hinweis, sobald eine Bußgeldstelle gewählt ist', () => {
 		const { vehicles, notices } = resumed([vehicle({ cityId: 'mars' })]);
 		expect(findPendingResumeNotices(notices, [{ ...vehicles[0], cityId: 'bonn' }])).toEqual([]);

@@ -84,12 +84,9 @@ export const prepareVehiclesForResume = (vehicles: VehicleEntry[]): ResumedVehic
 	return { vehicles: preparedVehicles, notices };
 };
 
-const hasSameIds = (first: string[], second: string[]) =>
-	first.length === second.length && first.every((id) => second.includes(id));
-
 /**
  * Liefert die Hinweise, die noch gelten: Ein Hinweis entfällt, sobald der Melder die betroffene
- * Angabe neu gesetzt hat (andere Verstoßarten gewählt, Bußgeldstelle ausgewählt) oder das
+ * Angabe neu gesetzt hat (eine Verstoßart gewählt, die nicht zum Rest des Entwurfs gehörte, Bußgeldstelle ausgewählt) oder das
  * Fahrzeug entfernt wurde. Der Aufrufer ersetzt seine Liste durch das Ergebnis, damit ein einmal
  * erledigter Hinweis erledigt bleibt, auch wenn die Angabe später wieder den alten Stand hat.
  */
@@ -101,7 +98,8 @@ export const findPendingResumeNotices = (
 		const vehicle = vehicles.find((candidate) => candidate.id === notice.vehicleId);
 		if (!vehicle) return false;
 		if (notice.field === 'cityId') return vehicle.cityId === undefined;
-		return hasSameIds(vehicle.incidentTypeIds, notice.remainingIds);
+		// Abwählen allein erledigt den Hinweis nicht: Erst eine Verstoßart außerhalb des Rests gilt als neue Wahl.
+		return vehicle.incidentTypeIds.every((id) => notice.remainingIds.includes(id));
 	});
 
 /**
