@@ -23,9 +23,10 @@
 		total: number;
 		/** Alle Fotos der Anzeige — daraus werden die diesem Fahrzeug zugeordneten gefiltert. */
 		pool: PhotoEntry[];
-		city: City;
+		/** Zuständige Stadt; `null` außerhalb aller Städte, dann gibt es keine Vorschau. */
+		city: City | null;
 		profile: ProfileFields;
-		recipientEmail: string;
+		recipientEmail: string | null;
 		/** Frühere Meldungen zum Fahrzeug; die E-Mail nennt sie nur mit Opt-in des Melders. */
 		previousReports?: PreviousReport[];
 		/**
@@ -58,7 +59,7 @@
 	let viewerOrigin = $state<HTMLElement | null>(null);
 
 	const email = $derived.by(() => {
-		if (missingFieldMessages.length > 0) return null;
+		if (missingFieldMessages.length > 0 || !city) return null;
 		return city.buildEmailBody(
 			buildEmailTemplateInput({
 				profile,

@@ -24,8 +24,7 @@ describe('+page.svelte (Startseite)', () => {
 		const { default: HomePage } = await import('./+page.svelte');
 		await render(HomePage, {
 			data: {
-				demoRecipientEmail: 'demo@example.com',
-				liveRecipientEmail: 'live@example.com',
+				recipientEmails: { koeln: { demo: 'demo@example.com', live: 'live@example.com' } },
 				senderEmail: 'absender@example.com'
 			},
 			params: {},

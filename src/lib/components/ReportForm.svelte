@@ -7,7 +7,9 @@
 	import { appMode } from '#lib/appMode.svelte.ts';
 	import { estimateFees, sumFineEstimatesWithFees } from '#lib/fines/estimateFees.ts';
 	import { estimateVehicleFine } from '#lib/fines/estimateVehicleFine.ts';
-	import { CITIES } from '#lib/config/cities.ts';
+	import { INCIDENT_TYPES } from '#lib/config/cities.ts';
+	import { findRecipientEmail, type RecipientEmails } from '#lib/config/recipientEmails.ts';
+	import { listReportRecipients } from '#lib/report/reportRecipients.ts';
 	import { appendCoordinatesNote } from '#lib/geocode/appendCoordinatesNote.ts';
 	import { applyAddressSuggestion } from '#lib/geocode/applyAddressSuggestion.ts';
 	import { fetchAddress } from '#lib/geocode/client.ts';
@@ -82,25 +84,23 @@
 	import VehicleOverview from './VehicleOverview.svelte';
 
 	interface Props {
-		demoRecipientEmail: string;
-		liveRecipientEmail: string;
+		/** Empfänger je Stadt und Modus; jedes Fahrzeug geht an die Stadt seines Tatorts. */
+		recipientEmails: RecipientEmails;
 		senderEmail: string;
 	}
 
-	let { demoRecipientEmail, liveRecipientEmail, senderEmail }: Props = $props();
+	let { recipientEmails, senderEmail }: Props = $props();
 
-	const recipientEmail = $derived(
-		appMode.current === 'live' ? liveRecipientEmail : demoRecipientEmail
-	);
-
-	const city = CITIES.koeln;
+	/** Empfänger einer Stadt im aktuellen Modus; liest den Modus reaktiv mit. */
+	const recipientEmailFor = (cityId: string) =>
+		findRecipientEmail(recipientEmails, cityId, appMode.current);
 
 	const profileStore = createProfileStore();
 
 	let form = $state<ReportFormData>(createEmptyForm());
 	// Jedes Fahrzeug ist eine eigene Anzeige: Hier werden die Schätzungen addiert.
 	const vehicleFineEstimates = $derived(
-		form.vehicles.map((vehicle) => estimateFees(estimateVehicleFine(vehicle, city.incidentTypes)))
+		form.vehicles.map((vehicle) => estimateFees(estimateVehicleFine(vehicle, INCIDENT_TYPES)))
 	);
 	const vehicleIds = $derived(form.vehicles.map((vehicle) => vehicle.id));
 	let errors = $state<FormErrors>({});
@@ -782,13 +782,12 @@
 
 			const results = await submitVehicleReports({
 				form,
-				city,
 				mode: appMode.current,
 				send: sendVehicleReport,
 				saveHistoryEntry: addEntry,
 				createId: () => crypto.randomUUID(),
 				now: Date.now,
-				recipientEmail,
+				recipientEmailFor,
 				// Die beim Öffnen geladene Historie: Meldungen dieses Versands zählen nicht mit.
 				findPreviousReports: (plate, country) =>
 					previousReportFinder.find(historyEntries, plate, country)
@@ -929,7 +928,7 @@
 					errors={errors.vehicles?.[index]}
 					checked={checkedVehicleIds?.has(vehicle.id) ?? false}
 					pool={form.photos}
-					incidentTypes={city.incidentTypes}
+					incidentTypes={INCIDENT_TYPES}
 					maxPhotos={MAX_PHOTOS_PER_VEHICLE}
 					geocodeWarning={vehicleGeocodeWarnings[vehicle.id]}
 					profile={{
@@ -941,8 +940,7 @@
 						email: form.email,
 						phone: form.phone
 					}}
-					{city}
-					{recipientEmail}
+					{recipientEmailFor}
 					{historyEntries}
 					{previousReportFinder}
 					bind:open={
@@ -1124,8 +1122,8 @@
 <SubmitConfirmDialog
 	bind:dialog={submitConfirmDialog}
 	vehicles={form.vehicles}
-	incidentTypes={city.incidentTypes}
-	{recipientEmail}
+	incidentTypes={INCIDENT_TYPES}
+	recipients={listReportRecipients(form.vehicles, recipientEmailFor)}
 	mode={appMode.current}
 	onConfirm={sendReports}
 />

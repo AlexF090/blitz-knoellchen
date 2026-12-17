@@ -100,8 +100,7 @@ const baseProps = () => ({
 	incidentTypes: city.incidentTypes,
 	maxPhotos: 3,
 	profile,
-	city,
-	recipientEmail: 'buergeramt@koeln.de',
+	recipientEmailFor: (cityId: string) => `buergeramt@${cityId}.example.org`,
 	onRemove: vi.fn()
 });
 
@@ -703,6 +702,30 @@ describe('VehicleBlock', () => {
 
 		await expect.element(page.getByText(expected.subject)).toBeInTheDocument();
 		await expect.element(page.getByRole('dialog')).toContainHTML(expected.body.split('\n')[0]);
+	});
+
+	it('zeigt in der Vorschau den Empfänger der Stadt des Tatorts', async () => {
+		const vehicle = $state(
+			makeCompleteVehicle({ locationPostcode: '53721', locationCity: 'Siegburg' })
+		);
+		await render(VehicleBlock, { ...baseProps(), vehicle });
+
+		await userEvent.click(page.getByRole('button', { name: 'Vorschau' }));
+
+		const dialog = page.getByRole('dialog');
+		await expect.element(dialog.getByText('buergeramt@siegburg.example.org')).toBeInTheDocument();
+		await expect.element(dialog).toMatchTextContent('§ 105 Abs. 1 OWiG');
+	});
+
+	it('richtet die Vorschau nach einer manuell gewählten Bußgeldstelle', async () => {
+		const vehicle = $state(makeCompleteVehicle({ cityId: 'bonn' }));
+		await render(VehicleBlock, { ...baseProps(), vehicle });
+
+		await userEvent.click(page.getByRole('button', { name: 'Vorschau' }));
+
+		const dialog = page.getByRole('dialog');
+		await expect.element(dialog.getByText('buergeramt@bonn.example.org')).toBeInTheDocument();
+		await expect.element(dialog).not.toMatchTextContent('§ 105 Abs. 1 OWiG');
 	});
 
 	it('sperrt die Vorschau fokussierbar und verweist auf die fehlenden Angaben, solange Pflichtfelder fehlen', async () => {

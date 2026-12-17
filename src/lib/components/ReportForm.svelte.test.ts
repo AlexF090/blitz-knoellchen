@@ -75,8 +75,11 @@ const mockedCreatePhotoEntry = vi.mocked(createPhotoEntry);
 const mockedFetchAddressSuggestions = vi.mocked(fetchAddressSuggestions);
 
 const defaultProps = {
-	demoRecipientEmail: 'demo@buergeramt-koeln.de',
-	liveRecipientEmail: 'live@buergeramt-koeln.de',
+	recipientEmails: {
+		koeln: { demo: 'demo@buergeramt-koeln.de', live: 'live@buergeramt-koeln.de' },
+		bonn: { demo: 'demo@buergeramt-koeln.de', live: 'live@stadt-bonn.example.org' },
+		siegburg: { demo: 'demo@buergeramt-koeln.de', live: 'live@stadt-siegburg.example.org' }
+	},
 	senderEmail: 'noreply@blitz-knoellchen.de'
 };
 
@@ -607,6 +610,73 @@ describe('ReportForm', () => {
 			.element(page.getByRole('dialog', { name: 'Anzeige erfolgreich versendet' }))
 			.toBeInTheDocument();
 		expect(mockedSendVehicleReport).toHaveBeenCalledTimes(1);
+	});
+
+	describe('Empfänger im Bestätigungsdialog', () => {
+		afterEach(() => {
+			appMode.reset();
+		});
+
+		const openConfirmDialog = async (vehicles: VehicleEntry[]) => {
+			setDefaultMocks();
+			mockedGetProfile.mockResolvedValue(validProfile);
+			mockDraft({ vehicles, photos: [makePhoto('photo-1'), makePhoto('photo-2')] });
+			await renderForm();
+			await resumeDraft();
+			await expect.element(page.getByLabelText('Kennzeichen').first()).toHaveValue('K-AA1111');
+			await userEvent.click(page.getByRole('button', { name: 'Absenden' }));
+			return page.getByRole('dialog', { name: /absenden\?/ });
+		};
+
+		it('nennt im Live-Modus die Bußgeldstelle der Stadt des Tatorts', async () => {
+			appMode.set('live');
+			const confirmDialog = await openConfirmDialog([makeVehicle({ id: 'veh-1' })]);
+
+			await expect
+				.element(confirmDialog)
+				.toMatchTextContent('Geht an die Bußgeldstelle Köln: live@buergeramt-koeln.de');
+		});
+
+		it('listet bei Tatorten in verschiedenen Städten jede Bußgeldstelle auf', async () => {
+			appMode.set('live');
+			const confirmDialog = await openConfirmDialog([
+				makeVehicle({ id: 'veh-1' }),
+				makeVehicle({
+					id: 'veh-2',
+					photoIds: ['photo-2'],
+					licensePlate: 'BN-BB2222',
+					locationStreet: 'Markt',
+					locationHouseNumber: '2',
+					locationPostcode: '53111',
+					locationCity: 'Bonn'
+				})
+			]);
+
+			const recipients = confirmDialog.getByRole('listitem');
+			await expect.element(recipients.nth(0)).toMatchTextContent('Köln: live@buergeramt-koeln.de');
+			await expect
+				.element(recipients.nth(1))
+				.toMatchTextContent('Bonn: live@stadt-bonn.example.org');
+		});
+
+		it('nennt im Demo-Modus nur die Test-Adresse, auch bei mehreren Städten', async () => {
+			appMode.set('demo');
+			const confirmDialog = await openConfirmDialog([
+				makeVehicle({ id: 'veh-1' }),
+				makeVehicle({
+					id: 'veh-2',
+					photoIds: ['photo-2'],
+					licensePlate: 'BN-BB2222',
+					locationPostcode: '53111',
+					locationCity: 'Bonn'
+				})
+			]);
+
+			await expect
+				.element(confirmDialog)
+				.toMatchTextContent('Demo-Modus, geht nur an die Test-Adresse: demo@buergeramt-koeln.de');
+			await expect.element(confirmDialog).not.toMatchTextContent('Bußgeldstelle');
+		});
 	});
 
 	it('sendet nicht, wenn die Zusammenfassung mit „Zurück“ geschlossen wird', async () => {

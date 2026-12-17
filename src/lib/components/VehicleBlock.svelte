@@ -3,7 +3,8 @@
 	 * Eine auf- und zuklappbare Karte pro gemeldetem Fahrzeug: Fotoauswahl, Tatort, Fahrzeugdaten
 	 * und Verstöße. Zugeklappt zeigt sie nur noch die Zusammenfassung.
 	 */
-	import type { City, IncidentType } from '#lib/config/cities.ts';
+	import type { IncidentType } from '#lib/config/cities.ts';
+	import { resolveVehicleCity } from '#lib/config/resolveCity.ts';
 	import {
 		ENDANGERED_PERSON_OPTIONS,
 		ENDANGERMENT_NOTICE,
@@ -81,8 +82,8 @@
 		geocodeWarning?: string;
 		/** „Deine Angaben“ — nur für die E-Mail-Vorschau, wird hier nicht bearbeitet. */
 		profile: ProfileFields;
-		city: City;
-		recipientEmail: string;
+		/** Empfänger einer Stadt im aktuellen Modus, oder `null`, wenn sie keinen hat. */
+		recipientEmailFor: (cityId: string) => string | null;
 		/** Bisher gesendete Anzeigen; daraus ergeben sich frühere Meldungen zum Fahrzeug. */
 		historyEntries?: HistoryEntry[];
 		previousReportFinder?: PreviousReportFinder;
@@ -109,8 +110,7 @@
 		maxPhotos,
 		geocodeWarning,
 		profile,
-		city,
-		recipientEmail,
+		recipientEmailFor,
 		historyEntries = [],
 		previousReportFinder,
 		onRemove,
@@ -118,6 +118,10 @@
 		onPhotoReplaced,
 		open = $bindable(true)
 	}: Props = $props();
+
+	/** Stadt, an deren Bußgeldstelle die Anzeige geht; `null` außerhalb aller Städte. */
+	const city = $derived(resolveVehicleCity(vehicle));
+	const recipientEmail = $derived(city ? recipientEmailFor(city.id) : null);
 
 	provideSubmitAttempt({
 		get attempted() {

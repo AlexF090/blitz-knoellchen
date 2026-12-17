@@ -36,9 +36,5 @@
 			Bußgeldstelle.
 		</p>
 	</div>
-	<ReportForm
-		demoRecipientEmail={data.demoRecipientEmail}
-		liveRecipientEmail={data.liveRecipientEmail}
-		senderEmail={data.senderEmail}
-	/>
+	<ReportForm recipientEmails={data.recipientEmails} senderEmail={data.senderEmail} />
 </main>

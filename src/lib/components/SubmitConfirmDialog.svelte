@@ -5,6 +5,7 @@
 	 */
 	import type { AppMode } from '#lib/appMode.svelte.ts';
 	import type { IncidentType } from '#lib/config/cities.ts';
+	import type { ReportRecipient } from '#lib/report/reportRecipients.ts';
 	import { buildSubmitSummaryRows } from '#lib/report/vehicleSummary.ts';
 	import { buttonPrimary, buttonSecondary } from '#lib/ui/buttonStyles.ts';
 	import type { VehicleEntry } from '#lib/validation/formSchema.ts';
@@ -16,7 +17,8 @@
 		dialog: HTMLDialogElement | undefined;
 		vehicles: VehicleEntry[];
 		incidentTypes: IncidentType[];
-		recipientEmail: string;
+		/** Empfänger je Adresse; mehrere, wenn die Fahrzeuge an verschiedene Städte gehen. */
+		recipients: ReportRecipient[];
 		mode: AppMode;
 		onConfirm: () => void;
 	}
@@ -25,7 +27,7 @@
 		dialog = $bindable(),
 		vehicles,
 		incidentTypes,
-		recipientEmail,
+		recipients,
 		mode,
 		onConfirm
 	}: Props = $props();
@@ -44,14 +46,31 @@
 	desktopMaxWidthClass="sm:max-w-lg"
 >
 	<div class="mt-2 flex flex-col gap-3">
-		<p class="text-lg text-ink-muted">
-			{#if mode === 'live'}
-				Geht an die Bußgeldstelle: <strong class="font-semibold text-ink">{recipientEmail}</strong>
-			{:else}
+		{#if mode !== 'live'}
+			<p class="text-lg text-ink-muted">
 				Demo-Modus, geht nur an die Test-Adresse:
-				<strong class="font-semibold text-ink">{recipientEmail}</strong>
-			{/if}
-		</p>
+				{#each recipients as recipient (recipient.email)}
+					<strong class="font-semibold text-ink">{recipient.email}</strong>
+				{/each}
+			</p>
+		{:else if recipients.length === 1}
+			<p class="text-lg text-ink-muted">
+				Geht an die Bußgeldstelle {recipients[0].cityLabels.join(', ')}:
+				<strong class="font-semibold text-ink">{recipients[0].email}</strong>
+			</p>
+		{:else}
+			<div class="text-lg text-ink-muted">
+				<p>Geht an die Bußgeldstellen:</p>
+				<ul class="mt-1 list-disc pl-5">
+					{#each recipients as recipient (recipient.email)}
+						<li>
+							{recipient.cityLabels.join(', ')}:
+							<strong class="font-semibold text-ink">{recipient.email}</strong>
+						</li>
+					{/each}
+				</ul>
+			</div>
+		{/if}
 		{#each vehicles as vehicle, index (vehicle.id)}
 			<section
 				aria-labelledby={vehicles.length > 1 ? `submit-summary-vehicle-${vehicle.id}` : undefined}

@@ -1,5 +1,6 @@
 import type { AppMode } from '#lib/appMode.svelte.ts';
 import type { City } from '#lib/config/cities.ts';
+import { resolveVehicleCity } from '#lib/config/resolveCity.ts';
 import { withAttachmentSpacing } from '#lib/email/attachmentSpacing.ts';
 import {
 	buildEmailTemplateInput,
@@ -16,7 +17,6 @@ import type { VehicleSendResult } from './sendResults';
 /** Die abzusendende Anzeige plus die von außen injizierten Seiteneffekte. */
 export interface SubmitVehicleReportsInput {
 	form: ReportFormData;
-	city: City;
 	mode: AppMode;
 	// Netzwerk-, Storage- und Zufallsquellen kommen von außen — analog zu buildHistoryEntry hält
 	// das die Funktion ohne Rendering und ohne Modul-Mocking testbar.
@@ -24,8 +24,8 @@ export interface SubmitVehicleReportsInput {
 	saveHistoryEntry: (entry: HistoryEntry) => Promise<unknown>;
 	createId: () => string;
 	now: () => number;
-	/** Der Empfänger der Anzeigen, wie er im Historie-Eintrag stehen soll. */
-	recipientEmail: string;
+	/** Empfänger einer Stadt im Modus des Versands, wie er im Historie-Eintrag stehen soll. */
+	recipientEmailFor: (cityId: string) => string | null;
 	/** Frühere Meldungen zum Fahrzeug; ohne Funktion wird nichts erwähnt. */
 	findPreviousReports?: (licensePlate: string, country: string) => Promise<PreviousReport[]>;
 }
@@ -89,19 +89,31 @@ const buildStoredEmail = ({
 // der Schleife keine bereits versendete Anzeige verliert.
 export const submitVehicleReports = async ({
 	form,
-	city,
 	mode,
 	send,
 	saveHistoryEntry,
 	createId,
 	now,
-	recipientEmail,
+	recipientEmailFor,
 	findPreviousReports
 }: SubmitVehicleReportsInput): Promise<VehicleSendResult[]> => {
 	const photoById = new Map(form.photos.map((photo) => [photo.id, photo]));
 	const results: VehicleSendResult[] = [];
 
 	for (const [index, vehicle] of form.vehicles.entries()) {
+		// Die Validierung lässt kein Fahrzeug ohne zuständige Stadt durch; falls doch, wird es nicht
+		// gesendet statt an eine falsche Bußgeldstelle.
+		const city = resolveVehicleCity(vehicle);
+		const recipientEmail = city ? recipientEmailFor(city.id) : null;
+		if (!city || !recipientEmail) {
+			results.push({
+				vehicleId: vehicle.id,
+				licensePlate: normalizeLicensePlate(vehicle.licensePlate, vehicle.licensePlateCountry),
+				ok: false
+			});
+			continue;
+		}
+
 		const vehiclePhotos = vehicle.photoIds
 			.map((id) => photoById.get(id))
 			.filter((photo): photo is PhotoEntry => photo !== undefined);
