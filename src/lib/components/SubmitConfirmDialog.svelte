@@ -35,6 +35,9 @@
 		onConfirm
 	}: Props = $props();
 
+	// Ohne Empfänger geht nichts hinaus (Bußgeldstellen ohne Adresse); Absenden bleibt gesperrt.
+	const canSend = $derived(recipients.length > 0);
+
 	/** Schließt die Rückfrage und startet den Versand. */
 	const confirm = () => {
 		dialog?.close();
@@ -49,7 +52,14 @@
 	desktopMaxWidthClass="sm:max-w-lg"
 >
 	<div class="mt-2 flex flex-col gap-3">
-		{#if mode !== 'live'}
+		{#if !canSend}
+			<p role="alert" class="text-lg font-semibold text-error-fg">
+				{citiesWithoutRecipient.length > 0
+					? `Für ${citiesWithoutRecipient.join(', ')} ist kein Empfänger hinterlegt.`
+					: 'Es ist kein Empfänger hinterlegt.'}
+				Es kann nichts gesendet werden.
+			</p>
+		{:else if mode !== 'live'}
 			<p class="text-lg text-ink-muted">
 				Demo-Modus, geht nur an die Test-Adresse:
 				{#each recipients as recipient (recipient.email)}
@@ -74,7 +84,7 @@
 				</ul>
 			</div>
 		{/if}
-		{#if citiesWithoutRecipient.length > 0}
+		{#if canSend && citiesWithoutRecipient.length > 0}
 			<p role="alert" class="text-lg font-semibold text-error-fg">
 				Für {citiesWithoutRecipient.join(', ')} ist kein Empfänger hinterlegt. Diese Anzeigen werden nicht
 				gesendet.
@@ -103,6 +113,8 @@
 		<button type="button" onclick={() => dialog?.close()} class="flex-1 {buttonSecondary}">
 			Zurück
 		</button>
-		<button type="button" onclick={confirm} class="flex-1 {buttonPrimary}">Jetzt senden</button>
+		<button type="button" onclick={confirm} disabled={!canSend} class="flex-1 {buttonPrimary}">
+			Jetzt senden
+		</button>
 	{/snippet}
 </ConfirmDialog>

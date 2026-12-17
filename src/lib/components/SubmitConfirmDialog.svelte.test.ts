@@ -4,12 +4,15 @@ import { render } from 'vitest-browser-svelte';
 import { createEmptyVehicle } from '#lib/validation/emptyForm.ts';
 import SubmitConfirmDialog from './SubmitConfirmDialog.svelte';
 
-const renderOpened = async (citiesWithoutRecipient: string[]) => {
+const renderOpened = async (
+	citiesWithoutRecipient: string[],
+	recipients = [{ email: 'live@koeln.example.org', cityLabels: ['Köln'] }]
+) => {
 	const screen = await render(SubmitConfirmDialog, {
 		dialog: undefined,
 		vehicles: [createEmptyVehicle('vehicle-1')],
 		incidentTypes: [],
-		recipients: [{ email: 'live@koeln.example.org', cityLabels: ['Köln'] }],
+		recipients,
 		citiesWithoutRecipient,
 		mode: 'live',
 		onConfirm: () => {}
@@ -34,5 +37,23 @@ describe('SubmitConfirmDialog', () => {
 		await renderOpened([]);
 
 		await expect.element(page.getByText('kein Empfänger hinterlegt')).not.toBeInTheDocument();
+	});
+
+	it('bietet ohne Empfänger keinen Versand an und nennt die Bußgeldstellen', async () => {
+		await renderOpened(['Köln', 'Bonn'], []);
+
+		await expect
+			.element(page.getByRole('alert'))
+			.toMatchTextContent(
+				'Für Köln, Bonn ist kein Empfänger hinterlegt. Es kann nichts gesendet werden.'
+			);
+		await expect.element(page.getByText('Geht an die Bußgeldstellen')).not.toBeInTheDocument();
+		await expect.element(page.getByRole('button', { name: 'Jetzt senden' })).toBeDisabled();
+	});
+
+	it('lässt den Versand zu, wenn mindestens ein Empfänger besteht', async () => {
+		await renderOpened(['Bonn']);
+
+		await expect.element(page.getByRole('button', { name: 'Jetzt senden' })).toBeEnabled();
 	});
 });
