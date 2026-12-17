@@ -75,6 +75,9 @@ npm run og-image                       # Link-Vorschaubild static/og-image.png n
   (`*@example.org`) aus `e2e/testEnvironment.ts`, der Brevo-Mock lehnt jede andere Domain mit 403
   ab (`e2e/brevo-mock-guard.e2e.ts`), und im Vitest-Server-Projekt wirft ungestubbtes `fetch`
   (`src/vitest-server-setup.ts`). Neue Städte und Tests senden nur an Platzhalter.
+- Eine leere `RECIPIENT_EMAIL_*`-Variable (z. B. vergessenes Worker-Secret) sperrt nur ihre Stadt:
+  Seite lädt weiter, die Stadt zeigt „kein Empfänger hinterlegt“, `api/send` antwortet 503, und
+  der Server loggt Stadt und Modus. Der Build verlangt die Variablen trotzdem.
 - Eine neue Pflicht-Variable (z. B. `RECIPIENT_EMAIL_LIVE_<STADT>`) gehört in `src/env.ts`,
   `.env.example`, `.github/workflows/ci.yml`, `e2e/testEnvironment.ts` und als Platzhalter in
   Workers Builds.
