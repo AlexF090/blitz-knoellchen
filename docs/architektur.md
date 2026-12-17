@@ -931,7 +931,10 @@ Ohne Vorfälle erklärt sie, dass sie aus den Fotos entstehen.
 Fehlende Angaben erscheinen erst nach dem ersten Absende-Versuch: vorher nennt die
 Statuszeile keine, „Absenden“ wirkt aktiv, und die Übersicht nennt nur vollständige Vorfälle und führt
 bei den übrigen zum Vorfall statt zur ersten Lücke. Ein frisches Formular startet so nicht mit
-Warnungen zu Feldern, die noch niemand ausfüllen konnte. Danach rechnen Statuszeile und
+Warnungen zu Feldern, die noch niemand ausfüllen konnte. Das gilt auch für die Belehrung: Ihr Fehler
+(Feld und Statuszeile) erscheint nur, wenn ein Vorfall, der sie verlangt, schon beim letzten
+Absende-Versuch bestand (`isLegalDeclarationChecked`); ein später hinzugekommener Siegburg-Vorfall
+startet ohne Belehrungs-Warnung. Danach rechnen Statuszeile und
 Übersicht live mit, bis alles vollständig ist. Sperrgründe ohne Bezug zu fehlenden Angaben
 (offener Entwurf, laufende Fotoverarbeitung) stehen sofort da.
 

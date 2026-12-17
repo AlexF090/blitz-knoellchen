@@ -72,6 +72,7 @@
 		listFormIssues,
 		listVehicleOverview,
 		selectCheckedIssues,
+		isLegalDeclarationChecked,
 		type VehicleOverviewEntry
 	} from '#lib/validation/missingFields.ts';
 	import { ChevronRight, TriangleAlert } from '@lucide/svelte';
@@ -220,7 +221,7 @@
 	 * live, außer für Vorfälle, die erst nach dem Versuch entstanden sind.
 	 */
 	const shownIssues = $derived(
-		checkedVehicleIds ? selectCheckedIssues(formIssues, checkedVehicleIds) : []
+		checkedVehicleIds ? selectCheckedIssues(formIssues, form.vehicles, checkedVehicleIds) : []
 	);
 
 	// Profilfelder zeigen ihre Fehler nach dem ersten Absende-Versuch live; Vorfälle überschreiben
@@ -242,8 +243,12 @@
 	const requiredLegalDeclarations = $derived(findRequiredLegalDeclarations(form.vehicles));
 	// Wie die übrigen Felder erst nach dem Absende-Versuch, dann live.
 	const shownLegalDeclarationError = $derived(
-		checkedVehicleIds ? liveErrors?.legalDeclarationConfirmed : undefined
+		checkedVehicleIds && isLegalDeclarationChecked(form.vehicles, checkedVehicleIds)
+			? liveErrors?.legalDeclarationConfirmed
+			: undefined
 	);
+	// Und nur, wenn ein geprüfter Vorfall die Belehrung verlangt: Ein später hinzugekommener
+	// Vorfall startet ohne Warnungen.
 
 	/** Stand je Vorfall für die Übersicht in der Desktop-Zusammenfassung. */
 	const vehicleOverview = $derived(
