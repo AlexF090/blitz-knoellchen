@@ -7,7 +7,7 @@
 	import { appMode } from '#lib/appMode.svelte.ts';
 	import { estimateFees, sumFineEstimatesWithFees } from '#lib/fines/estimateFees.ts';
 	import { estimateVehicleFine } from '#lib/fines/estimateVehicleFine.ts';
-	import { INCIDENT_TYPES } from '#lib/config/cities.ts';
+	import { INCIDENT_TYPES, type CityId } from '#lib/config/cities.ts';
 	import { findRecipientEmail, type RecipientEmails } from '#lib/config/recipientEmails.ts';
 	import {
 		listCitiesWithoutRecipient,
@@ -39,11 +39,16 @@
 	import { PHOTO_WARNINGS, pruneWarnings } from '#lib/report/photoWarnings.ts';
 	import { sendVehicleReport } from '#lib/report/sendClient.ts';
 	import {
+		dismissResumeNotices,
 		findPendingResumeNotices,
 		prepareVehiclesForResume,
 		type ResumeNotice
 	} from '#lib/history/draftResume.ts';
-	import { describeSkippedVehicles, type VehicleSendResult } from '#lib/report/sendResults.ts';
+	import {
+		describeNothingSent,
+		describePartialSend,
+		type VehicleSendResult
+	} from '#lib/report/sendResults.ts';
 	import { submitVehicleReports } from '#lib/report/submitVehicleReports.ts';
 	import {
 		buttonDestructive,
@@ -107,7 +112,7 @@
 	let { recipientEmails, senderEmail }: Props = $props();
 
 	/** Empfänger einer Stadt im aktuellen Modus; liest den Modus reaktiv mit. */
-	const recipientEmailFor = (cityId: string) =>
+	const recipientEmailFor = (cityId: CityId) =>
 		findRecipientEmail(recipientEmails, cityId, appMode.current);
 
 	const profileStore = createProfileStore();
@@ -156,8 +161,12 @@
 	let collapsedVehicles = $state<Record<string, boolean>>({});
 	/** Angaben, die beim Fortsetzen des Entwurfs entfernt wurden und neu gewählt werden müssen. */
 	let resumeNotices = $state<ResumeNotice[]>([]);
-	// Ein Hinweis entfällt, sobald der Melder die betroffene Angabe neu gesetzt hat.
-	const pendingResumeNotices = $derived(findPendingResumeNotices(resumeNotices, form.vehicles));
+	// Ein Hinweis entfällt, sobald der Melder die betroffene Angabe neu gesetzt hat, und bleibt
+	// dann weg, auch wenn die Angabe später wieder den alten Stand hat.
+	$effect(() => {
+		const pending = findPendingResumeNotices(resumeNotices, form.vehicles);
+		if (pending.length !== resumeNotices.length) resumeNotices = pending;
+	});
 	let sendError = $state<string | null>(null);
 	let sendResults = $state<VehicleSendResult[]>([]);
 	let submitting = $state(false);
@@ -841,12 +850,7 @@
 
 			const failedCount = results.filter((r) => !r.ok).length;
 			if (failedCount === results.length) {
-				sendError = [
-					'Der Versand ist fehlgeschlagen. Deine Angaben bleiben erhalten — bitte erneut versuchen.',
-					describeSkippedVehicles(results)
-				]
-					.filter(Boolean)
-					.join(' ');
+				sendError = describeNothingSent(results);
 				return;
 			}
 
@@ -881,12 +885,12 @@
 </script>
 
 {#snippet alerts()}
-	{#if pendingResumeNotices.length > 0}
+	{#if resumeNotices.length > 0}
 		<ul
 			role="status"
 			class="flex list-none flex-col gap-1 rounded-group bg-warning-bg px-4 py-3 font-medium text-warning-fg"
 		>
-			{#each pendingResumeNotices as notice, index (index)}
+			{#each resumeNotices as notice (`${notice.vehicleId}-${notice.field}-${notice.message}`)}
 				<li>{notice.message}</li>
 			{/each}
 		</ul>
@@ -905,12 +909,7 @@
 			transition:fly={{ y: -8, duration: transitionDuration(200) }}
 			class="rounded-group bg-warning-bg px-4 py-3 font-medium text-warning-fg"
 		>
-			{sendResults.filter((r) => r.ok).length} von {sendResults.length} Anzeigen erfolgreich versendet.
-			Fehlgeschlagen: {sendResults
-				.filter((r) => !r.ok)
-				.map((r) => r.licensePlate)
-				.join(', ')}. Bitte erneut auf „Absenden" klicken, um es für die verbleibenden Fahrzeuge
-			erneut zu versuchen. {describeSkippedVehicles(sendResults)}
+			{describePartialSend(sendResults)}
 		</p>
 	{/if}
 {/snippet}
@@ -994,6 +993,8 @@
 						phone: form.phone
 					}}
 					{recipientEmailFor}
+					onCitySelected={() =>
+						(resumeNotices = dismissResumeNotices(resumeNotices, vehicle.id, 'cityId'))}
 					{historyEntries}
 					{previousReportFinder}
 					bind:open={
