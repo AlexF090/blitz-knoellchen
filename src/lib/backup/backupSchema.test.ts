@@ -215,9 +215,29 @@ describe('serializeBackup / parseBackup', () => {
 			expect(result.history[0].incident).toEqual({ ...incident, cityId: 'koeln' });
 		});
 
-		it('lehnt einen Vorfall mit unbekannter Stadt ab', () => {
+		it('behält die Stadt eines Vorfalls, die diese App-Version nicht kennt', () => {
 			const result = parseBackup(
 				validFile({ history: [serializedEntry({ incident: { ...incident, cityId: 'berlin' } })] })
+			);
+
+			expect(result.ok).toBe(true);
+			if (!result.ok) return;
+			expect(result.history[0].incident?.cityId).toBe('berlin');
+		});
+
+		it('ordnet Vorfälle mit leerer Stadt wie die Datenbank-Migration der Bußgeldstelle Köln zu', () => {
+			const result = parseBackup(
+				validFile({ history: [serializedEntry({ incident: { ...incident, cityId: '' } })] })
+			);
+
+			expect(result.ok).toBe(true);
+			if (!result.ok) return;
+			expect(result.history[0].incident?.cityId).toBe('koeln');
+		});
+
+		it('lehnt einen Vorfall ab, dessen Stadt keine Zeichenkette ist', () => {
+			const result = parseBackup(
+				validFile({ history: [serializedEntry({ incident: { ...incident, cityId: 7 } })] })
 			);
 			expect(result.ok).toBe(false);
 		});

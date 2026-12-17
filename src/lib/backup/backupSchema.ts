@@ -6,7 +6,6 @@ import type {
 	UserProfile
 } from '#lib/history/db.ts';
 import { CITY_ID_OF_ENTRIES_WITHOUT_CITY } from '#lib/config/cities.ts';
-import { findCityById } from '#lib/config/resolveCity.ts';
 import { blobToDataUrl, dataUrlToBlob, isBase64DataUrl } from '#lib/backup/blobBase64.ts';
 import { ISO_DATE_PATTERN, TIME_OF_DAY_PATTERN } from '#lib/validation/dateTimePatterns.ts';
 
@@ -16,7 +15,7 @@ export const BACKUP_FORMAT = 'blitz-knoellchen-backup';
 export const BACKUP_VERSION = 1;
 
 /**
- * Ein Vorfall in der Sicherungsdatei. Die Stadt ist beim Lesen optional: Fehlt sie, gilt
+ * Ein Vorfall in der Sicherungsdatei. Die Stadt ist beim Lesen optional: Fehlt sie oder ist sie leer, gilt
  * `CITY_ID_OF_ENTRIES_WITHOUT_CITY`. Der Export schreibt sie immer.
  */
 export interface SerializedHistoryIncident extends Omit<HistoryIncident, 'cityId'> {
@@ -101,7 +100,9 @@ const isSentEmail = (value: unknown): value is HistorySentEmail =>
 
 const isHistoryIncident = (value: unknown): value is SerializedHistoryIncident =>
 	isRecord(value) &&
-	isOptional(value.cityId, (cityId) => isString(cityId) && findCityById(cityId) !== null) &&
+	// Eine unbekannte Stadt (z. B. aus einer neueren App-Version) bleibt erhalten: Die Historie zeigt
+	// sie mit festem Text (`describeHistoryCity`), und der Rest der Sicherung bleibt nutzbar.
+	isOptional(value.cityId, isString) &&
 	(value.timeMode === 'halteverstoss' || value.timeMode === 'parkverstoss') &&
 	isString(value.date) &&
 	ISO_DATE_PATTERN.test(value.date) &&
@@ -149,11 +150,12 @@ const isSerializedEntry = (value: unknown): value is SerializedHistoryEntry =>
 	Array.isArray(value.thumbnails) &&
 	value.thumbnails.every(isImageDataUrl);
 
-// Jeder Vorfall im Speicher hat eine Stadt; fehlt sie in der Datei, gilt die Standardstadt.
+// Jeder Vorfall im Speicher hat eine Stadt; fehlt sie in der Datei oder ist sie leer, gilt wie in
+// der Datenbank-Migration die Standardstadt.
 const deserializeEntry = ({ incident, ...entry }: SerializedHistoryEntry): HistoryEntry => ({
 	...entry,
 	...(incident
-		? { incident: { ...incident, cityId: incident.cityId ?? CITY_ID_OF_ENTRIES_WITHOUT_CITY } }
+		? { incident: { ...incident, cityId: incident.cityId || CITY_ID_OF_ENTRIES_WITHOUT_CITY } }
 		: {}),
 	thumbnails: entry.thumbnails.map(dataUrlToBlob)
 });
