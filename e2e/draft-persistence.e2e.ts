@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url';
 import type { Page } from '@playwright/test';
 import { chooseAppMode } from './helpers/appMode';
 import { test, expect } from './fixtures';
+import { fillProfile } from './helpers/fillReportForm';
 import { expandLocationSection } from './helpers/locationSection';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -16,15 +17,6 @@ const mockGeocode = (page: Page) =>
 			}
 		})
 	);
-
-const fillProfile = async (page: Page) => {
-	await page.locator('#firstName').fill('Max');
-	await page.locator('#lastName').fill('Mustermann');
-	await page.locator('#addressStreet').fill('Musterstraße 1');
-	await page.locator('#addressPostcode').fill('50667');
-	await page.locator('#addressCity').fill('Köln');
-	await page.locator('#email').fill('max@example.com');
-};
 
 const addVehicleFromPhoto = async (page: Page) => {
 	await page.locator('#photo-pool-input').setInputFiles(FIXTURE);
@@ -230,4 +222,56 @@ test('Verstecken des Tabs speichert den Entwurf sofort, ohne die Entprellzeit ab
 	await expect(vehicleBlock.getByRole('button', { name: 'Bearbeiten' })).toBeVisible();
 	await vehicleBlock.getByRole('button', { name: 'Bearbeiten' }).click();
 	await expect(other.getByLabel('Kennzeichen')).toHaveValue('K-ZZ9999');
+});
+
+test('Ein Entwurf mit veralteter Verstoßart nennt beim Fortsetzen, was neu gewählt werden muss', async ({
+	page,
+	context
+}) => {
+	await mockGeocode(page);
+	await page.goto('/');
+	await chooseAppMode(page);
+	await fillProfile(page);
+	await addVehicleFromPhoto(page);
+	await page.getByLabel('Halten/Parken auf dem Gehweg').check();
+	await page.getByLabel('Kennzeichen').fill('K-AB 1234');
+	await expect.poll(async () => (await readSavedVehicle(page))?.licensePlate).toBe('K-AB 1234');
+
+	// Die Verstoßart wird von einem zweiten Tab aus ersetzt; der erste Tab wird danach geschlossen,
+	// ohne dass er den alten Stand erneut schreiben kann (Chromium bricht Schreibvorgänge aus
+	// `pagehide` ab, siehe den Test zum Verstecken des Tabs).
+	const other = await context.newPage();
+	await other.goto('/');
+	await other.evaluate(
+		() =>
+			new Promise<void>((resolve, reject) => {
+				const request = indexedDB.open('blitz-knoellchen');
+				request.onerror = () => reject(request.error);
+				request.onsuccess = () => {
+					const database = request.result;
+					const transaction = database.transaction('draft', 'readwrite');
+					const store = transaction.objectStore('draft');
+					const read = store.get('default');
+					read.onsuccess = () => {
+						const draft = read.result;
+						draft.vehicles[0].incidentTypeIds = ['kreuzung'];
+						store.put(draft);
+					};
+					transaction.oncomplete = () => {
+						database.close();
+						resolve();
+					};
+					transaction.onerror = () => reject(transaction.error);
+				};
+			})
+	);
+	await page.close();
+	await other.reload();
+
+	await other.getByRole('button', { name: 'Fortsetzen' }).click();
+	await expect(
+		other.getByRole('status').filter({ hasText: 'gibt es in dieser Form nicht mehr' })
+	).toContainText('Bitte wähle sie neu aus.');
+	await expect(other.getByLabel('Halten/Parken auf dem Gehweg')).not.toBeChecked();
+	await expect(other.getByLabel('Kennzeichen')).toHaveValue('K-AB 1234');
 });

@@ -1,31 +1,14 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import type { Locator, Page } from '@playwright/test';
 import { expect, getBrevoMockRequestsSince, test } from './fixtures';
 import { chooseAppMode } from './helpers/appMode';
+import { fillProfile, fillVehicle } from './helpers/fillReportForm';
 import { expandLocationSection } from './helpers/locationSection';
 import { submitReport } from './helpers/submitReport';
 import { TEST_ENVIRONMENT } from './testEnvironment';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const FIXTURE = path.join(__dirname, 'fixtures/photo-with-gps.jpg');
-
-const fillProfile = async (page: Page) => {
-	await page.locator('#firstName').fill('Max');
-	await page.locator('#lastName').fill('Mustermann');
-	await page.locator('#addressStreet').fill('Musterstraße 1');
-	await page.locator('#addressPostcode').fill('53111');
-	await page.locator('#addressCity').fill('Bonn');
-	await page.locator('#email').fill('max@example.com');
-};
-
-const fillVehicle = async (vehicle: Locator, plate: string) => {
-	await vehicle.getByLabel('Kennzeichen').fill(plate.replace(/(\d)/, ' $1'));
-	await vehicle.getByLabel('Fahrzeugart').selectOption('PKW');
-	await vehicle.getByRole('button', { name: 'Unbekannt', exact: true }).click();
-	await vehicle.getByLabel('Farbe').fill('Blau');
-	await vehicle.getByLabel('Halten/Parken auf dem Gehweg').check();
-};
 
 test('Bonn: Tatort in Bonn geht an Bonn, eine manuelle Auswahl an Köln', async ({
 	page
@@ -40,7 +23,7 @@ test('Bonn: Tatort in Bonn geht an Bonn, eine manuelle Auswahl an Köln', async 
 	const plateKoeln = `BN-BB${200 + testInfo.parallelIndex}`;
 
 	await page.goto('/');
-	await fillProfile(page);
+	await fillProfile(page, { postcode: '53111', city: 'Bonn' });
 	await page.locator('#photo-pool-input').setInputFiles(FIXTURE);
 
 	const vehicleBlocks = page.locator('[id^="vehicle-block-"]');
@@ -98,7 +81,7 @@ test('Bonn: ein Tatort außerhalb aller Städte wird ohne Auswahl nicht gesendet
 
 	await page.goto('/');
 	await chooseAppMode(page, 'demo');
-	await fillProfile(page);
+	await fillProfile(page, { postcode: '53111', city: 'Bonn' });
 	await page.locator('#photo-pool-input').setInputFiles(FIXTURE);
 	await fillVehicle(page.locator('[id^="vehicle-block-"]').first(), 'BN-CC300');
 
@@ -112,4 +95,31 @@ test('Bonn: ein Tatort außerhalb aller Städte wird ohne Auswahl nicht gesendet
 		request.body?.subject?.includes('BN-CC300')
 	);
 	expect(sent).toHaveLength(0);
+});
+
+test('Bonn: eine neue PLZ in einer anderen Stadt setzt die manuelle Bußgeldstelle zurück und sagt es', async ({
+	page
+}) => {
+	await page.route('**/api/geocode**', (route) =>
+		route.fulfill({
+			json: { address: { street: 'Markt', houseNumber: '2', postcode: '53111', city: 'Bonn' } }
+		})
+	);
+
+	await page.goto('/');
+	await fillProfile(page, { postcode: '53111', city: 'Bonn' });
+	await page.locator('#photo-pool-input').setInputFiles(FIXTURE);
+
+	const vehicle = page.locator('[id^="vehicle-block-"]').first();
+	await expandLocationSection(vehicle);
+	const citySelect = vehicle.getByRole('combobox', { name: 'Bußgeldstelle' });
+	await citySelect.selectOption('koeln');
+	await expect(citySelect).toHaveValue('koeln');
+
+	await vehicle.locator('[id^="locationPostcode-"]').fill('53721');
+
+	await expect(
+		vehicle.getByText('Bußgeldstelle wegen der PLZ auf Siegburg gewechselt.')
+	).toBeVisible();
+	await expect(citySelect).toHaveValue('');
 });

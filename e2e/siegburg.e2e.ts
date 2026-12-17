@@ -2,6 +2,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, getBrevoMockRequestsSince, test } from './fixtures';
 import { chooseAppMode } from './helpers/appMode';
+import { fillProfile, fillVehicle } from './helpers/fillReportForm';
 import { TEST_ENVIRONMENT } from './testEnvironment';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -22,20 +23,11 @@ test('Siegburg: ohne bestätigte Belehrung kein Versand, mit Bestätigung steht 
 
 	await page.goto('/');
 	await chooseAppMode(page, 'demo');
-	await page.locator('#firstName').fill('Max');
-	await page.locator('#lastName').fill('Mustermann');
-	await page.locator('#addressStreet').fill('Musterstraße 1');
-	await page.locator('#addressPostcode').fill('53721');
-	await page.locator('#addressCity').fill('Siegburg');
-	await page.locator('#email').fill('max@example.com');
+	await fillProfile(page, { postcode: '53721', city: 'Siegburg' });
 	await page.locator('#photo-pool-input').setInputFiles(FIXTURE);
 
 	const vehicle = page.locator('[id^="vehicle-block-"]').first();
-	await vehicle.getByLabel('Kennzeichen').fill(plate.replace(/(\d)/, ' $1'));
-	await vehicle.getByLabel('Fahrzeugart').selectOption('PKW');
-	await vehicle.getByRole('button', { name: 'Unbekannt', exact: true }).click();
-	await vehicle.getByLabel('Farbe').fill('Blau');
-	await vehicle.getByRole('checkbox', { name: /^Halten\/Parken im Halteverbot(?! „)/ }).check();
+	await fillVehicle(vehicle, plate, /^Halten\/Parken im Halteverbot(?! „)/);
 
 	const declaration = page.getByRole('region', { name: 'Belehrung' });
 	await expect(declaration).toContainText('§ 105 Abs. 1 OWiG');

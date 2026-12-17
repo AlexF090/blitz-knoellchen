@@ -5,6 +5,7 @@ import { expect, getBrevoMockRequestsSince, test } from './fixtures';
 import { chooseAppMode } from './helpers/appMode';
 import { photoPool } from './helpers/photoPool';
 import { submitReport } from './helpers/submitReport';
+import { fillProfile } from './helpers/fillReportForm';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const FIXTURE = path.join(__dirname, 'fixtures/photo-with-gps.jpg');
@@ -32,12 +33,7 @@ test('Viele Fotos auf einmal: höchstens drei pro Fahrzeug, nur diese werden ges
 	await page.goto('/');
 	await chooseAppMode(page);
 
-	await page.locator('#firstName').fill('Max');
-	await page.locator('#lastName').fill('Mustermann');
-	await page.locator('#addressStreet').fill('Musterstraße 1');
-	await page.locator('#addressPostcode').fill('50667');
-	await page.locator('#addressCity').fill('Köln');
-	await page.locator('#email').fill('max@example.com');
+	await fillProfile(page);
 
 	const buffer = fs.readFileSync(FIXTURE);
 	await page.locator('#photo-pool-input').setInputFiles(

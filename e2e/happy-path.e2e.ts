@@ -4,6 +4,7 @@ import { chooseAppMode } from './helpers/appMode';
 import { test, expect } from './fixtures';
 import { submitReport } from './helpers/submitReport';
 import { expandLocationSection } from './helpers/locationSection';
+import { fillProfile } from './helpers/fillReportForm';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const FIXTURE = path.join(__dirname, 'fixtures/photo-with-gps.jpg');
@@ -20,12 +21,7 @@ test('Happy Path: Foto -> Auto-Fill -> Absenden -> Historie', async ({ page }) =
 	await page.goto('/');
 	await chooseAppMode(page);
 
-	await page.locator('#firstName').fill('Max');
-	await page.locator('#lastName').fill('Mustermann');
-	await page.locator('#addressStreet').fill('Musterstraße 1');
-	await page.locator('#addressPostcode').fill('50667');
-	await page.locator('#addressCity').fill('Köln');
-	await page.locator('#email').fill('max@example.com');
+	await fillProfile(page);
 
 	await page.locator('#photo-pool-input').setInputFiles(FIXTURE);
 	await expandLocationSection(page);

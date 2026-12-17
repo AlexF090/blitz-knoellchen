@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { expect, getBrevoMockRequestsSince, test } from './fixtures';
 import { chooseAppMode } from './helpers/appMode';
 import { submitReport } from './helpers/submitReport';
+import { fillProfile } from './helpers/fillReportForm';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const FIXTURE = path.join(__dirname, 'fixtures/photo-with-gps.jpg');
@@ -30,12 +31,7 @@ test('Mehrere Fahrzeuge: ein Foto wird für zwei getrennte Anzeigen verwendet', 
 	await page.goto('/');
 	await chooseAppMode(page);
 
-	await page.locator('#firstName').fill('Max');
-	await page.locator('#lastName').fill('Mustermann');
-	await page.locator('#addressStreet').fill('Musterstraße 1');
-	await page.locator('#addressPostcode').fill('50667');
-	await page.locator('#addressCity').fill('Köln');
-	await page.locator('#email').fill('max@example.com');
+	await fillProfile(page);
 
 	await page.locator('#photo-pool-input').setInputFiles(FIXTURE);
 
