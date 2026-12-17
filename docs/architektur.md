@@ -395,8 +395,8 @@ präzisere Fassung bekommt eine neue id. So wurden `kreuzung` („Parken im Kreu
 `fussgaengerueberweg-auf` und `fussgaengerueberweg-davor` ersetzt. Die alten ids stehen in
 `LEGACY_INCIDENT_TYPES` mit unverändertem Text: Die Historie rekonstruiert damit weiter Bußgeld
 (`KNOWN_INCIDENT_TYPES`), nichts wirft. Neue Meldungen kennen nur `INCIDENT_TYPES`: Beim
-Fortsetzen eines Entwurfs entfernt `withoutLegacyIncidentTypeIds` die alten ids, der Melder wählt
-neu (sonst wären sie unsichtbar und nicht abwählbar), und `api/send` lehnt sie mit 400
+Fortsetzen eines Entwurfs entfernt `prepareVehiclesForResume` die alten und alle sonstigen nicht auswählbaren ids, der
+Melder wählt neu (sonst wären sie unsichtbar und nicht abwählbar), und `api/send` lehnt sie mit 400
 „Unbekannte Verstoßart.“ ab. Eine genaue TBNR lässt sich aus ihnen nicht ableiten.
 
 Die Platzhalter tragen alle Verstoßarten, bei denen schon das Halten verboten ist (Gehweg,
@@ -1042,8 +1042,8 @@ und ließ jeden Commit `package.json` berühren. Der Hook führt jetzt nur noch 
 | `src/lib/components/branding/`                       | Logo-/Wortmarken-Komponenten (`BrandIcon.svelte`, `LogoLockup.svelte`, `Wordmark.svelte`), s. ADR "Branding-Assets" oben                                                                             |
 | `src/lib/config/cities.ts`                           | Client-sicherer Städte-Katalog (`CITIES` mit PLZ, Suchrechteck, Belehrung) und gemeinsame `INCIDENT_TYPES` (auswählbar) und `LEGACY_INCIDENT_TYPES` (veraltet, nur auflösbar), **kein** Env-Import   |
 | `src/lib/config/cities.server.ts`                    | Serverseitige, modusabhängige Empfänger-Zuordnung (`$app/env/private`), getrennt von `cities.ts`                                                                                                     |
-| `src/lib/config/resolveCity.ts`                      | Stadt eines Fahrzeugs aus PLZ oder manueller Auswahl, Hinweis bei Abweichung, benötigte Belehrungen                                                                                                  |
-| `src/lib/config/citySelection.ts`                    | Wechsel der manuellen Bußgeldstellen-Wahl bei PLZ-Änderung samt Hinweistext, `aria-describedby` des Auswahlfelds                                                                                     |
+| `src/lib/config/resolveCity.ts`                      | Stadt eines Fahrzeugs aus PLZ oder manueller Auswahl, benötigte Belehrungen und ob eine Bestätigung weiter gilt                                                                                      |
+| `src/lib/config/citySelection.ts`                    | Wahl ≠ PLZ-Stadt: Wechsel bei PLZ-Änderung, Hinweise, DOM-ids und `aria-describedby` des Auswahlfelds                                                                                                |
 | `src/lib/config/recipientEmails.ts`                  | Empfänger aller Städte je Modus als Tabelle für die Seite (`findRecipientEmail`)                                                                                                                     |
 | `src/lib/config/findOwnValue.ts`                     | Schlägt einen eigenen Schlüssel in einer Tabelle nach (ohne geerbte Schlüssel), gemeinsam für Städte und Empfänger                                                                                   |
 | `src/lib/appMode.svelte.ts`                          | Client-Runen-Modul für die Demo-/Live-Modus-Wahl, s. ADR "Live-Modus als Standard" oben                                                                                                              |
@@ -1232,18 +1232,30 @@ Suchrechteck (`autocompleteRectangle`), `buildEmailBody` und optional `legalDecl
   nicht. Ändert sich die PLZ (Eingabe, Adressvorschlag, Foto-Standort) auf eine vollständige PLZ
   einer anderen Stadt als die manuelle Wahl, verwirft die App die Wahl, springt auf „Automatisch“
   und meldet den Wechsel („Bußgeldstelle wegen der PLZ auf Siegburg gewechselt.“, `role="status"`,
-  per `aria-describedby` am Feld; zugeklappt steht er in der Kompaktzeile des Tatort-Blocks). Der
+  per `aria-describedby` am Feld; zugeklappt steht er in der Kompaktzeile des Tatort-Blocks und der
+  Fahrzeug-Karte). Zustand und Wechsel liegen in `VehicleBlock.svelte`, nicht im Tatort-Block:
+  Die PLZ wechselt auch bei zugeklappter Karte (verspätete Foto-Adresse), und der Hinweis übersteht
+  das Zuklappen. Der
   Hinweis endet mit der nächsten PLZ-Änderung oder wenn der Melder die Bußgeldstelle selbst wählt. Eine unvollständige oder unbekannte PLZ ändert nichts. Die Regeln
-  sind reine Funktionen in `src/lib/config/citySelection.ts`; die Fieldset-Komponente ruft sie nur.
+  sind reine Funktionen in `src/lib/config/citySelection.ts`; die Komponenten rufen sie nur.
 - **Empfänger und Stadt je Fahrzeug** bestimmt `resolveVehicleRecipient`
   (`src/lib/report/resolveVehicleRecipient.ts`) an einer Stelle; Vorschau, Bestätigungsdialog und
   Versand nutzen sie. Ein Fahrzeug ohne Stadt oder Empfänger sendet `submitVehicleReports` nicht;
-  das Ergebnis trägt dann einen `skipReason`, den das Formular unter „Fehlgeschlagen“ nennt.
+  das Ergebnis trägt dann einen `skipReason`. Das Formular nennt ihn unter „Nicht gesendet“ und
+  bittet nur für Fahrzeuge mit gescheitertem Versand um einen neuen Versuch (`describePartialSend`);
+  wurden alle Fahrzeuge übersprungen, steht der Grund statt einer Wiederholungsaufforderung
+  (`describeNothingSent`).
 - **Entwurf mit entfernten Angaben:** Beim Fortsetzen entfernt `prepareVehiclesForResume`
   (`src/lib/history/draftResume.ts`) veraltete Verstoßart-ids und eine unbekannte manuelle
   Bußgeldstelle und meldet jede entfernte Angabe als Hinweis (`role="status"`) über dem Formular.
-  `findPendingResumeNotices` nimmt einen Hinweis zurück, sobald der Melder die Angabe neu gesetzt
-  (andere Verstoßarten, Bußgeldstelle) oder das Fahrzeug entfernt hat.
+  Unbekannte ids nennt der Hinweis ohne Label. `findPendingResumeNotices` nimmt einen Hinweis zurück,
+  sobald der Melder die Angabe neu gesetzt (andere Verstoßarten, Bußgeldstelle) oder das Fahrzeug
+  entfernt hat; das Formular ersetzt seine Liste durch das Ergebnis, ein erledigter Hinweis kehrt
+  also nicht wieder (etwa nach Rücksetzen auf „Automatisch“). Den Bußgeldstellen-Hinweis erledigt
+  außerdem das Wählen in der Auswahl (`dismissResumeNotices`, `change`-Ereignis). Der bloße Fokus
+  lässt ihn stehen: Er hängt per `aria-describedby` an der Auswahl und wird erst beim Fokus
+  vorgelesen. Wählt der Melder denselben Wert erneut, feuert kein `change`; dann bleibt der
+  Hinweis, bis er einen anderen Wert wählt.
 - **Verstoßart-ids behalten ihre Bedeutung:** Wird eine Verstoßart enger gefasst, bekommt die
   präzise Fassung eine neue id; die alte steht in `LEGACY_INCIDENT_TYPES` (nicht auswählbar, aber
   über `KNOWN_INCIDENT_TYPES` auflösbar). So zeigen Entwurf und Historie den Text von damals.
@@ -1261,13 +1273,15 @@ Suchrechteck (`autocompleteRectangle`), `buildEmailBody` und optional `legalDecl
   (der Build bricht ohne sie ab), erlaubt aber leere Werte. Zur Laufzeit liefert
   `getRecipientEmail` dann `null`; `+page.server.ts` loggt Stadt und Modus per `console.error`
   (ohne Adressen) und reicht `null` an die Seite weiter. Vorschau und Bestätigungsdialog
-  (`listCitiesWithoutRecipient`) nennen vor dem Absenden, dass kein Empfänger hinterlegt ist;
+  (`listCitiesWithoutRecipient`) nennen vor dem Absenden, dass kein Empfänger hinterlegt ist; hat kein Fahrzeug einen Empfänger,
+  zeigt der Dialog statt der Empfängerliste nur diese Meldung und sperrt „Jetzt senden“;
   `submitVehicleReports` sendet diese Fahrzeuge nicht (`skipReason`), und `api/send` antwortet
   mit 503 statt zu senden. Köln und die übrigen Städte bleiben nutzbar.
 - **Belehrung:** Verlangt eine Stadt eine Belehrung (`legalDeclaration`, aktuell nur Siegburg),
   erscheint unter den Vorfällen eine Pflicht-Checkbox mit dem vollen Text, sobald ein Fahrzeug an
   diese Stadt geht. Die Bestätigung wird nicht im Entwurf gespeichert und entfällt, sobald kein Fahrzeug mehr an eine
-  Stadt mit Belehrung geht (`keepLegalDeclarationConfirmation`) oder eine neue Meldung beginnt; der Server prüft sie
+  Stadt mit Belehrung geht (`keepLegalDeclarationConfirmation`) oder eine neue Meldung beginnt. Solange
+  die Stadt eines Fahrzeugs offen ist (PLZ beim Tippen unvollständig), bleibt sie bestehen; der Server prüft sie
   erneut (`legalDeclarationConfirmed`), und die Belehrung steht vor der Grußformel in der E-Mail.
 
 - **Tests erreichen keine Behörde:** E2E-Tests und Screenshots übergeben Platzhalter-Empfänger
@@ -1295,7 +1309,7 @@ Ordnungsamt Siegburg noch nicht geklärt.
 
 1. In `src/lib/config/cities.ts` einen Eintrag in `CITIES` mit PLZ-Liste (amtliche Quelle im
    Kommentar) und Suchrechteck ergänzen; `legalDeclaration` nur, wenn die Stadt eine verlangt.
-   `CityId` (Schlüssel von `CITIES`) zwingt dazu, die Stadt in den Empfänger-Tabellen von
+   `CityId` (aus `CITY_IDS`; `CITIES` muss genau diese Schlüssel führen) zwingt dazu, die Stadt in den Empfänger-Tabellen von
    `cities.server.ts` zu ergänzen: Sonst scheitert die Typprüfung.
 2. In `src/env.ts` eine Variable `RECIPIENT_EMAIL_LIVE_<STADT>` deklarieren und in
    `src/lib/config/cities.server.ts` eintragen; außerdem in `.env.example`, `.github/workflows/ci.yml`,
