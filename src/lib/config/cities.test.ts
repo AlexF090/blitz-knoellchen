@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { buildEmailBody } from '#lib/email/buildEmailBody.ts';
-import { CITIES, findParkingOnlyIncidentTypes } from './cities';
+import { CITIES, INCIDENT_TYPES, findParkingOnlyIncidentTypes } from './cities';
 
 describe('CITIES', () => {
 	it('hat für jede Stadt eindeutige incidentTypes-IDs', () => {
@@ -40,8 +40,12 @@ describe('CITIES', () => {
 			'entgegen-fahrtrichtung',
 			'zweite-reihe',
 			'feuerwehrzufahrt',
+			'feuerwehrzufahrt-halteverbot',
 			'radweg',
-			'fussgaengerueberweg'
+			'radweg-unbeschildert',
+			'fussgaengerueberweg',
+			'fussgaengerueberweg-davor',
+			'sorgfalt-behinderung'
 		]);
 		for (const type of haltingBanTypes) {
 			expect(type.emailLabel).toContain('{noun}');
@@ -63,11 +67,51 @@ describe('CITIES', () => {
 		const parkingOnlyIds = CITIES.koeln.incidentTypes
 			.filter((type) => type.parkingOnly)
 			.map((type) => type.id);
-		expect(parkingOnlyIds).toEqual(['parkverbot', 'schwerbehindert', 'kreuzung', 'einfahrt']);
+		expect(parkingOnlyIds).toEqual([
+			'parkverbot',
+			'schwerbehindert',
+			'kreuzung',
+			'kreuzung-hinter',
+			'einfahrt',
+			'bewohnerparken',
+			'parkscheibe',
+			'parkflaechenmarkierung'
+		]);
 		for (const type of CITIES.koeln.incidentTypes.filter((type) => type.parkingOnly)) {
 			expect(type.description).toContain('parkte');
 			expect(type.description).not.toContain('{verb}');
 		}
+	});
+});
+
+describe('INCIDENT_TYPES', () => {
+	const schedules = INCIDENT_TYPES.flatMap((type) =>
+		[type.fines.stopping, type.fines.parking]
+			.filter((schedule) => schedule !== undefined)
+			.map((schedule) => ({ id: type.id, schedule }))
+	);
+
+	it('gilt für jede Stadt gleich', () => {
+		for (const city of Object.values(CITIES)) {
+			expect(city.incidentTypes).toBe(INCIDENT_TYPES);
+		}
+	});
+
+	it('hat für jede Stufe mit Betrag eine sechsstellige TBNR und umgekehrt', () => {
+		for (const { id, schedule } of schedules) {
+			for (const tier of ['base', 'obstruction', 'endangerment'] as const) {
+				const catalogNumber = schedule.catalogNumbers[tier];
+				expect(schedule[tier] === undefined, `${id}/${tier}`).toBe(catalogNumber === undefined);
+				if (catalogNumber !== undefined) expect(catalogNumber, `${id}/${tier}`).toMatch(/^\d{6}$/);
+			}
+		}
+	});
+
+	it('vergibt keine TBNR doppelt', () => {
+		const catalogNumbers = schedules.flatMap(({ schedule }) =>
+			Object.values(schedule.catalogNumbers)
+		);
+		expect(new Set(catalogNumbers).size).toBe(catalogNumbers.length);
 	});
 });
 

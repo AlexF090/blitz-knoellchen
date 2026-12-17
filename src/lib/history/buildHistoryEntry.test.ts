@@ -31,7 +31,7 @@ describe('buildHistoryEntry', () => {
 					id: 'gehweg',
 					label: 'Gehweg',
 					description: 'Auf dem Gehweg geparkt',
-					fines: { parking: { base: 25 } }
+					fines: { parking: { base: 25, catalogNumbers: { base: '100000' } } }
 				}
 			],
 			photos: [{ id: 'p1', blob: photoBlob, fileName: 'a.jpg', gps: null, date: null, time: null }]

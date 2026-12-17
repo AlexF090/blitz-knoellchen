@@ -674,7 +674,7 @@ describe('VehicleBlock', () => {
 
 		expect(vehicle.timeMode).toBe('parkverstoss');
 		await expect.element(page.getByText(/mindestens 4 Minuten durchgängig/i)).toBeInTheDocument();
-		const endTimeField = page.getByLabelText('Bis');
+		const endTimeField = page.getByLabelText(/^Bis\b/);
 		await expect.element(endTimeField).toBeInTheDocument();
 
 		await userEvent.fill(endTimeField, '10:45');
@@ -899,7 +899,10 @@ describe('VehicleBlock', () => {
 		const vehicle = $state(makeCompleteVehicle({ incidentTypeIds: [] }));
 		await render(VehicleBlock, { ...baseProps(), vehicle });
 
-		const checkbox = page.getByRole('checkbox', { name: 'Parken im Halteverbot' });
+		const checkbox = page.getByRole('checkbox', {
+			// Ohne Anker träfe der Name auch „… im Halteverbot „Feuerwehranfahrtszone““.
+			name: /^Halten\/Parken im Halteverbot(?! „)/
+		});
 		await userEvent.click(checkbox);
 		expect(vehicle.incidentTypeIds).toContain('halteverbot');
 

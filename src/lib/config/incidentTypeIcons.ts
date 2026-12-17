@@ -14,9 +14,20 @@ export const INCIDENT_TYPE_ICONS: OptionIconMap = {
 	'zweite-reihe': { kind: 'emoji', character: '🚘🚘' },
 	schwerbehindert: { kind: 'emoji', character: '♿' },
 	feuerwehrzufahrt: { kind: 'emoji', character: '🚒' },
+	'feuerwehrzufahrt-halteverbot': { kind: 'emoji', character: '🚒' },
 	radweg: { kind: 'sign', src: '/signs/zeichen-237-radweg.svg' },
+	'radweg-unbeschildert': { kind: 'emoji', character: '🚲' },
 	'entgegen-fahrtrichtung': { kind: 'emoji', character: '↔️' },
 	fussgaengerueberweg: { kind: 'sign', src: '/signs/zeichen-350-fussgaengerueberweg.svg' },
+	'fussgaengerueberweg-davor': {
+		kind: 'sign',
+		src: '/signs/zeichen-350-fussgaengerueberweg.svg'
+	},
 	kreuzung: { kind: 'symbol', component: Merge },
-	einfahrt: { kind: 'emoji', character: '🏠' }
+	'kreuzung-hinter': { kind: 'symbol', component: Merge },
+	einfahrt: { kind: 'emoji', character: '🏠' },
+	bewohnerparken: { kind: 'emoji', character: '🏘️' },
+	parkscheibe: { kind: 'emoji', character: '🕒' },
+	parkflaechenmarkierung: { kind: 'emoji', character: '🅿️' },
+	'sorgfalt-behinderung': { kind: 'emoji', character: '⚠️' }
 };

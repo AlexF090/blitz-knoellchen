@@ -1406,7 +1406,9 @@ describe('ReportForm', () => {
 			await renderForm();
 			await resumeDraft();
 			await attemptAndCancelConfirmation();
-			const incidentType = page.getByRole('checkbox', { name: 'Halten/Parken im Halteverbot' });
+			const incidentType = page.getByRole('checkbox', {
+				name: /^Halten\/Parken im Halteverbot(?! „)/
+			});
 			const message = 'Mindestens eine Verstoßart ist erforderlich.';
 
 			await userEvent.click(incidentType);

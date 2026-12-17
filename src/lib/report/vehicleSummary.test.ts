@@ -13,13 +13,13 @@ const incidentTypes: IncidentType[] = [
 		id: 'gehweg',
 		label: 'Parken auf dem Gehweg',
 		description: 'x',
-		fines: { parking: { base: 25 } }
+		fines: { parking: { base: 25, catalogNumbers: { base: '100000' } } }
 	},
 	{
 		id: 'halteverbot',
 		label: 'Parken im Halteverbot',
 		description: 'y',
-		fines: { parking: { base: 25 } }
+		fines: { parking: { base: 25, catalogNumbers: { base: '100000' } } }
 	}
 ];
 
@@ -279,7 +279,7 @@ describe('Bußgeld-Zeilen', () => {
 	it('rechnen Gebühr und Auslagen ab 56 € Bußgeld mit', () => {
 		const vehicle = makeVehicle({ incidentTypeIds: ['gehweg'], timeMode: 'parkverstoss' });
 		const rows = buildSubmitSummaryRows(vehicle, [
-			{ ...incidentTypes[0], fines: { parking: { base: 70 } } }
+			{ ...incidentTypes[0], fines: { parking: { base: 70, catalogNumbers: { base: '100000' } } } }
 		]);
 		expect(findFineRow(rows, 'Gebühren und Auslagen')).toBe('25 € + 3,50 € = 28,50 €');
 		expect(findFineRow(rows, 'Geschätzt insgesamt')).toBe('ca. 98,50 € (ohne Gewähr)');

@@ -414,7 +414,7 @@ describe('validateVehicle: timeMode', () => {
 	it('nennt alle gewählten reinen Parkverstöße in der Meldung', () => {
 		const vehicle = makeVehicle({ incidentTypeIds: ['parkverbot', 'kreuzung'] }, []);
 		expect(validateVehicle(vehicle, []).timeMode).toBe(
-			'„Parken im Parkverbot“ und „Parken im Kreuzungsbereich“ sind nur als Parkverstoß anzeigbar: Bitte „Parkverstoß“ mit Zeitraum wählen.'
+			'„Parken im Parkverbot“ und „Parken bis 5 m vor einer Kreuzung oder Einmündung“ sind nur als Parkverstoß anzeigbar: Bitte „Parkverstoß“ mit Zeitraum wählen.'
 		);
 	});
 
