@@ -5,8 +5,7 @@ import {
 	INCIDENT_TYPES,
 	KNOWN_INCIDENT_TYPES,
 	LEGACY_INCIDENT_TYPES,
-	findParkingOnlyIncidentTypes,
-	withoutLegacyIncidentTypeIds
+	findParkingOnlyIncidentTypes
 } from './cities';
 
 describe('CITIES', () => {
@@ -139,14 +138,6 @@ describe('LEGACY_INCIDENT_TYPES', () => {
 		expect(ids).toEqual(
 			expect.arrayContaining(['kreuzung-davor', 'fussgaengerueberweg-auf', 'radweg-beschildert'])
 		);
-	});
-});
-
-describe('withoutLegacyIncidentTypeIds', () => {
-	it('entfernt nur veraltete ids und behält Reihenfolge und unbekannte ids', () => {
-		expect(
-			withoutLegacyIncidentTypeIds(['kreuzung', 'gehweg', 'radweg', 'kreuzung-davor'])
-		).toEqual(['gehweg', 'kreuzung-davor']);
 	});
 });
 

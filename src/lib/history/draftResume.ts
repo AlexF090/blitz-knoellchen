@@ -1,16 +1,29 @@
-import { LEGACY_INCIDENT_TYPES, withoutLegacyIncidentTypeIds } from '#lib/config/cities.ts';
+import { INCIDENT_TYPES, LEGACY_INCIDENT_TYPES } from '#lib/config/cities.ts';
 import { findCityById } from '#lib/config/resolveCity.ts';
 import type { VehicleEntry } from '#lib/validation/formSchema.ts';
+
+interface ResumeNoticeBase {
+	vehicleId: string;
+	message: string;
+}
+
+/** Die gespeicherte manuelle Bußgeldstelle gibt es nicht mehr; es gilt „Automatisch“. */
+export interface CityResumeNotice extends ResumeNoticeBase {
+	field: 'cityId';
+}
+
+/** Gespeicherte Verstoßarten sind nicht mehr auswählbar und wurden entfernt. */
+export interface IncidentTypeResumeNotice extends ResumeNoticeBase {
+	field: 'incidentTypeIds';
+	/** Die Verstoßarten, die nach dem Entfernen noch gewählt waren. */
+	remainingIds: string[];
+}
 
 /**
  * Hinweis auf eine beim Fortsetzen entfernte Angabe, damit der Melder weiß, was er neu angeben
  * muss. Er hängt an Fahrzeug und Feld und entfällt, sobald das Feld neu gesetzt ist.
  */
-export type ResumeNotice = { vehicleId: string; message: string } & (
-	| { field: 'cityId' }
-	/** `remainingIds` sind die Verstoßarten, die nach dem Entfernen noch gewählt waren. */
-	| { field: 'incidentTypeIds'; remainingIds: string[] }
-);
+export type ResumeNotice = CityResumeNotice | IncidentTypeResumeNotice;
 
 /** Fahrzeuge eines Entwurfs, die das Formular übernehmen kann, und Hinweise zu entfernten Angaben. */
 export interface ResumedVehicles {
@@ -21,9 +34,9 @@ export interface ResumedVehicles {
 
 /**
  * Bereitet die Fahrzeuge eines gespeicherten Entwurfs für das Formular auf: Verstoßarten, die
- * nicht auswählbar sind, und eine unbekannte manuelle Bußgeldstelle würden sich dort weder
- * erkennen noch abwählen lassen. Beides wird entfernt und als Hinweis gemeldet, damit keine
- * Angabe ohne Erklärung verschwindet.
+ * nicht auswählbar sind (veraltete wie unbekannte), und eine unbekannte manuelle Bußgeldstelle
+ * würden sich dort weder erkennen noch abwählen lassen. Beides wird entfernt und als Hinweis
+ * gemeldet, damit keine Angabe ohne Erklärung verschwindet.
  */
 export const prepareVehiclesForResume = (vehicles: VehicleEntry[]): ResumedVehicles => {
 	const notices: ResumeNotice[] = [];
@@ -32,15 +45,28 @@ export const prepareVehiclesForResume = (vehicles: VehicleEntry[]): ResumedVehic
 	const preparedVehicles = vehicles.map((vehicle, index) => {
 		const prepared = { ...vehicle };
 
-		prepared.incidentTypeIds = withoutLegacyIncidentTypeIds(vehicle.incidentTypeIds);
+		const remainingIds = vehicle.incidentTypeIds.filter((id) =>
+			INCIDENT_TYPES.some((type) => type.id === id)
+		);
+		prepared.incidentTypeIds = remainingIds;
+		const removedIds = vehicle.incidentTypeIds.filter((id) => !remainingIds.includes(id));
+		const legacyTypes = LEGACY_INCIDENT_TYPES.filter((type) => removedIds.includes(type.id));
 
-		for (const legacyType of LEGACY_INCIDENT_TYPES) {
-			if (!vehicle.incidentTypeIds.includes(legacyType.id)) continue;
+		for (const legacyType of legacyTypes) {
 			notices.push({
 				vehicleId: vehicle.id,
 				field: 'incidentTypeIds',
-				remainingIds: prepared.incidentTypeIds,
+				remainingIds,
 				message: `${prefixFor(index)}Die Verstoßart „${legacyType.label}“ gibt es in dieser Form nicht mehr. Bitte wähle sie neu aus.`
+			});
+		}
+		// Unbekannte ids haben kein Label, das sich nennen ließe; ein Hinweis deckt alle ab.
+		if (removedIds.some((id) => !legacyTypes.some((type) => type.id === id))) {
+			notices.push({
+				vehicleId: vehicle.id,
+				field: 'incidentTypeIds',
+				remainingIds,
+				message: `${prefixFor(index)}Eine gespeicherte Verstoßart gibt es nicht mehr. Bitte wähle sie neu aus.`
 			});
 		}
 
@@ -64,7 +90,8 @@ const hasSameIds = (first: string[], second: string[]) =>
 /**
  * Liefert die Hinweise, die noch gelten: Ein Hinweis entfällt, sobald der Melder die betroffene
  * Angabe neu gesetzt hat (andere Verstoßarten gewählt, Bußgeldstelle ausgewählt) oder das
- * Fahrzeug entfernt wurde. Danach wäre er überholt und stünde ohne Anlass über dem Formular.
+ * Fahrzeug entfernt wurde. Der Aufrufer ersetzt seine Liste durch das Ergebnis, damit ein einmal
+ * erledigter Hinweis erledigt bleibt, auch wenn die Angabe später wieder den alten Stand hat.
  */
 export const findPendingResumeNotices = (
 	notices: ResumeNotice[],
@@ -76,3 +103,14 @@ export const findPendingResumeNotices = (
 		if (notice.field === 'cityId') return vehicle.cityId === undefined;
 		return hasSameIds(vehicle.incidentTypeIds, notice.remainingIds);
 	});
+
+/**
+ * Nimmt die Hinweise zu einem Feld zurück, das der Melder neu gewählt hat. Für die Bußgeldstelle
+ * genügt die Wahl in der Auswahl, auch „Automatisch“.
+ */
+export const dismissResumeNotices = (
+	notices: ResumeNotice[],
+	vehicleId: string,
+	field: ResumeNotice['field']
+): ResumeNotice[] =>
+	notices.filter((notice) => notice.vehicleId !== vehicleId || notice.field !== field);

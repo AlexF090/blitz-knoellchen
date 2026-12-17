@@ -77,9 +77,15 @@ export interface GeoRectangle {
 	north: number;
 }
 
+/** Die ids aller unterstützten Städte; `CITIES` muss genau diese Schlüssel führen. */
+export const CITY_IDS = ['koeln', 'bonn', 'siegburg'] as const;
+
+/** Die id einer unterstützten Stadt. */
+export type CityId = (typeof CITY_IDS)[number];
+
 /** Stadtspezifische Konfiguration: Zuständigkeitsgebiet, E-Mail-Vorlage und Belehrung. */
 export interface City {
-	id: string;
+	id: CityId;
 	label: string;
 	/** Postleitzahlen des Stadtgebiets; eine Tatort-PLZ daraus ordnet das Fahrzeug der Stadt zu. */
 	postcodes: ReadonlySet<string>;
@@ -425,12 +431,10 @@ const parsePostcodes = (list: string): ReadonlySet<string> => new Set(list.trim(
 // Frechen, Brühl oder Sankt Augustin enthalten. Nicht aufgenommen sind 51373 (Leverkusen) und
 // 51467 (Bergisch Gladbach), die nur ein bis zwei Kölner Straßen umfassen: Für diese Ränder gibt
 // es die manuelle Auswahl der Bußgeldstelle. Rechtecke: Verwaltungsgrenzen laut Nominatim.
-/**
- * Alle unterstützten Städte, nachschlagbar per `city.id`.
- */
 // Bewusst ohne recipientEmail: diese Datei wird auch clientseitig importiert (das Formular
 // braucht incidentTypes/label), $app/env/private ist dort verboten — der Empfänger lebt
 // darum in cities.server.ts.
+/** Alle unterstützten Städte, nachschlagbar per `city.id`. */
 export const CITIES = {
 	koeln: {
 		id: 'koeln',
@@ -465,10 +469,7 @@ export const CITIES = {
 		legalDeclaration:
 			'Ich wurde darüber belehrt, dass mir nach § 105 Abs. 1 OWiG in Verbindung mit § 469 StPO die Kosten des Verfahrens und die notwendigen Auslagen der Betroffenen auferlegt werden können, wenn ich vorsätzlich oder leichtfertig eine unwahre Anzeige erstatte. Ich bestätige ausdrücklich, dass meine Angaben wahr sind, und bin bereit, sie im Fall einer Hauptverhandlung als Zeugin oder Zeuge zu bestätigen.'
 	}
-} satisfies Record<string, City>;
-
-/** Die ids aller unterstützten Städte. */
-export type CityId = keyof typeof CITIES;
+} satisfies Record<CityId, City>;
 
 /**
  * Stadt, die Historie-Einträge und Sicherungsdateien ohne gespeicherte Stadt erhalten, damit
@@ -516,13 +517,6 @@ export const LEGACY_INCIDENT_TYPES: IncidentType[] = [
 
 /** Alle Verstoßarten, die Entwürfe und Historie auflösen können: auswählbare und veraltete. */
 export const KNOWN_INCIDENT_TYPES: IncidentType[] = [...INCIDENT_TYPES, ...LEGACY_INCIDENT_TYPES];
-
-/**
- * Entfernt veraltete Verstoßart-ids aus einem gespeicherten Entwurf. Sie sind nicht
- * auswählbar und ließen sich im Formular weder erkennen noch abwählen; der Melder wählt neu.
- */
-export const withoutLegacyIncidentTypeIds = (incidentTypeIds: string[]): string[] =>
-	incidentTypeIds.filter((id) => !LEGACY_INCIDENT_TYPES.some((type) => type.id === id));
 
 /** Liefert die gewählten Verstoßarten, bei denen nur das Parken verboten ist. */
 export const findParkingOnlyIncidentTypes = (incidentTypeIds: string[]): IncidentType[] =>

@@ -1,6 +1,10 @@
 import type { VehicleEntry } from '#lib/validation/formSchema.ts';
 import { describe, expect, it } from 'vitest';
-import { findPendingResumeNotices, prepareVehiclesForResume } from './draftResume.ts';
+import {
+	dismissResumeNotices,
+	findPendingResumeNotices,
+	prepareVehiclesForResume
+} from './draftResume.ts';
 
 const vehicle = (overrides: Partial<VehicleEntry> = {}): VehicleEntry => ({
 	id: 'v1',
@@ -44,6 +48,31 @@ describe('prepareVehiclesForResume', () => {
 					/^Die Verstoßart „.+“ gibt es in dieser Form nicht mehr\. Bitte wähle/
 				)
 			}
+		]);
+	});
+
+	it('entfernt unbekannte Verstoßarten und meldet sie ohne Label', () => {
+		const { vehicles, notices } = prepareVehiclesForResume([
+			vehicle({ incidentTypeIds: ['gehweg', 'gibtsnicht', 'auch-nicht'] })
+		]);
+		expect(vehicles[0].incidentTypeIds).toEqual(['gehweg']);
+		expect(notices).toEqual([
+			{
+				vehicleId: 'v1',
+				field: 'incidentTypeIds',
+				remainingIds: ['gehweg'],
+				message: 'Eine gespeicherte Verstoßart gibt es nicht mehr. Bitte wähle sie neu aus.'
+			}
+		]);
+	});
+
+	it('meldet veraltete und unbekannte Verstoßarten getrennt', () => {
+		const { notices } = prepareVehiclesForResume([
+			vehicle({ incidentTypeIds: ['kreuzung', 'gibtsnicht'] })
+		]);
+		expect(notices.map((notice) => notice.message)).toEqual([
+			expect.stringContaining('„Parken im Kreuzungsbereich“'),
+			expect.stringContaining('Eine gespeicherte Verstoßart')
 		]);
 	});
 
@@ -109,5 +138,18 @@ describe('findPendingResumeNotices', () => {
 	it('entfernt Hinweise zu einem entfernten Fahrzeug', () => {
 		const { notices } = resumed([vehicle({ cityId: 'mars' })]);
 		expect(findPendingResumeNotices(notices, [])).toEqual([]);
+	});
+});
+
+describe('dismissResumeNotices', () => {
+	it('nimmt nur die Hinweise des Fahrzeugs und Felds zurück', () => {
+		const { notices } = prepareVehiclesForResume([
+			vehicle({ cityId: 'mars', incidentTypeIds: ['kreuzung'] }),
+			vehicle({ id: 'v2', cityId: 'mars' })
+		]);
+		expect(dismissResumeNotices(notices, 'v1', 'cityId')).toEqual([
+			expect.objectContaining({ vehicleId: 'v1', field: 'incidentTypeIds' }),
+			expect.objectContaining({ vehicleId: 'v2', field: 'cityId' })
+		]);
 	});
 });
