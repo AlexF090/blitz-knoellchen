@@ -8,6 +8,7 @@ import {
 import { withAttachmentSpacing } from '#lib/email/attachmentSpacing.ts';
 import { readBrevoErrorCode } from '#lib/email/readBrevoErrorCode.ts';
 import { hasJpegSignature } from '#lib/image/hasJpegSignature.ts';
+import { describeCitiesWithoutRecipient } from '#lib/report/resolveVehicleRecipient.ts';
 import { parseSendFormData } from '#lib/report/sendFormData.ts';
 import { getSendRateLimiter } from '#lib/server/rateLimiters.ts';
 import {
@@ -112,10 +113,7 @@ export const POST: RequestHandler = async ({ request, getClientAddress }) => {
 			cityId: city.id,
 			mode
 		});
-		return Response.json(
-			{ error: `Für die Bußgeldstelle ${city.label} ist kein Empfänger hinterlegt.` },
-			{ status: 503 }
-		);
+		return Response.json({ error: describeCitiesWithoutRecipient([city.label]) }, { status: 503 });
 	}
 
 	const attachment = photos.map((photo, index) => ({

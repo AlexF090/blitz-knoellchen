@@ -27,7 +27,7 @@ describe('SubmitConfirmDialog', () => {
 		await expect
 			.element(
 				page.getByText(
-					'Für Bonn, Siegburg ist kein Empfänger hinterlegt. Diese Anzeigen werden nicht gesendet.'
+					'Für die Bußgeldstellen Bonn, Siegburg ist kein Empfänger hinterlegt. Diese Anzeigen werden nicht gesendet.'
 				)
 			)
 			.toBeInTheDocument();
@@ -45,7 +45,7 @@ describe('SubmitConfirmDialog', () => {
 		await expect
 			.element(page.getByRole('alert'))
 			.toMatchTextContent(
-				'Für Köln, Bonn ist kein Empfänger hinterlegt. Es kann nichts gesendet werden.'
+				'Für die Bußgeldstellen Köln, Bonn ist kein Empfänger hinterlegt. Es kann nichts gesendet werden.'
 			);
 		await expect.element(page.getByText('Geht an die Bußgeldstellen')).not.toBeInTheDocument();
 		const sendButton = page.getByRole('button', { name: 'Jetzt senden' });
@@ -53,7 +53,7 @@ describe('SubmitConfirmDialog', () => {
 		await expect
 			.element(sendButton)
 			.toHaveAccessibleDescription(
-				'Für Köln, Bonn ist kein Empfänger hinterlegt. Es kann nichts gesendet werden.'
+				'Für die Bußgeldstellen Köln, Bonn ist kein Empfänger hinterlegt. Es kann nichts gesendet werden.'
 			);
 	});
 

@@ -438,6 +438,7 @@
 			</SummaryList>
 		</div>
 		<CityStatusNotice message={citySwitchNotice} class="mt-2 px-4" />
+		<CityStatusNotice message={missingRecipientNotice} class="mt-2 px-4" />
 		{#if hasShownFieldError}
 			<p role="alert" class="mt-2 px-4 text-base font-medium text-error-fg">
 				Angaben unvollständig

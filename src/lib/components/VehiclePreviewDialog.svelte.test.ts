@@ -111,7 +111,7 @@ describe('VehiclePreviewDialog', () => {
 		await renderOpened({ ...baseProps(), vehicle: makeCompleteVehicle(), recipientEmail: null });
 
 		await expect
-			.element(page.getByText('Für diese Bußgeldstelle ist kein Empfänger hinterlegt.'))
+			.element(page.getByText('Für die Bußgeldstelle Köln ist kein Empfänger hinterlegt.'))
 			.toBeInTheDocument();
 	});
 

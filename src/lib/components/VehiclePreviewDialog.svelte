@@ -10,6 +10,7 @@
 	} from '#lib/email/buildEmailTemplateInput.ts';
 	import type { PreviousReport } from '#lib/history/previousReport.ts';
 	import { blobSrc } from '#lib/photo/blobSrc.ts';
+	import { describeCitiesWithoutRecipient } from '#lib/report/resolveVehicleRecipient.ts';
 	import { buttonSecondary } from '#lib/ui/buttonStyles.ts';
 	import type { PhotoEntry, ProfileFields, VehicleEntry } from '#lib/validation/formSchema.ts';
 	import ConfirmDialog from './ConfirmDialog.svelte';
@@ -97,7 +98,9 @@
 				{#if recipientEmail}
 					<p class="text-ink">{recipientEmail}</p>
 				{:else}
-					<p class="text-error-fg">Für diese Bußgeldstelle ist kein Empfänger hinterlegt.</p>
+					<p class="text-error-fg">
+						{describeCitiesWithoutRecipient(city ? [city.label] : [])}
+					</p>
 				{/if}
 			</div>
 			<p class="text-base text-ink-muted">

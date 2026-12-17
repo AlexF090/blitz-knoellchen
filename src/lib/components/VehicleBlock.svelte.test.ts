@@ -1504,7 +1504,7 @@ describe('VehicleBlock', () => {
 
 	describe('Bußgeldstelle ohne Empfänger', () => {
 		const missingNotice =
-			'Für Köln ist kein Empfänger hinterlegt. Diese Anzeige kann nicht gesendet werden.';
+			'Für die Bußgeldstelle Köln ist kein Empfänger hinterlegt. Diese Anzeige kann nicht gesendet werden.';
 
 		it('nennt den fehlenden Empfänger am Auswahlfeld und verknüpft den Hinweis', async () => {
 			const vehicle = $state(makeCompleteVehicle());
@@ -1519,6 +1519,20 @@ describe('VehicleBlock', () => {
 			await expect
 				.element(page.getByRole('combobox', { name: 'Bußgeldstelle' }))
 				.toHaveAccessibleDescription(missingNotice);
+		});
+
+		it('nennt den fehlenden Empfänger auch bei zugeklappter Karte', async () => {
+			const vehicle = $state(makeCompleteVehicle());
+			await render(VehicleBlock, {
+				...baseProps(),
+				vehicle,
+				open: false,
+				recipientEmailFor: () => null
+			});
+
+			await expect
+				.element(page.getByRole('status').filter({ hasText: missingNotice }))
+				.toBeVisible();
 		});
 
 		it('schweigt, wenn die Bußgeldstelle einen Empfänger hat', async () => {

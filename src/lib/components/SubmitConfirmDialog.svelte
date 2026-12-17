@@ -5,6 +5,7 @@
 	 */
 	import type { AppMode } from '#lib/appMode.svelte.ts';
 	import type { IncidentType } from '#lib/config/cities.ts';
+	import { describeCitiesWithoutRecipient } from '#lib/report/resolveVehicleRecipient.ts';
 	import type { ReportRecipient } from '#lib/report/reportRecipients.ts';
 	import { buildSubmitSummaryRows } from '#lib/report/vehicleSummary.ts';
 	import { buttonPrimary, buttonSecondary } from '#lib/ui/buttonStyles.ts';
@@ -56,10 +57,7 @@
 	<div class="mt-2 flex flex-col gap-3">
 		{#if !canSend}
 			<p id={blockedReasonId} role="alert" class="text-lg font-semibold text-error-fg">
-				{citiesWithoutRecipient.length > 0
-					? `Für ${citiesWithoutRecipient.join(', ')} ist kein Empfänger hinterlegt.`
-					: 'Es ist kein Empfänger hinterlegt.'}
-				Es kann nichts gesendet werden.
+				{describeCitiesWithoutRecipient(citiesWithoutRecipient)} Es kann nichts gesendet werden.
 			</p>
 		{:else if mode !== 'live'}
 			<p class="text-lg text-ink-muted">
@@ -88,8 +86,7 @@
 		{/if}
 		{#if canSend && citiesWithoutRecipient.length > 0}
 			<p role="alert" class="text-lg font-semibold text-error-fg">
-				Für {citiesWithoutRecipient.join(', ')} ist kein Empfänger hinterlegt. Diese Anzeigen werden nicht
-				gesendet.
+				{describeCitiesWithoutRecipient(citiesWithoutRecipient)} Diese Anzeigen werden nicht gesendet.
 			</p>
 		{/if}
 		{#each vehicles as vehicle, index (vehicle.id)}

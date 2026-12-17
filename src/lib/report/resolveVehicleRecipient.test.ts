@@ -1,6 +1,10 @@
 import { CITIES } from '#lib/config/cities.ts';
 import { describe, expect, it } from 'vitest';
-import { describeMissingRecipient, resolveVehicleRecipient } from './resolveVehicleRecipient.ts';
+import {
+	describeCitiesWithoutRecipient,
+	describeMissingRecipient,
+	resolveVehicleRecipient
+} from './resolveVehicleRecipient.ts';
 
 const recipientEmailFor = (cityId: string) => (cityId === 'bonn' ? 'bonn@example.org' : null);
 
@@ -45,7 +49,9 @@ describe('describeMissingRecipient', () => {
 			describeMissingRecipient(
 				resolveVehicleRecipient({ locationPostcode: '50667' }, recipientEmailFor)
 			)
-		).toBe('Für Köln ist kein Empfänger hinterlegt. Diese Anzeige kann nicht gesendet werden.');
+		).toBe(
+			'Für die Bußgeldstelle Köln ist kein Empfänger hinterlegt. Diese Anzeige kann nicht gesendet werden.'
+		);
 	});
 
 	it('schweigt bei vorhandenem Empfänger und ohne Stadt', () => {
@@ -59,5 +65,23 @@ describe('describeMissingRecipient', () => {
 				resolveVehicleRecipient({ locationPostcode: '10115' }, recipientEmailFor)
 			)
 		).toBeNull();
+	});
+});
+
+describe('describeCitiesWithoutRecipient', () => {
+	it('nennt eine Bußgeldstelle im Singular', () => {
+		expect(describeCitiesWithoutRecipient(['Köln'])).toBe(
+			'Für die Bußgeldstelle Köln ist kein Empfänger hinterlegt.'
+		);
+	});
+
+	it('nennt mehrere Bußgeldstellen im Plural', () => {
+		expect(describeCitiesWithoutRecipient(['Köln', 'Bonn'])).toBe(
+			'Für die Bußgeldstellen Köln, Bonn ist kein Empfänger hinterlegt.'
+		);
+	});
+
+	it('bleibt ohne Stadtnamen allgemein', () => {
+		expect(describeCitiesWithoutRecipient([])).toBe('Es ist kein Empfänger hinterlegt.');
 	});
 });
