@@ -468,7 +468,8 @@ er Tage alt ist oder aus einem früheren Vorgang stammt.
   (`src/lib/history/db.ts`, Schema und Validierung in `src/lib/history/draftSchema.ts`).
 - Beim Öffnen wird ein vorhandener Entwurf nicht still wiederhergestellt: `DraftResumeBanner.svelte`
   fragt „Fortsetzen oder Verwerfen“. Bis zur Entscheidung ist der Autosave ausgeschaltet, und
-  Absenden ist gesperrt, damit nichts den gespeicherten Entwurf überschreibt oder löscht. „Verwerfen“ löscht Fotos und fragt deshalb über `ConfirmDialog` nach.
+  Absenden ist gesperrt, damit nichts den gespeicherten Entwurf überschreibt oder löscht.
+  „Verwerfen“ löscht Fotos und fragt deshalb über `ConfirmDialog` nach.
 - Aufbewahrung höchstens sieben Tage (`DRAFT_MAX_AGE_MS`): Ein nie abgesendeter Entwurf soll nicht
   unbegrenzt als Datenschutz-Altlast in der IndexedDB liegen.
 
