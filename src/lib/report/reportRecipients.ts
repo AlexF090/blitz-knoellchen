@@ -1,3 +1,4 @@
+import type { CityId } from '#lib/config/cities.ts';
 import type { CityResolutionFields } from '#lib/config/resolveCity.ts';
 import { resolveVehicleRecipient } from './resolveVehicleRecipient.ts';
 
@@ -14,7 +15,7 @@ export interface ReportRecipient {
  */
 export const listReportRecipients = (
 	vehicles: CityResolutionFields[],
-	recipientEmailFor: (cityId: string) => string | null
+	recipientEmailFor: (cityId: CityId) => string | null
 ): ReportRecipient[] => {
 	const recipients = new Map<string, ReportRecipient>();
 	for (const vehicle of vehicles) {
@@ -33,7 +34,7 @@ export const listReportRecipients = (
  */
 export const listCitiesWithoutRecipient = (
 	vehicles: CityResolutionFields[],
-	recipientEmailFor: (cityId: string) => string | null
+	recipientEmailFor: (cityId: CityId) => string | null
 ): string[] => {
 	const labels = new Set<string>();
 	for (const vehicle of vehicles) {

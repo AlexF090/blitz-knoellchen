@@ -16,7 +16,7 @@ describe('+page.server.ts load', () => {
 
 	it('liefert die Empfänger jeder Stadt je Modus und den Absender', async () => {
 		const { load } = await import('./+page.server');
-		const result = load({} as never);
+		const result = load();
 
 		expect(result).toEqual({
 			recipientEmails: {
@@ -34,7 +34,7 @@ describe('+page.server.ts load', () => {
 			cityId === 'bonn' && mode === 'live' ? null : `${mode}@${cityId}.example.com`
 		);
 		const { load } = await import('./+page.server');
-		const result = load({} as never) as { recipientEmails: Record<string, unknown> };
+		const result = load();
 
 		expect(result.recipientEmails).toEqual({
 			koeln: { demo: 'demo@koeln.example.com', live: 'live@koeln.example.com' },

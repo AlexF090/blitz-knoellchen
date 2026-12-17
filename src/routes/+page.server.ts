@@ -1,13 +1,12 @@
 import { EMAIL_FROM } from '$app/env/private';
 import type { AppMode } from '#lib/appMode.svelte.ts';
-import { CITIES } from '#lib/config/cities.ts';
+import { CITIES, type CityId } from '#lib/config/cities.ts';
 import { getRecipientEmail } from '#lib/config/cities.server.ts';
 import type { RecipientEmails } from '#lib/config/recipientEmails.ts';
-import type { PageServerLoad } from './$types';
 
 // Eine leere Empfänger-Variable sperrt nur ihre Stadt: Sie landet als `null` in der Tabelle, der
 // Fehler steht im Server-Log (ohne Adressen), und alle anderen Städte bleiben nutzbar.
-const lookupRecipientEmail = (cityId: string, mode: AppMode): string | null => {
+const lookupRecipientEmail = (cityId: CityId, mode: AppMode): string | null => {
 	const email = getRecipientEmail(cityId, mode);
 	if (!email) {
 		console.error('Empfänger-E-Mail nicht konfiguriert, Stadt ist gesperrt', { cityId, mode });
@@ -22,7 +21,7 @@ const lookupRecipientEmail = (cityId: string, mode: AppMode): string | null => {
 // Grund den echten Absender (`EMAIL_FROM`, der in `api/send/+server.ts` als `sender.email`
 // verschickt wird), damit Nutzer wissen, nach welcher Adresse sie in Postfach/Spam-Ordner suchen
 // müssen.
-export const load: PageServerLoad = () => {
+export const load = () => {
 	const recipientEmails: RecipientEmails = Object.fromEntries(
 		Object.values(CITIES).map((city) => [
 			city.id,

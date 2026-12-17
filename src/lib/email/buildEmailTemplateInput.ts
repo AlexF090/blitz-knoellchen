@@ -40,52 +40,52 @@ export interface BuildEmailTemplateInputOptions {
 
 /** Flacht Profil- und Fahrzeugdaten zu der von der E-Mail-Vorlage erwarteten Struktur ab. */
 export const buildEmailTemplateInput = (
-	opts: BuildEmailTemplateInputOptions
+	options: BuildEmailTemplateInputOptions
 ): EmailTemplateInput => {
-	const circumstances = vehicleFineCircumstances(opts.vehicle);
+	const circumstances = vehicleFineCircumstances(options.vehicle);
 	return {
-		firstName: opts.profile.firstName,
-		lastName: opts.profile.lastName,
-		addressStreet: opts.profile.addressStreet,
-		addressPostcode: opts.profile.addressPostcode,
-		addressCity: opts.profile.addressCity,
-		email: opts.profile.email,
-		phone: opts.profile.phone,
-		date: opts.vehicle.date,
-		time: opts.vehicle.time,
-		endTime: opts.vehicle.endTime,
-		locationStreet: opts.vehicle.locationStreet,
-		locationHouseNumber: opts.vehicle.locationHouseNumber,
-		locationPostcode: opts.vehicle.locationPostcode,
-		locationCity: opts.vehicle.locationCity,
-		incidentTypes: opts.incidentTypes.map((t) => ({
-			label: applyTimeModeWording(t.emailLabel ?? t.label, opts.vehicle.timeMode),
-			description: applyTimeModeWording(t.description, opts.vehicle.timeMode),
+		firstName: options.profile.firstName,
+		lastName: options.profile.lastName,
+		addressStreet: options.profile.addressStreet,
+		addressPostcode: options.profile.addressPostcode,
+		addressCity: options.profile.addressCity,
+		email: options.profile.email,
+		phone: options.profile.phone,
+		date: options.vehicle.date,
+		time: options.vehicle.time,
+		endTime: options.vehicle.endTime,
+		locationStreet: options.vehicle.locationStreet,
+		locationHouseNumber: options.vehicle.locationHouseNumber,
+		locationPostcode: options.vehicle.locationPostcode,
+		locationCity: options.vehicle.locationCity,
+		incidentTypes: options.incidentTypes.map((t) => ({
+			label: applyTimeModeWording(t.emailLabel ?? t.label, options.vehicle.timeMode),
+			description: applyTimeModeWording(t.description, options.vehicle.timeMode),
 			catalogNumber: findCatalogNumber(t.fines, circumstances)
 		})),
 		// Hier statt im Aufrufer: Client (Historie) und Server bauen den Text so aus derselben Quelle.
 		licensePlate: normalizeLicensePlate(
-			opts.vehicle.licensePlate,
-			opts.vehicle.licensePlateCountry
+			options.vehicle.licensePlate,
+			options.vehicle.licensePlateCountry
 		),
-		licensePlateCountry: opts.vehicle.licensePlateCountry,
-		vehicleType: opts.vehicle.vehicleType,
-		make: opts.vehicle.make,
-		color: opts.vehicle.color,
-		notes: opts.vehicle.notes,
-		impairments: resolveImpactOptions(IMPAIRMENT_OPTIONS, opts.vehicle.impairmentIds).map(
+		licensePlateCountry: options.vehicle.licensePlateCountry,
+		vehicleType: options.vehicle.vehicleType,
+		make: options.vehicle.make,
+		color: options.vehicle.color,
+		notes: options.vehicle.notes,
+		impairments: resolveImpactOptions(IMPAIRMENT_OPTIONS, options.vehicle.impairmentIds).map(
 			(option) => option.emailText
 		),
 		endangeredPersons: resolveImpactOptions(
 			ENDANGERED_PERSON_OPTIONS,
-			opts.vehicle.endangeredPersonIds
+			options.vehicle.endangeredPersonIds
 		).map((option) => option.emailText),
-		endangeredPersonsNote: effectiveEndangeredPersonsNote(opts.vehicle),
-		previousReports: opts.previousReports,
-		legalDeclaration: opts.city.legalDeclaration,
-		photoCount: opts.photoCount,
-		vehicleIndex: opts.vehicleIndex,
-		vehicleTotal: opts.vehicleTotal
+		endangeredPersonsNote: effectiveEndangeredPersonsNote(options.vehicle),
+		previousReports: options.previousReports,
+		legalDeclaration: options.city.legalDeclaration,
+		photoCount: options.photoCount,
+		vehicleIndex: options.vehicleIndex,
+		vehicleTotal: options.vehicleTotal
 	};
 };
 

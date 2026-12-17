@@ -1,14 +1,15 @@
 import type { AppMode } from '#lib/appMode.svelte.ts';
-import type { City } from '#lib/config/cities.ts';
+import type { CityId } from '#lib/config/cities.ts';
 import { withAttachmentSpacing } from '#lib/email/attachmentSpacing.ts';
 import {
 	buildEmailTemplateInput,
-	resolveVehicleIncidentTypes
+	resolveVehicleIncidentTypes,
+	type BuildEmailTemplateInputOptions
 } from '#lib/email/buildEmailTemplateInput.ts';
 import { sanitizePreviousReports, type PreviousReport } from '#lib/history/previousReport.ts';
 import { buildHistoryEntry } from '#lib/history/buildHistoryEntry.ts';
 import type { HistoryEntry } from '#lib/history/db.ts';
-import type { PhotoEntry, ReportFormData, VehicleEntry } from '#lib/validation/formSchema.ts';
+import type { PhotoEntry, ReportFormData } from '#lib/validation/formSchema.ts';
 import { normalizeLicensePlate } from '#lib/validation/formSchema.ts';
 import { resolveVehicleRecipient } from './resolveVehicleRecipient.ts';
 import { buildSendFormData } from './sendFormData.ts';
@@ -25,7 +26,7 @@ export interface SubmitVehicleReportsInput {
 	createId: () => string;
 	now: () => number;
 	/** Empfänger einer Stadt im Modus des Versands, wie er im Historie-Eintrag stehen soll. */
-	recipientEmailFor: (cityId: string) => string | null;
+	recipientEmailFor: (cityId: CityId) => string | null;
 	/** Frühere Meldungen zum Fahrzeug; ohne Funktion wird nichts erwähnt. */
 	findPreviousReports?: (licensePlate: string, country: string) => Promise<PreviousReport[]>;
 }
@@ -36,13 +37,12 @@ const FALLBACK_EMAIL_SUBJECT = 'Anzeige versendet';
 const FALLBACK_EMAIL_BODY =
 	'Die Anzeige wurde versendet. Der Mailtext konnte lokal nicht rekonstruiert werden.';
 
-interface StoredEmailInput {
-	city: City;
+/** Wie die Bausteine der E-Mail, nur mit dem ganzen Formular statt Profil und Fahrzeuganzahl. */
+interface StoredEmailInput extends Omit<
+	BuildEmailTemplateInputOptions,
+	'profile' | 'vehicleTotal' | 'previousReports'
+> {
 	form: ReportFormData;
-	vehicle: VehicleEntry;
-	incidentTypes: ReturnType<typeof resolveVehicleIncidentTypes>;
-	photoCount: number;
-	vehicleIndex: number;
 	previousReports: PreviousReport[];
 }
 

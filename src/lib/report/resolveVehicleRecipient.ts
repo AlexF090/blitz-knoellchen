@@ -1,4 +1,4 @@
-import type { City } from '#lib/config/cities.ts';
+import type { City, CityId } from '#lib/config/cities.ts';
 import { resolveVehicleCity, type CityResolutionFields } from '#lib/config/resolveCity.ts';
 
 /** Zuständige Stadt eines Fahrzeugs und der Empfänger ihrer Bußgeldstelle; je `null`, wenn es sie nicht gibt. */
@@ -13,7 +13,7 @@ export interface VehicleRecipient {
  */
 export const resolveVehicleRecipient = (
 	vehicle: CityResolutionFields,
-	recipientEmailFor: (cityId: string) => string | null
+	recipientEmailFor: (cityId: CityId) => string | null
 ): VehicleRecipient => {
 	const city = resolveVehicleCity(vehicle);
 	return { city, email: city ? recipientEmailFor(city.id) : null };
