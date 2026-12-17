@@ -135,10 +135,17 @@ bleiben für ältere Einträge und die bestehende Anzeige. Alles bleibt lokal; d
 Sicherungsdatei (`backupSchema.ts`) validiert und überträgt das Feld, ältere Sicherungen ohne das
 Feld bleiben gültig, und die Datenschutzerklärung nennt es.
 
-`cityId` kam mit der zweiten Stadt hinzu. Bis dahin ging jede Anzeige nach Köln; deshalb setzt das
-IndexedDB-Upgrade auf Version 5 bei allen vorhandenen Vorfällen `cityId = 'koeln'`, und der Import
-einer Sicherung ohne Stadt tut dasselbe (`BACKUP_VERSION` bleibt 1). Eine unbekannte Stadt in einer
-Sicherung lässt den Import scheitern. Die Historie nennt die Bußgeldstelle je Eintrag.
+Jeder Vorfall im Speicher hat eine `cityId`. Fehlt sie, erhält er `CITY_ID_OF_ENTRIES_WITHOUT_CITY`
+(Köln, `src/lib/config/cities.ts`): Das IndexedDB-Upgrade auf Version 5 setzt sie bei allen
+Vorfällen ohne Stadt, und der Import einer Sicherung ohne Stadt tut dasselbe (`BACKUP_VERSION`
+bleibt 1). Eine unbekannte Stadt in einer Sicherung lässt den Import scheitern. Die Historie nennt
+die Bußgeldstelle je Eintrag.
+
+Scheitert die Zuordnung im Upgrade, bricht `db.ts` die Upgrade-Transaktion ab (ein
+`InvalidStateError` beim Abbruch wird protokolliert statt unbehandelt zu bleiben) und `openDB`
+lehnt ab. `getDb` hält eine gescheiterte Öffnung nicht im Cache, der nächste Zugriff versucht es
+erneut. Die Historie-Seite zeigt den Fehler als „Die Historie konnte nicht geladen werden.“ mit
+Button zum erneuten Laden.
 
 ### Wiederholungshinweis aus der lokalen Historie
 
@@ -382,9 +389,19 @@ Verstößen (z. B. Gehweg + Kreuzungsbereich) klar strukturiert.
 Zeitangabe: Halteverstoß → „hielt“/„Halten“, Parkverstoß → „parkte“/„Parken“. So bleibt der
 E-Mail-Satz zur Auswahl „Halteverstoß“ bzw. „Parkverstoß“ stimmig.
 
+Eine Verstoßart-id behält ihre Bedeutung, weil Entwürfe und Historie sie speichern; eine
+präzisere Fassung bekommt eine neue id. So wurden `kreuzung` („Parken im Kreuzungsbereich“) und
+`fussgaengerueberweg` („auf oder vor einem Fußgängerüberweg“) durch `kreuzung-davor`,
+`fussgaengerueberweg-auf` und `fussgaengerueberweg-davor` ersetzt. Die alten ids stehen in
+`LEGACY_INCIDENT_TYPES` mit unverändertem Text: Die Historie rekonstruiert damit weiter Bußgeld
+(`KNOWN_INCIDENT_TYPES`), nichts wirft. Neue Meldungen kennen nur `INCIDENT_TYPES`: Beim
+Fortsetzen eines Entwurfs entfernt `withoutLegacyIncidentTypeIds` die alten ids, der Melder wählt
+neu (sonst wären sie unsichtbar und nicht abwählbar), und `api/send` lehnt sie mit 400
+„Unbekannte Verstoßart.“ ab. Eine genaue TBNR lässt sich aus ihnen nicht ableiten.
+
 Die Platzhalter tragen alle Verstoßarten, bei denen schon das Halten verboten ist (Gehweg,
 Halteverbot, zweite Reihe, Feuerwehrzufahrt, Radweg, entgegen der Fahrtrichtung, Fußgängerüberweg); ihr Formular-Label lautet „Halten/Parken
-…“. Parkverbot, Schwerbehinderten-Parkplatz, Kreuzungsbereich und Grundstücksein-/-ausfahrt
+…“. Parkverbot, Schwerbehinderten-Parkplatz, Kreuzung und Grundstücksein-/-ausfahrt
 (§ 12 Abs. 3 Nr. 3 StVO) verbieten nur das Parken und
 bleiben beim festen „parkte“. Sie tragen in der Konfiguration `parkingOnly: true`;
 `validateVehicle` lehnt sie zusammen mit „Halteverstoß“ ab (Fehler am Zeitmodus, auch
@@ -574,8 +591,8 @@ gegenprüfen, s. auch FAQ-Rohtext-Abschnitt oben).
 
 ### Bußgeld-Schätzung aus der Konfiguration, ohne Gewähr
 
-Jede Verstoßart trägt in `src/lib/config/cities.ts` (`INCIDENT_TYPES`, für alle Städte gleich,
-weil der Bußgeldkatalog bundeseinheitlich ist) ihre Regelsätze nach Bußgeldkatalog
+Jede Verstoßart trägt in `src/lib/config/cities.ts` (`INCIDENT_TYPES`, die einzige Quelle für alle
+Städte, weil der Bußgeldkatalog bundeseinheitlich ist) ihre Regelsätze nach Bußgeldkatalog
 (`fines`: Halten und Parken, je Grundbetrag, „mit Behinderung“ und „mit Gefährdung“) und zu jeder
 Stufe die Tatbestandsnummer (`catalogNumbers`, TBNR aus dem bundeseinheitlichen
 Tatbestandskatalog, Quelle weg.li/charges, Stand 22.08.2024). `pickFineTier` wählt die Stufe einmal
@@ -1016,15 +1033,19 @@ und ließ jeden Commit `package.json` berühren. Der Hook führt jetzt nur noch 
 | `src/lib/components/SubmitConfirmDialog.svelte`      | Rückfrage vor dem Absenden: Zusammenfassung je Fahrzeug, Empfänger und Betriebsmodus                                                                                                                 |
 | `src/lib/report/submitVehicleReports.ts`             | Reine Funktion: Versand-Schleife über alle Fahrzeuge plus Historie, Seiteneffekte injiziert                                                                                                          |
 | `src/lib/report/reportRecipients.ts`                 | Fasst die Empfänger der Fahrzeuge für den Bestätigungsdialog zusammen, je Adresse mit Städten                                                                                                        |
+| `src/lib/report/resolveVehicleRecipient.ts`          | Stadt und Empfänger eines Fahrzeugs an einer Stelle bestimmen                                                                                                                                        |
+| `src/lib/report/sendResults.ts`                      | Ergebnis je Fahrzeug (`ok`, `skipReason`) und Text der Gründe für übersprungene Fahrzeuge                                                                                                            |
 | `src/lib/report/locationOrigin.ts`                   | Reine Funktion: ob Tatort und Tatzeit eines Vorfalls aus dem Foto stammen (Kompaktzeile „aus Foto“), und `decideLocationAutoCollapse`: ob der Tatort-Block nach der Foto-Übernahme einmalig zuklappt |
 | `src/lib/server/fixedWindowRateLimiter.ts`           | Rate-Limit pro Schlüssel (IP) im Speicher, drosselt `/api/send`                                                                                                                                      |
 | `src/lib/server/applySecurityHeaders.ts`             | Sicherheits-Header für jede Response, aufgerufen aus `src/hooks.server.ts`                                                                                                                           |
 | `src/lib/image/hasJpegSignature.ts`                  | Prüft die JPEG-Signatur der Anhänge in `/api/send`                                                                                                                                                   |
 | `src/lib/components/branding/`                       | Logo-/Wortmarken-Komponenten (`BrandIcon.svelte`, `LogoLockup.svelte`, `Wordmark.svelte`), s. ADR "Branding-Assets" oben                                                                             |
-| `src/lib/config/cities.ts`                           | Client-sicherer Städte-Katalog (`CITIES` mit PLZ, Suchrechteck, Belehrung) und gemeinsame `INCIDENT_TYPES`, **kein** Env-Import                                                                      |
+| `src/lib/config/cities.ts`                           | Client-sicherer Städte-Katalog (`CITIES` mit PLZ, Suchrechteck, Belehrung) und gemeinsame `INCIDENT_TYPES` (auswählbar) und `LEGACY_INCIDENT_TYPES` (veraltet, nur auflösbar), **kein** Env-Import   |
 | `src/lib/config/cities.server.ts`                    | Serverseitige, modusabhängige Empfänger-Zuordnung (`$app/env/private`), getrennt von `cities.ts`                                                                                                     |
 | `src/lib/config/resolveCity.ts`                      | Stadt eines Fahrzeugs aus PLZ oder manueller Auswahl, Hinweis bei Abweichung, benötigte Belehrungen                                                                                                  |
+| `src/lib/config/citySelection.ts`                    | Wechsel der manuellen Bußgeldstellen-Wahl bei PLZ-Änderung samt Hinweistext, `aria-describedby` des Auswahlfelds                                                                                     |
 | `src/lib/config/recipientEmails.ts`                  | Empfänger aller Städte je Modus als Tabelle für die Seite (`findRecipientEmail`)                                                                                                                     |
+| `src/lib/config/findOwnValue.ts`                     | Schlägt einen eigenen Schlüssel in einer Tabelle nach (ohne geerbte Schlüssel), gemeinsam für Städte und Empfänger                                                                                   |
 | `src/lib/appMode.svelte.ts`                          | Client-Runen-Modul für die Demo-/Live-Modus-Wahl, s. ADR "Live-Modus als Standard" oben                                                                                                              |
 | `src/lib/components/AppModeDialog.svelte`            | Live-/Demo-Auswahldialog, öffnet sich über das Header-Badge, global in `+layout.svelte`                                                                                                              |
 | `src/lib/config/vehicleMakes.ts`                     | Kuratierte Marken (alphabetisch), häufige Marken (KBA) und „Unbekannt“ für die Marke-Combobox                                                                                                        |
@@ -1111,6 +1132,7 @@ und ließ jeden Commit `package.json` berühren. Der Hook führt jetzt nur noch 
 | `src/lib/motion/flipTransform.ts`                    | Reine Funktionen: Ursprungs- und Zielrechteck → translate/scale/Beschnitt für die FLIP-Transition                                                                                                    |
 | `src/lib/motion/reducedMotion.ts`                    | `prefersReducedMotion`, `transitionDuration` und `scrollBehavior`: Übergangsdauer und Scrollverhalten bei reduzierter Bewegung                                                                       |
 | `src/lib/history/draftSchema.ts`                     | Validierung und Zusammenführung des gespeicherten Entwurfs (Metadaten + Foto-Blobs, Höchstalter)                                                                                                     |
+| `src/lib/history/draftResume.ts`                     | Bereitet die Fahrzeuge eines Entwurfs beim Fortsetzen auf und liefert Hinweise zu entfernten Angaben                                                                                                 |
 | `src/lib/history/draftAutosave.ts`                   | Entprelltes Speichern des Entwurfs mit sofortigem `flush`, Schreibvorgänge nacheinander                                                                                                              |
 | `src/lib/profile/profileStore.svelte.ts`             | Runen-Store für das Melderprofil, persistiert in der IndexedDB (Store `profile`)                                                                                                                     |
 | `src/lib/image/compress.ts`                          | Canvas-basierte Bildkompression                                                                                                                                                                      |
@@ -1205,8 +1227,25 @@ Suchrechteck (`autocompleteRectangle`), `buildEmailBody` und optional `legalDecl
   der Tatort-PLZ. Die PLZ-Listen sind explizit, weil 50xxx auch Hürth, Frechen, Brühl, Pulheim
   und Wesseling enthält. Köln ohne 51373 (Leverkusen) und 51467 (Bergisch Gladbach), obwohl je
   ein bis zwei Kölner Straßen dort liegen; dafür gibt es die Auswahl „Bußgeldstelle“ im
-  Tatort-Block (Automatisch · Köln · Bonn · Siegburg). Passt die Auswahl nicht zur PLZ, zeigt die
-  App einen Hinweis, blockiert aber nicht.
+  Tatort-Block (Automatisch · Köln · Bonn · Siegburg). Eine manuelle Wahl bleibt bestehen, solange
+  sich die PLZ nicht ändert; passt sie nicht zur PLZ, zeigt die App einen Hinweis, blockiert aber
+  nicht. Ändert sich die PLZ (Eingabe, Adressvorschlag, Foto-Standort) auf eine vollständige PLZ
+  einer anderen Stadt als die manuelle Wahl, verwirft die App die Wahl, springt auf „Automatisch“
+  und meldet den Wechsel („Bußgeldstelle wegen der PLZ auf Siegburg gewechselt.“, `role="status"`,
+  per `aria-describedby` am Feld). Eine unvollständige oder unbekannte PLZ ändert nichts. Die Regeln
+  sind reine Funktionen in `src/lib/config/citySelection.ts`; die Fieldset-Komponente ruft sie nur.
+- **Empfänger und Stadt je Fahrzeug** bestimmt `resolveVehicleRecipient`
+  (`src/lib/report/resolveVehicleRecipient.ts`) an einer Stelle; Vorschau, Bestätigungsdialog und
+  Versand nutzen sie. Ein Fahrzeug ohne Stadt oder Empfänger sendet `submitVehicleReports` nicht;
+  das Ergebnis trägt dann einen `skipReason`, den das Formular unter „Fehlgeschlagen“ nennt.
+- **Entwurf mit entfernten Angaben:** Beim Fortsetzen entfernt `prepareVehiclesForResume`
+  (`src/lib/history/draftResume.ts`) veraltete Verstoßart-ids und eine unbekannte manuelle
+  Bußgeldstelle und meldet jede entfernte Angabe als Hinweis (`role="status"`) über dem Formular.
+- **Verstoßart-ids behalten ihre Bedeutung:** Wird eine Verstoßart enger gefasst, bekommt die
+  präzise Fassung eine neue id; die alte steht in `LEGACY_INCIDENT_TYPES` (nicht auswählbar, aber
+  über `KNOWN_INCIDENT_TYPES` auflösbar). So zeigen Entwurf und Historie den Text von damals.
+  Betroffen sind `kreuzung` (→ `kreuzung-davor`), `fussgaengerueberweg` (→
+  `fussgaengerueberweg-auf`) und `radweg` (→ `radweg-beschildert`).
 - **Tatort außerhalb aller Städte** ohne Auswahl ist ein Validierungsfehler an der PLZ.
 - **Server vertraut dem Client nicht:** `api/send` löst die Stadt selbst auf; eine unbekannte
   `cityId` oder eine PLZ außerhalb aller Städte ergibt 400.
@@ -1233,7 +1272,7 @@ Annahme per E-Mail an `fremdanzeigen@siegburg.de`. Das Formular verlangt:
   vorsätzlich oder leichtfertig unwahrer Anzeige und die ausdrückliche Bestätigung, dass die
   Angaben wahr sind, auch für eine Hauptverhandlung;
 - je Verstoß die Tatbestandsnummer (für alle Städte umgesetzt, s. „Bußgeld-Schätzung“);
-- einige Verstoßarten, die vorher fehlten (Bewohnerparken, Parkscheibe, Parkflächenmarkierung,
+- einige Verstoßarten, die das Formular nennt (Bewohnerparken, Parkscheibe, Parkflächenmarkierung,
   Behinderung durch mangelnde Sorgfalt); sie gelten für alle Städte.
 
 Eine Unterschrift verlangt die App nicht. Ob die E-Mail ohne Unterschrift reicht, ist mit dem
@@ -1243,6 +1282,8 @@ Ordnungsamt Siegburg noch nicht geklärt.
 
 1. In `src/lib/config/cities.ts` einen Eintrag in `CITIES` mit PLZ-Liste (amtliche Quelle im
    Kommentar) und Suchrechteck ergänzen; `legalDeclaration` nur, wenn die Stadt eine verlangt.
+   `CityId` (Schlüssel von `CITIES`) zwingt dazu, die Stadt in den Empfänger-Tabellen von
+   `cities.server.ts` zu ergänzen: Sonst scheitert die Typprüfung.
 2. In `src/env.ts` eine Variable `RECIPIENT_EMAIL_LIVE_<STADT>` deklarieren und in
    `src/lib/config/cities.server.ts` eintragen; außerdem in `.env.example`, `.github/workflows/ci.yml`,
    `e2e/testEnvironment.ts` (Platzhalter `*@example.org`) und als Platzhalter in Workers Builds.
