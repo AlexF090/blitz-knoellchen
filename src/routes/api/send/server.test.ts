@@ -307,3 +307,96 @@ describe('POST /api/send', () => {
 		await expect(response.json()).resolves.toEqual({ error: 'Versand fehlgeschlagen.' });
 	});
 });
+
+describe('POST /api/send: zuständige Stadt', () => {
+	const stubBrevo = () => {
+		const fetchMock = vi.fn(async (url: string, init: RequestInit) => {
+			void url;
+			void init;
+			return new Response(null, { status: 201 });
+		});
+		vi.stubGlobal('fetch', fetchMock);
+		return fetchMock;
+	};
+
+	afterEach(() => {
+		vi.unstubAllGlobals();
+		getRecipientEmailMock.mockClear();
+	});
+
+	it.each([
+		['50667', 'Köln', 'koeln'],
+		['53111', 'Bonn', 'bonn']
+	])('sendet einen Tatort mit PLZ %s an die Bußgeldstelle %s', async (postcode, city, cityId) => {
+		stubBrevo();
+		const response = await POST(
+			buildEvent(buildFormData({ locationPostcode: postcode, locationCity: city })) as never
+		);
+
+		expect(response.status).toBe(200);
+		expect(getRecipientEmailMock).toHaveBeenCalledWith(cityId, 'demo');
+	});
+
+	it('sendet nach Siegburg mit bestätigter Belehrung', async () => {
+		const fetchMock = stubBrevo();
+		const response = await POST(
+			buildEvent(
+				buildFormData({
+					locationPostcode: '53721',
+					locationCity: 'Siegburg',
+					legalDeclarationConfirmed: 'true'
+				})
+			) as never
+		);
+
+		expect(response.status).toBe(200);
+		expect(getRecipientEmailMock).toHaveBeenCalledWith('siegburg', 'demo');
+		expect(fetchMock).toHaveBeenCalledOnce();
+	});
+
+	it('lehnt Siegburg ohne bestätigte Belehrung ab und sendet nicht', async () => {
+		const fetchMock = stubBrevo();
+		const response = await POST(
+			buildEvent(buildFormData({ locationPostcode: '53721', locationCity: 'Siegburg' })) as never
+		);
+
+		expect(response.status).toBe(400);
+		const body = await response.json();
+		expect(body.errors.legalDeclarationConfirmed).toBe('Bitte bestätige die Belehrung.');
+		expect(fetchMock).not.toHaveBeenCalled();
+	});
+
+	it('lehnt einen Tatort außerhalb aller Städte ab und sendet nicht', async () => {
+		const fetchMock = stubBrevo();
+		const response = await POST(
+			buildEvent(buildFormData({ locationPostcode: '50354', locationCity: 'Hürth' })) as never
+		);
+
+		expect(response.status).toBe(400);
+		const body = await response.json();
+		expect(body.errors.vehicles[0].locationPostcode).toContain('Köln, Bonn und Siegburg');
+		expect(fetchMock).not.toHaveBeenCalled();
+	});
+
+	it('folgt einer manuell gewählten Stadt statt der PLZ', async () => {
+		stubBrevo();
+		const response = await POST(
+			buildEvent(
+				buildFormData({ locationPostcode: '51467', locationCity: 'Köln', cityId: 'koeln' })
+			) as never
+		);
+
+		expect(response.status).toBe(200);
+		expect(getRecipientEmailMock).toHaveBeenCalledWith('koeln', 'demo');
+	});
+
+	it('lehnt eine unbekannte Stadt-Auswahl ab und sendet nicht', async () => {
+		const fetchMock = stubBrevo();
+		const response = await POST(buildEvent(buildFormData({ cityId: 'muenchen' })) as never);
+
+		expect(response.status).toBe(400);
+		const body = await response.json();
+		expect(body.errors.vehicles[0].cityId).toBe('Diese Bußgeldstelle gibt es nicht.');
+		expect(fetchMock).not.toHaveBeenCalled();
+	});
+});

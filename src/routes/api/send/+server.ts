@@ -1,5 +1,5 @@
 import { BREVO_API_KEY, BREVO_API_URL, EMAIL_FROM } from '$app/env/private';
-import { CITIES } from '#lib/config/cities.ts';
+import { resolveVehicleCity } from '#lib/config/resolveCity.ts';
 import { getRecipientEmail } from '#lib/config/cities.server.ts';
 import {
 	buildEmailTemplateInput,
@@ -59,17 +59,24 @@ export const POST: RequestHandler = async ({ request, getClientAddress }) => {
 	const data: ReportFormData = {
 		...parsed.profile,
 		photos,
-		vehicles: [vehicle]
+		vehicles: [vehicle],
+		legalDeclarationConfirmed: parsed.legalDeclarationConfirmed
 	};
 
 	// Erneute Validierung an der Trust-Boundary: die clientseitige Prüfung sagt nichts über
-	// eine direkt an diesen Endpunkt gerichtete Anfrage aus.
+	// eine direkt an diesen Endpunkt gerichtete Anfrage aus. Sie lehnt auch Tatorte außerhalb
+	// aller Städte, unbekannte Stadt-Auswahlen und eine fehlende Belehrung ab.
 	const errors = validateReportForm(data);
 	if (!isFormValid(errors)) {
 		return Response.json({ error: 'Formulardaten sind ungültig.', errors }, { status: 400 });
 	}
 
-	const city = CITIES.koeln;
+	const city = resolveVehicleCity(vehicle);
+	// Nach der Validierung nicht erreichbar; schützt davor, dass Validierung und Auflösung
+	// auseinanderlaufen und eine Anzeige ohne zuständige Stadt rausginge.
+	if (!city) {
+		return Response.json({ error: 'Keine zuständige Bußgeldstelle.' }, { status: 400 });
+	}
 	const incidentTypes = resolveVehicleIncidentTypes(city, vehicle);
 	if (incidentTypes.length !== vehicle.incidentTypeIds.length) {
 		return Response.json({ error: 'Unbekannte Verstoßart.' }, { status: 400 });
