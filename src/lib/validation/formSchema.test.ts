@@ -59,7 +59,8 @@ const makeValidData = (): ReportFormData => {
 		addressCity: 'Köln',
 		email: 'max@example.com',
 		photos: [photo],
-		vehicles: [makeVehicle({}, [photo.id])]
+		vehicles: [makeVehicle({}, [photo.id])],
+		legalDeclarationConfirmed: false
 	};
 };
 
@@ -687,5 +688,13 @@ describe('isRequiredMessage', () => {
 
 	it('erkennt Meldungen zu ungültigen Werten nicht als Pflichtmeldung', () => {
 		expect(isRequiredMessage('Postleitzahl muss aus 5 Ziffern bestehen.')).toBe(false);
+	});
+});
+
+describe('validateReportForm: Verstoßarten', () => {
+	it.each(['unbekannte-art', 'kreuzung'])('lehnt die nicht auswählbare Verstoßart %s ab', (id) => {
+		const data = makeValidData();
+		data.vehicles[0].incidentTypeIds = ['halteverbot', id];
+		expect(validateReportForm(data).vehicles?.[0].incidentTypeIds).toBe('Unbekannte Verstoßart.');
 	});
 });

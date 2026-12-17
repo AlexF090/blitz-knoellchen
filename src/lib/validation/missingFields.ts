@@ -15,8 +15,8 @@ export interface FormIssue {
 
 /**
  * Listet alle Fehler des Formulars in der Reihenfolge, in der sie auf der Seite stehen: Fotos,
- * Angaben der meldenden Person, jedes Fahrzeug, zuletzt die Belehrung. Bei mehreren Fahrzeugen nennt jede Meldung
- * ihren Vorfall, damit sie in der Statuszeile eindeutig bleibt.
+ * Angaben der meldenden Person, jedes Fahrzeug, zuletzt die Belehrung. Bei mehreren Fahrzeugen
+ * nennt jede Meldung ihren Vorfall, damit sie in der Statuszeile eindeutig bleibt.
  */
 export const listFormIssues = (formErrors: FormErrors, vehicleIds: string[]): FormIssue[] => {
 	const issues: FormIssue[] = [];

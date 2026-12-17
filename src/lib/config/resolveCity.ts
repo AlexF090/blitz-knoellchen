@@ -56,6 +56,16 @@ export const findRequiredLegalDeclarations = (
 };
 
 /**
+ * Gilt eine erteilte Bestätigung der Belehrung weiter? Nur solange mindestens ein Fahrzeug an
+ * eine Stadt mit Belehrung geht: Entfällt die Belehrung (Fahrzeug entfernt, Stadt gewechselt),
+ * ist die Bestätigung hinfällig, und eine spätere Anzeige an diese Stadt fragt neu.
+ */
+export const keepLegalDeclarationConfirmation = (
+	confirmed: boolean,
+	vehicles: CityResolutionFields[]
+): boolean => confirmed && findRequiredLegalDeclarations(vehicles).length > 0;
+
+/**
  * Hinweis, wenn die manuell gewählte Bußgeldstelle nicht zur Stadt der Tatort-PLZ passt, sonst
  * `null`. Er blockiert nicht: Am Stadtrand gehört eine Straße mitunter zu einer anderen Stadt als
  * ihre PLZ. Ohne erkannte Stadt der PLZ ist die Auswahl gerade der vorgesehene Weg, also kein Hinweis.

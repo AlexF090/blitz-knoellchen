@@ -5,6 +5,7 @@ import {
 	findCityById,
 	findCityByPostcode,
 	findRequiredLegalDeclarations,
+	keepLegalDeclarationConfirmation,
 	resolveVehicleCity
 } from './resolveCity.ts';
 
@@ -138,5 +139,28 @@ describe('describeCityOverrideMismatch', () => {
 		expect(
 			describeCityOverrideMismatch({ locationPostcode: '53111', cityId: 'berlin' })
 		).toBeNull();
+	});
+});
+
+describe('keepLegalDeclarationConfirmation', () => {
+	it('behält die Bestätigung, solange ein Fahrzeug an Siegburg geht', () => {
+		expect(
+			keepLegalDeclarationConfirmation(true, [
+				{ locationPostcode: '50667' },
+				{ locationPostcode: '53721' }
+			])
+		).toBe(true);
+	});
+
+	it('verwirft sie, sobald kein Fahrzeug mehr an eine Stadt mit Belehrung geht', () => {
+		expect(keepLegalDeclarationConfirmation(true, [{ locationPostcode: '50667' }])).toBe(false);
+		expect(keepLegalDeclarationConfirmation(true, [])).toBe(false);
+		expect(
+			keepLegalDeclarationConfirmation(true, [{ locationPostcode: '53721', cityId: 'koeln' }])
+		).toBe(false);
+	});
+
+	it('erteilt von sich aus keine Bestätigung', () => {
+		expect(keepLegalDeclarationConfirmation(false, [{ locationPostcode: '53721' }])).toBe(false);
 	});
 });

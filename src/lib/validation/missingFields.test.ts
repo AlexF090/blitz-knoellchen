@@ -94,7 +94,8 @@ describe('listFormIssues', () => {
 			email: 'alex@example.org',
 			phone: '',
 			photos: [],
-			vehicles: [createEmptyVehicle('v')]
+			vehicles: [createEmptyVehicle('v')],
+			legalDeclarationConfirmed: false
 		} satisfies ReportFormData;
 		const errors = validateReportForm(form);
 		expect(listFormIssues(errors, ['v'])[0].target).toEqual(findFirstErrorTarget(errors, ['v']));

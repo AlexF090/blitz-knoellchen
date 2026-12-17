@@ -1,5 +1,5 @@
 import type { GeocodeAddress } from '#lib/geocode/geocodeAddress.ts';
-import { findParkingOnlyIncidentTypes } from '#lib/config/cities.ts';
+import { findParkingOnlyIncidentTypes, INCIDENT_TYPES } from '#lib/config/cities.ts';
 import {
 	findCityById,
 	findCityByPostcode,
@@ -167,11 +167,10 @@ export interface ReportFormData {
 	photos: PhotoEntry[];
 	vehicles: VehicleEntry[];
 	/**
-	 * Bestätigung der Belehrung, die eine Stadt verlangt (s. `City.legalDeclaration`). Fehlt sie,
-	 * gilt sie als nicht erteilt; sie wird nicht im Entwurf gespeichert, jede Anzeige wird neu
-	 * bestätigt.
+	 * Bestätigung der Belehrung, die eine Stadt verlangt (s. `City.legalDeclaration`). Sie wird nicht im Entwurf gespeichert, jede
+	 * Anzeige wird neu bestätigt.
 	 */
-	legalDeclarationConfirmed?: boolean;
+	legalDeclarationConfirmed: boolean;
 }
 
 /** Fehlermeldungen des gesamten Formulars; `vehicles` ist positionsgleich zu ReportFormData. */
@@ -283,8 +282,12 @@ export const validateVehicleFields = (vehicle: VehicleEntry): VehicleErrors => {
 	}
 	if (!vehicle.make.trim()) errors.make = REQUIRED_MESSAGES.make;
 	if (!vehicle.color.trim()) errors.color = REQUIRED_MESSAGES.color;
-	if (vehicle.incidentTypeIds.length === 0)
+	if (vehicle.incidentTypeIds.length === 0) {
 		errors.incidentTypeIds = REQUIRED_MESSAGES.incidentTypes;
+	} else if (vehicle.incidentTypeIds.some((id) => !INCIDENT_TYPES.some((type) => type.id === id))) {
+		// Gültig sind nur auswählbare Verstoßarten; auch veraltete Ids gehören nicht dazu.
+		errors.incidentTypeIds = 'Unbekannte Verstoßart.';
+	}
 	if (vehicle.impairmentIds.some((id) => !IMPAIRMENT_OPTIONS.some((option) => option.id === id)))
 		errors.impairmentIds = 'Unbekannte Angabe zur Behinderung.';
 	if (

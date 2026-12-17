@@ -10,9 +10,9 @@ import { buildHistoryEntry } from '#lib/history/buildHistoryEntry.ts';
 import type { HistoryEntry } from '#lib/history/db.ts';
 import type { PhotoEntry, ReportFormData, VehicleEntry } from '#lib/validation/formSchema.ts';
 import { normalizeLicensePlate } from '#lib/validation/formSchema.ts';
-import { resolveVehicleRecipient } from './resolveVehicleRecipient';
-import { buildSendFormData } from './sendFormData';
-import type { VehicleSendResult } from './sendResults';
+import { resolveVehicleRecipient } from './resolveVehicleRecipient.ts';
+import { buildSendFormData } from './sendFormData.ts';
+import type { VehicleSendResult } from './sendResults.ts';
 
 /** Die abzusendende Anzeige plus die von außen injizierten Seiteneffekte. */
 export interface SubmitVehicleReportsInput {
@@ -141,7 +141,7 @@ export const submitVehicleReports = async ({
 				vehicleTotal: form.vehicles.length,
 				mode,
 				previousReports,
-				legalDeclarationConfirmed: form.legalDeclarationConfirmed ?? false,
+				legalDeclarationConfirmed: form.legalDeclarationConfirmed,
 				photos: vehiclePhotos.map((photo, photoIndex) => ({
 					blob: photo.blob,
 					fileName: `beweisfoto-${photoIndex + 1}.jpg`
