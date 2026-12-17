@@ -5,8 +5,8 @@ Blitz-Knöllchen. Einstieg, Setup und Kommandos: [`../README.md`](../README.md).
 
 ## Projektüberblick
 
-**Blitz-Knöllchen** ist eine Progressive Web App, mit der Falschparker der Bußgeldstelle Köln
-per E-Mail gemeldet werden können ("Fremdanzeige"). Zielgruppe: Menschen, die spontan im
+**Blitz-Knöllchen** ist eine Progressive Web App, mit der Falschparker in Köln, Bonn und Siegburg
+der Bußgeldstelle der jeweiligen Stadt per E-Mail gemeldet werden können ("Fremdanzeige"). Zielgruppe: Menschen, die spontan im
 Alltag ein falsch geparktes Auto sehen und es in rund 30 Sekunden vom Smartphone aus melden
 wollen, ohne eine native Mail-App zu öffnen. Ablauf: Foto machen → App liest Datum/GPS aus den
 EXIF-Daten aus und ermittelt per Reverse-Geocoding eine Adresse → Verstoßart wählen → Absenden
@@ -96,11 +96,12 @@ lassen. Beide Endpunkte teilen sich stattdessen ein gemeinsames Soft-Limit-Modul
 (`src/lib/geocode/rateLimiter.ts`, 250 ms Mindestabstand pro Isolate), da Geoapifys Limit von
 5 Anfragen pro Sekunde für beide gilt; Client-seitiges Debounce (~300ms) ist der wichtigste Hebel gegen Request-Flut.
 
-Die Autocomplete-Suche ist zusätzlich per Geoapify-Filter `rect:` hart auf eine
-Köln-Bounding-Box begrenzt (`KOELN_RECTANGLE` in `src/lib/geocode/autocomplete.ts`) — die App
-deckt aktuell nur Köln ab (s. u., "Weitere Stadt hinzufügen"), striktes statt weiches Bounding
-vermeidet irrelevante Vorschläge aus anderen Städten. Wird eine zweite Stadt ergänzt, muss die
-Bounding-Box parametrisiert werden (z. B. pro `city.id`), statt weiter hart codiert zu sein.
+Die Autocomplete-Suche ist zusätzlich per Geoapify-Filter `rect:` hart auf ein Rechteck begrenzt,
+das alle Städte umschließt (`SEARCH_RECTANGLE` in `src/lib/geocode/autocomplete.ts`, berechnet aus
+`City.autocompleteRectangle`). Ein Rechteck je Stadt geht nicht: Geoapify verknüpft mehrere Filter
+per `|` mit UND und erlaubt je Filtertyp nur einen. Orte zwischen den Städten (z. B. Hürth,
+Troisdorf) tauchen deshalb als Vorschlag auf; die PLZ-Prüfung des Formulars fängt sie ab (s.
+„Städte“ unten).
 
 `parseExif` (`src/lib/exif/parseExif.ts`) nutzt **`exifreader`**, nicht `exifr`: `exifr` hat
 einen fest einprogrammierten Größen-Sanity-Check für die `ftyp`-Box von HEIC-Dateien, den neuere
@@ -122,8 +123,8 @@ Adresse, E-Mail) liegt separat im Store `profile` derselben IndexedDB
 
 ### Historie speichert den vollständigen Vorfall
 
-`HistoryEntry.incident` (optional, keine DB-Migration, DB-Version bleibt) hält zum Versandzeitpunkt
-alle Angaben zum Vorfall fest: Tatzeit (`timeMode`, `date`, `time`, `endTime`), strukturierten Ort
+`HistoryEntry.incident` (optional) hält zum Versandzeitpunkt alle Angaben zum Vorfall fest: die
+Stadt, an deren Bußgeldstelle die Anzeige ging (`cityId`, Pflichtfeld), Tatzeit (`timeMode`, `date`, `time`, `endTime`), strukturierten Ort
 samt GPS des ersten Fotos, Kennzeichen (normalisiert), Fahrzeugart, Marke, Farbe, Verstöße,
 Behinderung und gefährdete Personen (jeweils ids und Beschriftungen), Notizen,
 `mentionPreviousReports` sowie Empfänger, Modus, Betreff und Mailtext der versendeten E-Mail.
@@ -133,6 +134,11 @@ Export. Den Mailtext erzeugt `submitVehicleReports` mit denselben Funktionen wie
 bleiben für ältere Einträge und die bestehende Anzeige. Alles bleibt lokal; die
 Sicherungsdatei (`backupSchema.ts`) validiert und überträgt das Feld, ältere Sicherungen ohne das
 Feld bleiben gültig, und die Datenschutzerklärung nennt es.
+
+`cityId` kam mit der zweiten Stadt hinzu. Bis dahin ging jede Anzeige nach Köln; deshalb setzt das
+IndexedDB-Upgrade auf Version 5 bei allen vorhandenen Vorfällen `cityId = 'koeln'`, und der Import
+einer Sicherung ohne Stadt tut dasselbe (`BACKUP_VERSION` bleibt 1). Eine unbekannte Stadt in einer
+Sicherung lässt den Import scheitern. Die Historie nennt die Bußgeldstelle je Eintrag.
 
 ### Wiederholungshinweis aus der lokalen Historie
 
@@ -556,11 +562,11 @@ E-Mail-Vorschau-Adresse ab und schickt den Modus beim Absenden als `mode`-Feld i
 fällt bei jedem anderen/fehlenden Wert **sicher auf `'demo'`** zurück — ein manipulierter oder
 vergessener Client-Wert darf nie zu einem ungewollten Live-Versand führen.
 
-Empfänger-seitig gibt es dafür zwei getrennte Env-Vars statt der bisherigen einen
-(`RECIPIENT_EMAIL` → `RECIPIENT_EMAIL_DEMO`/`RECIPIENT_EMAIL_LIVE`,
+Empfänger-seitig gibt es eine gemeinsame Demo-Adresse (`RECIPIENT_EMAIL_DEMO`) und je Stadt eine
+Live-Adresse (`RECIPIENT_EMAIL_LIVE_KOELN`, `_BONN`, `_SIEGBURG`;
 `src/lib/config/cities.server.ts`, `getRecipientEmail(cityId, mode)`) — bewusst über Env-Vars
-statt hartcodiert im Code, damit sich die Zieladresse der Stadt Köln ohne Deploy ändern lässt
-und alle Empfänger-Adressen an einer Stelle konfigurierbar bleiben. Die offizielle Adresse der
+statt hartcodiert im Code, damit sich die Zieladressen ohne Deploy ändern lassen und alle
+Empfänger-Adressen an einer Stelle konfigurierbar bleiben. Die offizielle Adresse der
 Bußgeldstelle Köln für Fremdanzeigen ist laut
 ["Falsch geparktes Fahrzeug melden – Stadt Köln"](https://www.stadt-koeln.de/service/produkte/00449/index.html)
 **`bussgeldstelle@stadt-koeln.de`** (Stand 2026-09-13, vor Produktivbetrieb erneut
@@ -568,8 +574,14 @@ gegenprüfen, s. auch FAQ-Rohtext-Abschnitt oben).
 
 ### Bußgeld-Schätzung aus der Konfiguration, ohne Gewähr
 
-Jede Verstoßart trägt in `src/lib/config/cities.ts` ihre Regelsätze nach Bußgeldkatalog
-(`fines`: Halten und Parken, je Grundbetrag, „mit Behinderung“ und „mit Gefährdung“). Die
+Jede Verstoßart trägt in `src/lib/config/cities.ts` (`INCIDENT_TYPES`, für alle Städte gleich,
+weil der Bußgeldkatalog bundeseinheitlich ist) ihre Regelsätze nach Bußgeldkatalog
+(`fines`: Halten und Parken, je Grundbetrag, „mit Behinderung“ und „mit Gefährdung“) und zu jeder
+Stufe die Tatbestandsnummer (`catalogNumbers`, TBNR aus dem bundeseinheitlichen
+Tatbestandskatalog, Quelle weg.li/charges, Stand 22.08.2024). `pickFineTier` wählt die Stufe einmal
+für Betrag und TBNR; die E-Mail nennt die TBNR je Verstoß („Art des Verstoßes: … (TBNR 141312)“).
+Zeitstufen (z. B. „länger als 1 Stunde“) bildet die App nicht ab, sie nennt immer den Grund-,
+Behinderungs- oder Gefährdungstatbestand. Die
 reinen Funktionen in `src/lib/fines/` rechnen daraus die Schätzung je Fahrzeug:
 
 - Mehrere Verstöße eines Fahrzeugs sind Tateinheit (§ 19 OWiG): Es zählt der höchste
@@ -1003,13 +1015,16 @@ und ließ jeden Commit `package.json` berühren. Der Hook führt jetzt nur noch 
 | `src/lib/components/VehiclePreviewDialog.svelte`     | Vorschau der E-Mail zu einem Fahrzeug vor dem Absenden                                                                                                                                               |
 | `src/lib/components/SubmitConfirmDialog.svelte`      | Rückfrage vor dem Absenden: Zusammenfassung je Fahrzeug, Empfänger und Betriebsmodus                                                                                                                 |
 | `src/lib/report/submitVehicleReports.ts`             | Reine Funktion: Versand-Schleife über alle Fahrzeuge plus Historie, Seiteneffekte injiziert                                                                                                          |
+| `src/lib/report/reportRecipients.ts`                 | Fasst die Empfänger der Fahrzeuge für den Bestätigungsdialog zusammen, je Adresse mit Städten                                                                                                        |
 | `src/lib/report/locationOrigin.ts`                   | Reine Funktion: ob Tatort und Tatzeit eines Vorfalls aus dem Foto stammen (Kompaktzeile „aus Foto“), und `decideLocationAutoCollapse`: ob der Tatort-Block nach der Foto-Übernahme einmalig zuklappt |
 | `src/lib/server/fixedWindowRateLimiter.ts`           | Rate-Limit pro Schlüssel (IP) im Speicher, drosselt `/api/send`                                                                                                                                      |
 | `src/lib/server/applySecurityHeaders.ts`             | Sicherheits-Header für jede Response, aufgerufen aus `src/hooks.server.ts`                                                                                                                           |
 | `src/lib/image/hasJpegSignature.ts`                  | Prüft die JPEG-Signatur der Anhänge in `/api/send`                                                                                                                                                   |
 | `src/lib/components/branding/`                       | Logo-/Wortmarken-Komponenten (`BrandIcon.svelte`, `LogoLockup.svelte`, `Wordmark.svelte`), s. ADR "Branding-Assets" oben                                                                             |
-| `src/lib/config/cities.ts`                           | Client-sicherer Städte-Katalog (`incidentTypes`, `buildEmailBody`), **kein** Env-Import                                                                                                              |
+| `src/lib/config/cities.ts`                           | Client-sicherer Städte-Katalog (`CITIES` mit PLZ, Suchrechteck, Belehrung) und gemeinsame `INCIDENT_TYPES`, **kein** Env-Import                                                                      |
 | `src/lib/config/cities.server.ts`                    | Serverseitige, modusabhängige Empfänger-Zuordnung (`$app/env/private`), getrennt von `cities.ts`                                                                                                     |
+| `src/lib/config/resolveCity.ts`                      | Stadt eines Fahrzeugs aus PLZ oder manueller Auswahl, Hinweis bei Abweichung, benötigte Belehrungen                                                                                                  |
+| `src/lib/config/recipientEmails.ts`                  | Empfänger aller Städte je Modus als Tabelle für die Seite (`findRecipientEmail`)                                                                                                                     |
 | `src/lib/appMode.svelte.ts`                          | Client-Runen-Modul für die Demo-/Live-Modus-Wahl, s. ADR "Live-Modus als Standard" oben                                                                                                              |
 | `src/lib/components/AppModeDialog.svelte`            | Live-/Demo-Auswahldialog, öffnet sich über das Header-Badge, global in `+layout.svelte`                                                                                                              |
 | `src/lib/config/vehicleMakes.ts`                     | Kuratierte Marken (alphabetisch), häufige Marken (KBA) und „Unbekannt“ für die Marke-Combobox                                                                                                        |
@@ -1179,18 +1194,59 @@ npm run og-image    # Link-Vorschaubild static/og-image.png neu erzeugen
   Zeilen einer Gruppe sind direkte Geschwister mit `group-row`, damit die Haarlinie entsteht.
   Keine eigenen Schatten, Ränder oder Radien für Karten.
 
-## Weitere Stadt hinzufügen (hypothetisch, aktuell nicht umgesetzt)
+## Städte
 
-Aktuell ist ausschließlich Köln aktiv, aber die Struktur blockiert eine spätere Erweiterung
-nicht:
+Die App meldet an die Bußgeldstellen von Köln, Bonn und Siegburg. Jede Stadt ist ein Eintrag in
+`CITIES` (`src/lib/config/cities.ts`) mit `id`, `label`, Postleitzahlen (`postcodes`),
+Suchrechteck (`autocompleteRectangle`), `buildEmailBody` und optional `legalDeclaration`.
 
-1. In `src/lib/config/cities.ts` einen zweiten Eintrag im `CITIES`-Record ergänzen (`id`,
-   `label`, `incidentTypes`, `buildEmailBody`).
-2. In `src/lib/config/cities.server.ts` die zugehörigen Empfänger-E-Mails in
-   `DEMO_RECIPIENT_EMAILS`/`LIVE_RECIPIENT_EMAILS` ergänzen (je eine eigene ENV-Variable in
-   `src/env.ts`, da `$app/env/private` nur serverseitig importierbar ist).
-3. Keine UI zur Stadtauswahl bauen, solange nicht explizit gefordert — das ist bewusst
-   außerhalb des aktuellen Scopes (YAGNI).
+- **Stadt pro Fahrzeug, aus der PLZ mit manueller Überschreibung.** `resolveVehicleCity`
+  (`src/lib/config/resolveCity.ts`) nimmt `VehicleEntry.cityId`, falls gesetzt, sonst die Stadt
+  der Tatort-PLZ. Die PLZ-Listen sind explizit, weil 50xxx auch Hürth, Frechen, Brühl, Pulheim
+  und Wesseling enthält. Köln ohne 51373 (Leverkusen) und 51467 (Bergisch Gladbach), obwohl je
+  ein bis zwei Kölner Straßen dort liegen; dafür gibt es die Auswahl „Bußgeldstelle“ im
+  Tatort-Block (Automatisch · Köln · Bonn · Siegburg). Passt die Auswahl nicht zur PLZ, zeigt die
+  App einen Hinweis, blockiert aber nicht.
+- **Tatort außerhalb aller Städte** ohne Auswahl ist ein Validierungsfehler an der PLZ.
+- **Server vertraut dem Client nicht:** `api/send` löst die Stadt selbst auf; eine unbekannte
+  `cityId` oder eine PLZ außerhalb aller Städte ergibt 400.
+- **Empfänger:** Die Seite bekommt alle Empfänger je Stadt und Modus (`+page.server.ts`,
+  `RecipientEmails`). Vorschau und Bestätigungsdialog zeigen je Fahrzeug den Empfänger seiner
+  Stadt; bei mehreren Städten listet der Dialog alle Bußgeldstellen.
+- **Belehrung:** Verlangt eine Stadt eine Belehrung (`legalDeclaration`, aktuell nur Siegburg),
+  erscheint unter den Vorfällen eine Pflicht-Checkbox mit dem vollen Text, sobald ein Fahrzeug an
+  diese Stadt geht. Die Bestätigung wird nicht im Entwurf gespeichert, der Server prüft sie
+  erneut (`legalDeclarationConfirmed`), und die Belehrung steht vor der Grußformel in der E-Mail.
+
+- **Tests erreichen keine Behörde:** E2E-Tests und Screenshots übergeben Platzhalter-Empfänger
+  (`*@example.org`) und einen Dummy-Key aus `e2e/testEnvironment.ts` per `--var`, was die lokale
+  `.env` überstimmt. Der Brevo-Mock lehnt jede andere Empfänger-Domain mit 403 ab
+  (`e2e/brevo-mock-guard.e2e.ts`), und im Vitest-Server-Projekt wirft ungestubbtes `fetch`
+  (`src/vitest-server-setup.ts`).
+
+### Vorgaben aus dem Siegburger Formular
+
+Stand 2026-12-16, Quelle: Formular „Fremdanzeige“ der Stadt Siegburg (`Fremdanzeige-F.pdf`),
+Annahme per E-Mail an `fremdanzeigen@siegburg.de`. Das Formular verlangt:
+
+- die Belehrung nach § 105 Abs. 1 OWiG i. V. m. § 469 StPO über die Kostentragung bei
+  vorsätzlich oder leichtfertig unwahrer Anzeige und die ausdrückliche Bestätigung, dass die
+  Angaben wahr sind, auch für eine Hauptverhandlung;
+- je Verstoß die Tatbestandsnummer (für alle Städte umgesetzt, s. „Bußgeld-Schätzung“);
+- einige Verstoßarten, die vorher fehlten (Bewohnerparken, Parkscheibe, Parkflächenmarkierung,
+  Behinderung durch mangelnde Sorgfalt); sie gelten für alle Städte.
+
+Eine Unterschrift verlangt die App nicht. Ob die E-Mail ohne Unterschrift reicht, ist mit dem
+Ordnungsamt Siegburg noch nicht geklärt.
+
+### Weitere Stadt hinzufügen
+
+1. In `src/lib/config/cities.ts` einen Eintrag in `CITIES` mit PLZ-Liste (amtliche Quelle im
+   Kommentar) und Suchrechteck ergänzen; `legalDeclaration` nur, wenn die Stadt eine verlangt.
+2. In `src/env.ts` eine Variable `RECIPIENT_EMAIL_LIVE_<STADT>` deklarieren und in
+   `src/lib/config/cities.server.ts` eintragen; außerdem in `.env.example`, `.github/workflows/ci.yml`,
+   `e2e/testEnvironment.ts` (Platzhalter `*@example.org`) und als Platzhalter in Workers Builds.
+3. Texte prüfen: Claim (Layout, JSON-LD, Manifest, OG-Bild), FAQ, Datenschutzerklärung.
 
 ## Umgebungsvariablen
 

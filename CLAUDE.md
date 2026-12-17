@@ -69,7 +69,15 @@ npm run og-image                       # Link-Vorschaubild static/og-image.png n
 - Umgebungsvariablen sind in `src/env.ts` deklariert und werden über `$app/env/private`
   importiert. Keine Variable trägt `static: true`, sonst stünde der Wert im Worker-Bundle.
   `wrangler dev` (`npm run preview`) liest echte Werte aus der lokalen `.env` bzw. `.dev.vars`.
-  Darum übergibt `npm run screenshots` alle sichtbaren Werte per `--var`, das hat Vorrang.
+  Darum übergeben E2E-Tests und `npm run screenshots` alle Empfänger und den Brevo-Key aus
+  `e2e/testEnvironment.ts` per `--var`, das hat Vorrang.
+- Tests dürfen nie eine echte Behörde erreichen. Drei Sperren: Platzhalter-Empfänger
+  (`*@example.org`) aus `e2e/testEnvironment.ts`, der Brevo-Mock lehnt jede andere Domain mit 403
+  ab (`e2e/brevo-mock-guard.e2e.ts`), und im Vitest-Server-Projekt wirft ungestubbtes `fetch`
+  (`src/vitest-server-setup.ts`). Neue Städte und Tests senden nur an Platzhalter.
+- Eine neue Pflicht-Variable (z. B. `RECIPIENT_EMAIL_LIVE_<STADT>`) gehört in `src/env.ts`,
+  `.env.example`, `.github/workflows/ci.yml`, `e2e/testEnvironment.ts` und als Platzhalter in
+  Workers Builds.
 - Der Build verlangt alle Pflicht-Umgebungsvariablen, auch wenn sie erst zur Laufzeit gelesen
   werden (SvelteKit prüft sie beim „Analysing routes“). Workers Builds hat dafür Platzhalter als
   Build-Variablen; eine neue Pflicht-Variable muss dort ebenfalls eingetragen werden.
