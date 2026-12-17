@@ -217,8 +217,8 @@
 			</ul>
 			<p class="mt-2">
 				Welche Stadt zuständig ist, ergibt sich aus der Postleitzahl des Tatorts oder aus deiner
-				Auswahl im Formular. Bei mehreren Fahrzeugen erhält jede Stadt nur die Anzeigen zu Verstößen
-				in ihrem Gebiet.
+				Auswahl im Formular. Bei mehreren Fahrzeugen erhält jede Bußgeldstelle nur die Anzeigen, für
+				die die Postleitzahl des Tatorts oder deine Auswahl auf sie verweist.
 			</p>
 			<p class="mt-2">
 				Im <strong>Demo-Modus</strong> geht die Anzeige nicht an die Bußgeldstelle, sondern an eine Test-Adresse
