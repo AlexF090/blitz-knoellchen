@@ -11,6 +11,10 @@
 	import type { PreviousReport } from '#lib/history/previousReport.ts';
 	import { blobSrc } from '#lib/photo/blobSrc.ts';
 	import { describeCitiesWithoutRecipient } from '#lib/report/resolveVehicleRecipient.ts';
+	import {
+		SINGLE_VEHICLE_MAIL_NUMBERING,
+		type VehicleMailNumbering
+	} from '#lib/report/vehicleMailNumbering.ts';
 	import { buttonSecondary } from '#lib/ui/buttonStyles.ts';
 	import type { PhotoEntry, ProfileFields, VehicleEntry } from '#lib/validation/formSchema.ts';
 	import ConfirmDialog from './ConfirmDialog.svelte';
@@ -20,8 +24,14 @@
 		/** Wird per `bind:this` gesetzt; darüber öffnet der Aufrufer den Dialog. */
 		dialog: HTMLDialogElement | undefined;
 		vehicle: VehicleEntry;
+		/** Position im Formular; nur für den Titel des Dialogs. */
 		index: number;
 		total: number;
+		/**
+		 * Nummer der Mail unter den Mails an dieselbe Bußgeldstelle, wie sie der Versand vergibt;
+		 * ohne Angabe gilt das Fahrzeug als einzige Anzeige an seine Stelle.
+		 */
+		mailNumbering?: VehicleMailNumbering;
 		/** Alle Fotos der Anzeige — daraus werden die diesem Fahrzeug zugeordneten gefiltert. */
 		pool: PhotoEntry[];
 		/** Zuständige Stadt; `null` außerhalb aller Städte, dann gibt es keine Vorschau. */
@@ -42,6 +52,7 @@
 		vehicle,
 		index,
 		total,
+		mailNumbering = SINGLE_VEHICLE_MAIL_NUMBERING,
 		pool,
 		city,
 		profile,
@@ -67,8 +78,8 @@
 				vehicle,
 				incidentTypes: resolveVehicleIncidentTypes(vehicle),
 				photoCount: vehicle.photoIds.length,
-				vehicleIndex: index + 1,
-				vehicleTotal: total,
+				vehicleIndex: mailNumbering.index,
+				vehicleTotal: mailNumbering.total,
 				previousReports: vehicle.mentionPreviousReports ? previousReports : [],
 				city
 			})

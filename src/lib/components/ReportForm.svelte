@@ -52,6 +52,7 @@
 		type VehicleSendResult
 	} from '#lib/report/sendResults.ts';
 	import { submitVehicleReports } from '#lib/report/submitVehicleReports.ts';
+	import { numberVehicleMailsPerRecipient } from '#lib/report/vehicleMailNumbering.ts';
 	import {
 		buttonDestructive,
 		buttonPrimary,
@@ -71,8 +72,8 @@
 		keepCheckedVehicleErrors,
 		listFormIssues,
 		listVehicleOverview,
-		selectCheckedIssues,
 		isLegalDeclarationChecked,
+		selectCheckedIssues,
 		type VehicleOverviewEntry
 	} from '#lib/validation/missingFields.ts';
 	import { ChevronRight, TriangleAlert } from '@lucide/svelte';
@@ -126,6 +127,8 @@
 		form.vehicles.map((vehicle) => estimateFees(estimateVehicleFine(vehicle, INCIDENT_TYPES)))
 	);
 	const vehicleIds = $derived(form.vehicles.map((vehicle) => vehicle.id));
+	/** Nummer der Mail je Fahrzeug unter den Mails an dieselbe Bußgeldstelle, wie sie der Versand vergibt. */
+	const mailNumbering = $derived(numberVehicleMailsPerRecipient(form.vehicles, recipientEmailFor));
 	// Die Bestätigung gehört zur Belehrung einer Stadt: Geht kein Fahrzeug mehr dorthin, entfällt sie.
 	$effect(() => {
 		const stillConfirmed = keepLegalDeclarationConfirmation(
@@ -242,13 +245,13 @@
 	/** Belehrungen der Städte, an die die Vorfälle gehen; leer, wenn keine Stadt eine verlangt. */
 	const requiredLegalDeclarations = $derived(findRequiredLegalDeclarations(form.vehicles));
 	// Wie die übrigen Felder erst nach dem Absende-Versuch, dann live.
+	// Und nur, wenn ein geprüfter Vorfall die Belehrung verlangt: Ein später hinzugekommener
+	// Vorfall startet ohne Warnungen.
 	const shownLegalDeclarationError = $derived(
 		checkedVehicleIds && isLegalDeclarationChecked(form.vehicles, checkedVehicleIds)
 			? liveErrors?.legalDeclarationConfirmed
 			: undefined
 	);
-	// Und nur, wenn ein geprüfter Vorfall die Belehrung verlangt: Ein später hinzugekommener
-	// Vorfall startet ohne Warnungen.
 
 	/** Stand je Vorfall für die Übersicht in der Desktop-Zusammenfassung. */
 	const vehicleOverview = $derived(
@@ -997,6 +1000,7 @@
 					bind:vehicle={form.vehicles[index]}
 					{index}
 					total={form.vehicles.length}
+					mailNumbering={mailNumbering.get(vehicle.id)}
 					errors={errors.vehicles?.[index]}
 					checked={checkedVehicleIds?.has(vehicle.id) ?? false}
 					pool={form.photos}

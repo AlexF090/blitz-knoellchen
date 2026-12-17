@@ -63,6 +63,7 @@
 	import type { PreviousReport } from '#lib/history/previousReport.ts';
 	import { provideSubmitAttempt } from '#lib/validation/submitAttempt.ts';
 	import VehicleDetailsFieldset from './VehicleDetailsFieldset.svelte';
+	import type { VehicleMailNumbering } from '#lib/report/vehicleMailNumbering.ts';
 	import VehiclePreviewDialog from './VehiclePreviewDialog.svelte';
 
 	/**
@@ -78,6 +79,8 @@
 		vehicle: VehicleEntry;
 		index: number;
 		total: number;
+		/** Nummer der Mail unter den Mails an dieselbe Bußgeldstelle, für die Vorschau. */
+		mailNumbering?: VehicleMailNumbering;
 		errors?: VehicleErrors;
 		/** Der Vorfall bestand beim letzten Absende-Versuch; seine Felder zeigen Fehler live. */
 		checked?: boolean;
@@ -116,6 +119,7 @@
 		vehicle = $bindable(),
 		index,
 		total,
+		mailNumbering,
 		errors,
 		checked = false,
 		pool,
@@ -730,6 +734,7 @@
 	{vehicle}
 	{index}
 	{total}
+	{mailNumbering}
 	{pool}
 	{city}
 	{profile}

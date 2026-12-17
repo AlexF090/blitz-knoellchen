@@ -18,6 +18,11 @@ import {
 import type { SendOutcome } from './sendClient.ts';
 import { buildSendFormData } from './sendFormData.ts';
 import type { VehicleSendResult } from './sendResults.ts';
+import {
+	SINGLE_VEHICLE_MAIL_NUMBERING,
+	numberVehicleMailsPerRecipient,
+	type VehicleMailNumbering
+} from './vehicleMailNumbering.ts';
 
 /** Die abzusendende Anzeige plus die von außen injizierten Seiteneffekte. */
 export interface SubmitVehicleReportsInput {
@@ -44,9 +49,10 @@ const FALLBACK_EMAIL_BODY =
 /** Wie die Bausteine der E-Mail, nur mit dem ganzen Formular statt Profil und Fahrzeuganzahl. */
 interface StoredEmailInput extends Omit<
 	BuildEmailTemplateInputOptions,
-	'profile' | 'vehicleTotal' | 'previousReports'
+	'profile' | 'vehicleIndex' | 'vehicleTotal' | 'previousReports'
 > {
 	form: ReportFormData;
+	numbering: VehicleMailNumbering;
 	previousReports: PreviousReport[];
 }
 
@@ -61,7 +67,7 @@ const buildStoredEmail = ({
 	vehicle,
 	incidentTypes,
 	photoCount,
-	vehicleIndex,
+	numbering,
 	previousReports
 }: StoredEmailInput): { subject: string; body: string } => {
 	try {
@@ -71,8 +77,8 @@ const buildStoredEmail = ({
 				vehicle,
 				incidentTypes,
 				photoCount,
-				vehicleIndex,
-				vehicleTotal: form.vehicles.length,
+				vehicleIndex: numbering.index,
+				vehicleTotal: numbering.total,
 				previousReports: sanitizePreviousReports(previousReports),
 				city
 			})
@@ -103,8 +109,10 @@ export const submitVehicleReports = async ({
 }: SubmitVehicleReportsInput): Promise<VehicleSendResult[]> => {
 	const photoById = new Map(form.photos.map((photo) => [photo.id, photo]));
 	const results: VehicleSendResult[] = [];
+	// Die Nummer in Betreff und Text zählt je Bußgeldstelle, so wie dort die Mails eintreffen.
+	const mailNumbering = numberVehicleMailsPerRecipient(form.vehicles, recipientEmailFor);
 
-	for (const [index, vehicle] of form.vehicles.entries()) {
+	for (const vehicle of form.vehicles) {
 		// Die Validierung lässt kein Fahrzeug ohne zuständige Stadt durch; falls doch, wird es nicht
 		// gesendet statt an eine falsche Bußgeldstelle.
 		const { city, email: recipientEmail } = resolveVehicleRecipient(vehicle, recipientEmailFor);
@@ -121,6 +129,9 @@ export const submitVehicleReports = async ({
 			});
 			continue;
 		}
+
+		// Hat einen Eintrag, sobald Stadt und Empfänger feststehen, also nach dem Überspringen oben.
+		const numbering = mailNumbering.get(vehicle.id) ?? SINGLE_VEHICLE_MAIL_NUMBERING;
 
 		const vehiclePhotos = vehicle.photoIds
 			.map((id) => photoById.get(id))
@@ -141,8 +152,8 @@ export const submitVehicleReports = async ({
 			buildSendFormData({
 				profile: form,
 				vehicle,
-				vehicleIndex: index + 1,
-				vehicleTotal: form.vehicles.length,
+				vehicleIndex: numbering.index,
+				vehicleTotal: numbering.total,
 				mode,
 				previousReports,
 				legalDeclarationConfirmed: form.legalDeclarationConfirmed,
@@ -172,7 +183,7 @@ export const submitVehicleReports = async ({
 				vehicle,
 				incidentTypes,
 				photoCount: vehiclePhotos.length,
-				vehicleIndex: index + 1,
+				numbering,
 				previousReports
 			});
 			await saveHistoryEntry(

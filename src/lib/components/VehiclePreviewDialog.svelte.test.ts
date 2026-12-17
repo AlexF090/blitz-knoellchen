@@ -107,6 +107,21 @@ describe('VehiclePreviewDialog', () => {
 		expect(dialog.querySelector('pre')?.textContent).toBe(email.body);
 	});
 
+	it('nummeriert den Betreff nach der Mail-Nummer, nicht nach der Position im Formular', async () => {
+		const vehicle = makeCompleteVehicle();
+		await renderOpened({
+			...baseProps(),
+			vehicle,
+			index: 3,
+			total: 4,
+			mailNumbering: { index: 2, total: 2 }
+		});
+
+		await expect
+			.element(page.getByText(expectedEmail(vehicle, 1, 2).subject))
+			.toMatchTextContent('(Fahrzeug 2/2)');
+	});
+
 	it('nennt statt der Adresse, dass kein Empfänger hinterlegt ist', async () => {
 		await renderOpened({ ...baseProps(), vehicle: makeCompleteVehicle(), recipientEmail: null });
 

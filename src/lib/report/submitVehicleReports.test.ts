@@ -103,6 +103,43 @@ describe('submitVehicleReports', () => {
 		expect(bodies.map((b) => b.get('vehicleTotal'))).toEqual(['2', '2']);
 	});
 
+	it('nummeriert je Bußgeldstelle; Fahrzeuge anderer Stellen und übersprungene zählen nicht mit', async () => {
+		const bodies: FormData[] = [];
+		const send = vi.fn(async (body: FormData) => {
+			bodies.push(body);
+			return { ok: true };
+		});
+		const inCity = (id: string, locationPostcode: string) => ({
+			...vehicleWith(id, `K-${id.toUpperCase()}1`, []),
+			locationPostcode
+		});
+		const form = formWith(
+			[
+				inCity('a', '50667'),
+				inCity('b', '53721'),
+				inCity('c', '10115'),
+				inCity('d', '50667'),
+				inCity('e', '53111')
+			],
+			[]
+		);
+
+		const { results, saved } = run(form, send);
+		await results;
+
+		// a, d: Köln; b: Siegburg; e: Bonn; c ohne Stadt wird übersprungen.
+		expect(bodies.map((b) => [b.get('vehicleIndex'), b.get('vehicleTotal')])).toEqual([
+			['1', '2'],
+			['1', '1'],
+			['2', '2'],
+			['1', '1']
+		]);
+		// Der gespeicherte Betreff trägt dieselbe Nummer wie die versendete Mail.
+		expect(
+			saved.map((entry) => entry.incident?.email?.subject.match(/\(Fahrzeug [^)]+\)/)?.[0])
+		).toEqual(['(Fahrzeug 1/2)', undefined, '(Fahrzeug 2/2)', undefined]);
+	});
+
 	it('hängt nur die dem jeweiligen Fahrzeug zugeordneten Fotos an', async () => {
 		const bodies: FormData[] = [];
 		const send = vi.fn(async (body: FormData) => {
