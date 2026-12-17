@@ -103,7 +103,11 @@ describe('INCIDENT_TYPES', () => {
 	});
 
 	it('vergibt keine TBNR doppelt', () => {
-		const catalogNumbers = schedules.flatMap(({ schedule }) =>
+		// Ein Tatbestand, der für Halten und Parken gleich gilt, trägt in beiden Sätzen dieselbe TBNR.
+		const distinctSchedules = new Map(
+			schedules.map(({ id, schedule }) => [`${id}/${JSON.stringify(schedule)}`, schedule])
+		);
+		const catalogNumbers = [...distinctSchedules.values()].flatMap((schedule) =>
 			Object.values(schedule.catalogNumbers)
 		);
 		expect(new Set(catalogNumbers).size).toBe(catalogNumbers.length);

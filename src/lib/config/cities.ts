@@ -409,8 +409,12 @@ export const INCIDENT_TYPES: IncidentType[] = [
 		emailLabel: '{noun} unter Behinderung anderer Verkehrsteilnehmer',
 		description:
 			'Das Fahrzeug {verb} so, dass andere Verkehrsteilnehmer mehr als nach den Umständen unvermeidbar behindert wurden.',
-		// § 1 Abs. 2 StVO: Die Behinderung ist Teil des Tatbestands, darum keine eigene Stufe.
-		fines: { parking: { base: 20, catalogNumbers: { base: '101106' } } }
+		// § 1 Abs. 2 StVO: Die Behinderung ist Teil des Tatbestands, darum keine eigene Stufe. Der
+		// Tatbestand gilt für Halten und Parken gleich, deshalb tragen beide denselben Satz.
+		fines: {
+			stopping: { base: 20, catalogNumbers: { base: '101106' } },
+			parking: { base: 20, catalogNumbers: { base: '101106' } }
+		}
 	}
 ];
 

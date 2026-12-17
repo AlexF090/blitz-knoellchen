@@ -234,3 +234,12 @@ describe('findCatalogNumber', () => {
 		).toBe('141323');
 	});
 });
+
+describe('sorgfalt-behinderung', () => {
+	const type = INCIDENT_TYPES.find((candidate) => candidate.id === 'sorgfalt-behinderung');
+
+	it('hat für Halten und Parken denselben Satz samt TBNR 101106', () => {
+		expect(type?.fines.stopping).toEqual(type?.fines.parking);
+		expect(type?.fines.stopping?.catalogNumbers.base).toBe('101106');
+	});
+});
