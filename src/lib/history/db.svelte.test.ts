@@ -216,6 +216,79 @@ describe('Migration von Version 4', () => {
 	});
 });
 
+describe('fehlgeschlagene Migration von Version 4', () => {
+	const createLegacyDatabaseWithEntryWithoutCity = async () => {
+		await deleteDB('blitz-knoellchen');
+		const legacyDb = await openDB('blitz-knoellchen', 4, {
+			upgrade(db) {
+				const store = db.createObjectStore('entries', { keyPath: 'id' });
+				store.createIndex('by-timestamp', 'timestamp');
+				db.createObjectStore('profile', { keyPath: 'id' });
+				db.createObjectStore('draft', { keyPath: 'id' });
+				db.createObjectStore('draftPhotos', { keyPath: 'id' });
+			}
+		});
+		const incidentWithoutCity: Partial<HistoryIncident> = makeIncident();
+		delete incidentWithoutCity.cityId;
+		await legacyDb.put('entries', {
+			...makeEntry({ id: 'mit-vorfall' }),
+			incident: incidentWithoutCity
+		});
+		legacyDb.close();
+	};
+
+	afterEach(() => {
+		vi.restoreAllMocks();
+	});
+
+	it('meldet den Fehler an den Aufrufer und öffnet die Datenbank beim nächsten Zugriff erneut', async () => {
+		const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+		await createLegacyDatabaseWithEntryWithoutCity();
+		const update = vi.spyOn(IDBCursor.prototype, 'update').mockImplementation(() => {
+			throw new DOMException('Schreiben nicht möglich', 'DataError');
+		});
+
+		await expect(listEntries()).rejects.toThrow();
+		expect(consoleError).toHaveBeenCalledWith(
+			'Historie-Einträge ließen sich keiner Stadt zuordnen',
+			expect.any(DOMException)
+		);
+		expect(consoleError).toHaveBeenCalledWith(
+			'Upgrade der Historie-Datenbank abgebrochen',
+			expect.objectContaining({ name: 'AbortError' })
+		);
+
+		update.mockRestore();
+		const entries = await listEntries();
+		expect(entries.map((entry) => entry.incident?.cityId)).toEqual(['koeln']);
+	});
+
+	it('protokolliert einen InvalidStateError beim Abbrechen, statt ihn unbehandelt zu werfen', async () => {
+		const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+		await createLegacyDatabaseWithEntryWithoutCity();
+		const unhandled = vi.fn((event: PromiseRejectionEvent) => event.preventDefault());
+		window.addEventListener('unhandledrejection', unhandled);
+		vi.spyOn(IDBCursor.prototype, 'update').mockImplementation(() => {
+			throw new DOMException('Schreiben nicht möglich', 'DataError');
+		});
+		const originalAbort = IDBTransaction.prototype.abort;
+		vi.spyOn(IDBTransaction.prototype, 'abort').mockImplementation(function (this: IDBTransaction) {
+			originalAbort.call(this);
+			throw new DOMException('Transaktion bereits beendet', 'InvalidStateError');
+		});
+
+		await expect(listEntries()).rejects.toThrow();
+		await new Promise((resolve) => setTimeout(resolve, 0));
+
+		expect(consoleError).toHaveBeenCalledWith(
+			'Upgrade-Transaktion ließ sich nicht abbrechen',
+			expect.objectContaining({ name: 'InvalidStateError' })
+		);
+		expect(unhandled).not.toHaveBeenCalled();
+		window.removeEventListener('unhandledrejection', unhandled);
+	});
+});
+
 describe('history db', () => {
 	it('speichert und liest einen Eintrag', async () => {
 		const entry = makeEntry();
