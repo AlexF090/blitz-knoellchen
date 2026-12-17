@@ -3,8 +3,7 @@ import {
 	buttonDestructive,
 	buttonDestructiveSecondary,
 	buttonPrimary,
-	buttonSecondary,
-	buttonTextDestructive
+	buttonSecondary
 } from './buttonStyles';
 
 describe('buttonStyles', () => {
@@ -13,8 +12,7 @@ describe('buttonStyles', () => {
 			buttonPrimary,
 			buttonSecondary,
 			buttonDestructive,
-			buttonDestructiveSecondary,
-			buttonTextDestructive
+			buttonDestructiveSecondary
 		]) {
 			expect(classes).toContain('rounded-pill');
 			expect(classes).toContain('min-h-12.5');
@@ -43,11 +41,5 @@ describe('buttonStyles', () => {
 	it('buttonDestructiveSecondary nutzt einen Outline-Stil ohne Füllfarbe', () => {
 		expect(buttonDestructiveSecondary).toContain('border-error-fg');
 		expect(buttonDestructiveSecondary).not.toMatch(/(^| )bg-/);
-	});
-
-	it('buttonTextDestructive ist ein Text-Button ohne Kontur und Füllung', () => {
-		expect(buttonTextDestructive).toContain('text-error-fg');
-		expect(buttonTextDestructive).not.toContain('border');
-		expect(buttonTextDestructive).not.toMatch(/(^| )bg-/);
 	});
 });

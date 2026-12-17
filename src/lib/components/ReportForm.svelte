@@ -57,7 +57,6 @@
 		buttonDestructive,
 		buttonPrimary,
 		buttonSecondary,
-		buttonTextDestructive,
 		rowAction
 	} from '#lib/ui/buttonStyles.ts';
 	import { createEmptyForm, createEmptyVehicle } from '#lib/validation/emptyForm.ts';
@@ -144,17 +143,17 @@
 	let photoProgress = $state<PhotoQueueProgress | null>(null);
 	const photoProcessing = $derived(photoProgress !== null);
 	let photoProcessingError = $state<string | null>(null);
-	/** Bricht die laufende Foto-Verarbeitung ab, sobald das Formular zurückgesetzt wird. */
+	/** Bricht die laufende Foto-Verarbeitung ab, sobald eine neue Meldung beginnt. */
 	let photoQueueAbort: AbortController | undefined;
 	/**
-	 * Gilt für die aktuelle Meldung: Eine neue Meldung (`startNewReport`: Zurücksetzen, Entfernen des
-	 * letzten Vorfalls, vollständiger Versand) und das Verlassen der Seite brechen ihn ab, damit eine
+	 * Gilt für die aktuelle Meldung: Eine neue Meldung (`startNewReport`: Entfernen des letzten
+	 * Vorfalls, vollständiger Versand) und das Verlassen der Seite brechen ihn ab, damit eine
 	 * noch laufende Adresssuche nichts mehr in das Formular schreibt.
 	 */
 	let formSessionAbort = new AbortController();
 	/**
-	 * Zählt neu begonnene Meldungen (`startNewReport`: Zurücksetzen, Entfernen des letzten
-	 * Vorfalls, vollständiger Versand). Der Foto-Bereich wird damit neu aufgebaut und vergisst
+	 * Zählt neu begonnene Meldungen (`startNewReport`: Entfernen des letzten Vorfalls,
+	 * vollständiger Versand). Der Foto-Bereich wird damit neu aufgebaut und vergisst
 	 * Hinweise der vorigen Meldung.
 	 */
 	let formSessionCount = $state(0);
@@ -187,7 +186,6 @@
 	let draftStatus = $state<'loading' | 'pending' | 'active'>('loading');
 	let pendingDraft = $state.raw<LoadedDraft | undefined>(undefined);
 	let discardDialog = $state<HTMLDialogElement | undefined>(undefined);
-	let resetDialog = $state<HTMLDialogElement | undefined>(undefined);
 	let removePhotoDialog = $state<HTMLDialogElement | undefined>(undefined);
 	/** Foto, dessen Entfernen gerade bestätigt werden soll. */
 	let photoToRemove = $state.raw<PhotoEntry | null>(null);
@@ -195,7 +193,7 @@
 	let submitConfirmDialog = $state<HTMLDialogElement | undefined>(undefined);
 	let successCount = $state(0);
 
-	/** Kurzer Grund, warum „Absenden“ und „Zurücksetzen“ gerade gesperrt sind; sonst `null`. */
+	/** Kurzer Grund, warum „Absenden“ gerade gesperrt ist; sonst `null`. */
 	const actionsDisabledReason = $derived.by(() => {
 		if (draftStatus === 'pending') {
 			return 'Bitte zuerst entscheiden, ob du den Entwurf fortsetzen oder verwerfen möchtest.';
@@ -517,7 +515,7 @@
 			return;
 		}
 
-		// Beim Start gelesen: Ein Zurücksetzen während der Suche ersetzt den Controller.
+		// Beim Start gelesen: Eine neue Meldung während der Suche ersetzt den Controller.
 		const signal = formSessionAbort.signal;
 		vehiclesResolvingAddress.add(vehicle.id);
 		let address: Awaited<ReturnType<typeof resolvePhotoAddress>>;
@@ -719,40 +717,6 @@
 		const neighbor = form.vehicles[Math.min(Math.max(removedIndex, 0), form.vehicles.length - 1)];
 		await tick();
 		document.getElementById(vehicleBlockElementId(neighbor.id))?.focus({ preventScroll: true });
-	};
-
-	/**
-	 * Setzt das komplette Formular inkl. „Deine Angaben“ zurück, lässt das gespeicherte Profil
-	 * aber unangetastet (bleibt für die nächste Anzeige als Autofill erhalten).
-	 */
-	const resetAll = async () => {
-		startNewReport();
-		form = createEmptyForm();
-		vehicleGeocodeWarnings = {};
-		collapsedVehicles = {};
-		citySwitches = {};
-		sendError = null;
-		sendResults = [];
-		submitting = false;
-		isEditingProfile = true;
-		try {
-			// Ein ausstehender Autosave würde den gelöschten Entwurf sonst wieder anlegen.
-			autosave.cancel();
-			await autosave.whenIdle();
-			await clearDraft();
-		} catch (error) {
-			console.error('Fehler beim Löschen des Entwurfs:', error);
-		}
-	};
-
-	/** Öffnet die Rückfrage vor dem Zurücksetzen des gesamten Formulars. */
-	const openResetDialog = () => resetDialog?.showModal();
-
-	/** Führt das bestätigte Zurücksetzen aus. */
-	const confirmReset = async () => {
-		resetDialog?.close();
-		triggerHaptic('warning');
-		await resetAll();
 	};
 
 	/** Schließt die Erfolgsmeldung nach einem Versand. */
@@ -1122,31 +1086,20 @@
 			<span class="sr-only">. Zuerst: {shownIssues[0].message}</span>
 		</button>
 	{/if}
-	<div class="flex items-center gap-3">
-		<button
-			type="button"
-			onclick={openResetDialog}
-			disabled={!formReady || draftStatus === 'pending' || photoProcessing}
-			aria-describedby={actionsDisabledReason ? 'form-actions-disabled-reason' : undefined}
-			class="flex {buttonTextDestructive} disabled:cursor-not-allowed disabled:opacity-50"
-		>
-			Zurücksetzen
-		</button>
-		<!-- aria-disabled statt disabled: Der Button bleibt fokussierbar und erklärt per
-		     aria-describedby, was fehlt; ein Klick löst die Fehlerführung aus. -->
-		<button
-			type="submit"
-			aria-disabled={isSubmitBlocked || shownIssues.length > 0}
-			aria-describedby={actionsDisabledReason
-				? 'form-actions-disabled-reason'
-				: shownIssues.length > 0
-					? 'form-missing-fields'
-					: undefined}
-			class="flex flex-1 {buttonPrimary}"
-		>
-			{submitting ? 'Wird gesendet…' : 'Absenden'}
-		</button>
-	</div>
+	<!-- aria-disabled statt disabled: Der Button bleibt fokussierbar und erklärt per
+	     aria-describedby, was fehlt; ein Klick löst die Fehlerführung aus. -->
+	<button
+		type="submit"
+		aria-disabled={isSubmitBlocked || shownIssues.length > 0}
+		aria-describedby={actionsDisabledReason
+			? 'form-actions-disabled-reason'
+			: shownIssues.length > 0
+				? 'form-missing-fields'
+				: undefined}
+		class="flex w-full {buttonPrimary}"
+	>
+		{submitting ? 'Wird gesendet…' : 'Absenden'}
+	</button>
 {/snippet}
 
 <!-- Daneben abgelegte Dateien öffnete der Browser sonst selbst und verließe damit das Formular;
@@ -1247,25 +1200,6 @@
 	mode={appMode.current}
 	onConfirm={sendReports}
 />
-
-<ConfirmDialog
-	bind:dialog={resetDialog}
-	titleId="reset-form-dialog-title"
-	title="Formular komplett zurücksetzen?"
->
-	<p class="mt-1 text-lg text-ink-muted">
-		„Deine Angaben“, alle Fotos und Fahrzeuge/Vorgänge werden unwiderruflich gelöscht. Dein
-		gespeichertes Profil bleibt für die nächste Anzeige erhalten.
-	</p>
-	{#snippet actions()}
-		<button type="button" onclick={() => resetDialog?.close()} class="flex-1 {buttonSecondary}">
-			Abbrechen
-		</button>
-		<button type="button" onclick={confirmReset} class="flex-1 {buttonDestructive}">
-			Zurücksetzen
-		</button>
-	{/snippet}
-</ConfirmDialog>
 
 <ConfirmDialog
 	bind:dialog={removePhotoDialog}
