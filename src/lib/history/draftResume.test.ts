@@ -1,6 +1,7 @@
 import type { VehicleEntry } from '#lib/validation/formSchema.ts';
 import { describe, expect, it } from 'vitest';
 import {
+	describeResumeNotice,
 	dismissResumeNotices,
 	findPendingResumeNotices,
 	prepareVehiclesForResume
@@ -88,21 +89,36 @@ describe('prepareVehiclesForResume', () => {
 		]);
 	});
 
-	it('nennt bei mehreren Fahrzeugen die Position', () => {
-		const { notices } = prepareVehiclesForResume([
-			vehicle(),
-			vehicle({ id: 'v2', cityId: 'mars' })
-		]);
-		expect(notices.map((notice) => notice.message)).toEqual([
-			expect.stringMatching(/^Fahrzeug 2: /)
-		]);
-	});
-
 	it('verändert die übergebenen Fahrzeuge nicht', () => {
 		const original = vehicle({ cityId: 'mars', incidentTypeIds: ['kreuzung'] });
 		prepareVehiclesForResume([original]);
 		expect(original.cityId).toBe('mars');
 		expect(original.incidentTypeIds).toEqual(['kreuzung']);
+	});
+});
+
+describe('describeResumeNotice', () => {
+	const twoVehicles = () => [vehicle(), vehicle({ id: 'v2', cityId: 'mars' })];
+
+	it('nennt bei mehreren Fahrzeugen die aktuelle Position', () => {
+		const vehicles = twoVehicles();
+		const { notices } = prepareVehiclesForResume(vehicles);
+
+		expect(describeResumeNotice(notices[0], vehicles)).toMatch(/^Fahrzeug 2: Die gespeicherte/);
+	});
+
+	it('folgt der Position, wenn ein anderes Fahrzeug entfernt wurde', () => {
+		const vehicles = twoVehicles();
+		const { notices } = prepareVehiclesForResume(vehicles);
+
+		expect(describeResumeNotice(notices[0], [vehicles[1]])).toMatch(/^Die gespeicherte/);
+	});
+
+	it('lässt die Nummer bei einem einzelnen Fahrzeug weg', () => {
+		const vehicles = [vehicle({ cityId: 'mars' })];
+		const { notices } = prepareVehiclesForResume(vehicles);
+
+		expect(describeResumeNotice(notices[0], vehicles)).toBe(notices[0].message);
 	});
 });
 

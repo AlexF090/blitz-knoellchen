@@ -4,6 +4,7 @@ import type { VehicleEntry } from '#lib/validation/formSchema.ts';
 
 interface ResumeNoticeBase {
 	vehicleId: string;
+	/** Hinweistext ohne Fahrzeugnummer; `describeResumeNotice` ergänzt sie für die Anzeige. */
 	message: string;
 }
 
@@ -40,9 +41,8 @@ export interface ResumedVehicles {
  */
 export const prepareVehiclesForResume = (vehicles: VehicleEntry[]): ResumedVehicles => {
 	const notices: ResumeNotice[] = [];
-	const prefixFor = (index: number) => (vehicles.length > 1 ? `Fahrzeug ${index + 1}: ` : '');
 
-	const preparedVehicles = vehicles.map((vehicle, index) => {
+	const preparedVehicles = vehicles.map((vehicle) => {
 		const prepared = { ...vehicle };
 
 		const remainingIds = vehicle.incidentTypeIds.filter((id) =>
@@ -57,7 +57,7 @@ export const prepareVehiclesForResume = (vehicles: VehicleEntry[]): ResumedVehic
 				vehicleId: vehicle.id,
 				field: 'incidentTypeIds',
 				remainingIds,
-				message: `${prefixFor(index)}Die Verstoßart „${legacyType.label}“ gibt es in dieser Form nicht mehr. Bitte wähle sie neu aus.`
+				message: `Die Verstoßart „${legacyType.label}“ gibt es in dieser Form nicht mehr. Bitte wähle sie neu aus.`
 			});
 		}
 		// Unbekannte ids haben kein Label, das sich nennen ließe; ein Hinweis deckt alle ab.
@@ -66,7 +66,7 @@ export const prepareVehiclesForResume = (vehicles: VehicleEntry[]): ResumedVehic
 				vehicleId: vehicle.id,
 				field: 'incidentTypeIds',
 				remainingIds,
-				message: `${prefixFor(index)}Eine gespeicherte Verstoßart gibt es nicht mehr. Bitte wähle sie neu aus.`
+				message: `Eine gespeicherte Verstoßart gibt es nicht mehr. Bitte wähle sie neu aus.`
 			});
 		}
 
@@ -74,7 +74,7 @@ export const prepareVehiclesForResume = (vehicles: VehicleEntry[]): ResumedVehic
 			notices.push({
 				vehicleId: vehicle.id,
 				field: 'cityId',
-				message: `${prefixFor(index)}Die gespeicherte Bußgeldstelle gibt es nicht. Es gilt wieder „Automatisch“.`
+				message: `Die gespeicherte Bußgeldstelle gibt es nicht. Es gilt wieder „Automatisch“.`
 			});
 			delete prepared.cityId;
 		}
@@ -112,3 +112,14 @@ export const dismissResumeNotices = (
 	field: ResumeNotice['field']
 ): ResumeNotice[] =>
 	notices.filter((notice) => notice.vehicleId !== vehicleId || notice.field !== field);
+
+/**
+ * Hinweistext für die Anzeige. Bei mehreren Fahrzeugen steht die aktuelle Position des Fahrzeugs
+ * voran, weil sie sich ändert, sobald ein anderes Fahrzeug entfernt wird.
+ */
+export const describeResumeNotice = (notice: ResumeNotice, vehicles: VehicleEntry[]): string => {
+	const index = vehicles.findIndex((vehicle) => vehicle.id === notice.vehicleId);
+	return vehicles.length > 1 && index >= 0
+		? `Fahrzeug ${index + 1}: ${notice.message}`
+		: notice.message;
+};

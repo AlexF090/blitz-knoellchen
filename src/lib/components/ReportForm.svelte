@@ -40,6 +40,7 @@
 	import { PHOTO_WARNINGS, pruneWarnings } from '#lib/report/photoWarnings.ts';
 	import { sendVehicleReport } from '#lib/report/sendClient.ts';
 	import {
+		describeResumeNotice,
 		dismissResumeNotices,
 		findPendingResumeNotices,
 		prepareVehiclesForResume,
@@ -900,7 +901,7 @@
 				class="flex list-none flex-col gap-1 rounded-group bg-warning-bg px-4 py-3 font-medium text-warning-fg"
 			>
 				{#each resumeNotices as notice (`${notice.vehicleId}-${notice.field}-${notice.message}`)}
-					<li>{notice.message}</li>
+					<li>{describeResumeNotice(notice, form.vehicles)}</li>
 				{/each}
 			</ul>
 		{/if}
