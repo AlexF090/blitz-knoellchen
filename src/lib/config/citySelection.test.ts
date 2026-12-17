@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
 	applyPostcodeChange,
+	citySelectMessageIds,
+	describeCityOverrideMismatch,
 	describeCitySelect,
 	describeCitySwitchForPostcode
 } from './citySelection';
@@ -86,6 +88,37 @@ describe('applyPostcodeChange', () => {
 			postcode: '53721',
 			cityId: undefined,
 			notice: null
+		});
+	});
+});
+
+describe('describeCityOverrideMismatch', () => {
+	it('weist darauf hin, wenn die gewählte Stadt nicht zur PLZ passt', () => {
+		expect(describeCityOverrideMismatch({ locationPostcode: ' 53111 ', cityId: 'siegburg' })).toBe(
+			'Die PLZ 53111 gehört zu Bonn. Die Anzeige geht trotzdem an die Bußgeldstelle Siegburg.'
+		);
+	});
+
+	it('schweigt ohne Auswahl, bei passender Auswahl und bei PLZ außerhalb aller Städte', () => {
+		expect(describeCityOverrideMismatch({ locationPostcode: '53111' })).toBeNull();
+		expect(describeCityOverrideMismatch({ locationPostcode: '53111', cityId: 'bonn' })).toBeNull();
+		expect(describeCityOverrideMismatch({ locationPostcode: '50354', cityId: 'koeln' })).toBeNull();
+	});
+
+	it('schweigt bei unbekannter Auswahl, die meldet die Validierung', () => {
+		expect(
+			describeCityOverrideMismatch({ locationPostcode: '53111', cityId: 'berlin' })
+		).toBeNull();
+	});
+});
+
+describe('citySelectMessageIds', () => {
+	it('leitet alle ids aus der id des Auswahlfelds ab', () => {
+		expect(citySelectMessageIds('v1')).toEqual({
+			select: 'cityId-v1',
+			error: 'cityId-v1-error',
+			hint: 'cityId-v1-hint',
+			switched: 'cityId-v1-switched'
 		});
 	});
 });

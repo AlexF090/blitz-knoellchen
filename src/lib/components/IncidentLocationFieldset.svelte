@@ -4,11 +4,14 @@
 	 * Adresse des Verstoßes. Vollständig ausgefüllt startet er zugeklappt als Kompaktzeile; stammen
 	 * Zeitpunkt und Adresse aus dem Foto, steht dort „aus Foto“.
 	 */
-	import { untrack } from 'svelte';
 	import { Camera, ChevronDown } from '@lucide/svelte';
 	import { CITIES } from '#lib/config/cities.ts';
-	import { applyPostcodeChange, describeCitySelect } from '#lib/config/citySelection.ts';
-	import { describeCityOverrideMismatch, findCityByPostcode } from '#lib/config/resolveCity.ts';
+	import {
+		citySelectMessageIds,
+		describeCityOverrideMismatch,
+		describeCitySelect
+	} from '#lib/config/citySelection.ts';
+	import { findCityByPostcode } from '#lib/config/resolveCity.ts';
 	import { applyAddressSuggestion } from '#lib/geocode/applyAddressSuggestion.ts';
 	import { triggerHaptic } from '#lib/haptics/vibrate.ts';
 	import { fieldErrorBase, inputStatus, selectBase } from '#lib/ui/inputStyles.ts';
@@ -31,9 +34,23 @@
 		geocodeWarning?: string;
 		/** Erstes zugeordnetes Foto; daraus leitet sich die Herkunft „aus Foto“ ab. */
 		photo?: PhotoEntry;
+		/**
+		 * Hinweis auf den Wechsel zur Stadt der PLZ. Den Wechsel führt der Aufrufer aus, weil er auch
+		 * bei geschlossenem Tatort-Block und zugeklappter Karte gilt.
+		 */
+		citySwitchNotice?: string | null;
+		/** Der Melder hat eine Bußgeldstelle gewählt (oder „Automatisch“). */
+		onCitySelected?: () => void;
 	}
 
-	let { vehicle = $bindable(), errors, geocodeWarning, photo }: Props = $props();
+	let {
+		vehicle = $bindable(),
+		errors,
+		geocodeWarning,
+		photo,
+		citySwitchNotice = null,
+		onCitySelected
+	}: Props = $props();
 
 	// Die Regeln stehen nur in `validateVehicleFields`; die Felder lesen daraus ihren Live-Zustand.
 	const liveErrors = $derived(validateVehicleFields(vehicle));
@@ -97,29 +114,12 @@
 
 	const postcodeCity = $derived(findCityByPostcode(vehicle.locationPostcode));
 	const cityOverrideMismatch = $derived(describeCityOverrideMismatch(vehicle));
-
-	// Hinweis auf den Wechsel zur Stadt der PLZ. Er endet mit der nächsten PLZ-Änderung oder wenn
-	// der Melder die Bußgeldstelle selbst wählt (`applyPostcodeChange`, `selectCity`).
-	let citySwitchNotice = $state<string | null>(null);
-	let previousPostcode = vehicle.locationPostcode;
-
-	// Die PLZ ändert sich per Eingabe, Adressvorschlag oder Foto-Standort; ein Effekt am Wert deckt
-	// alle Wege ab. Die Regeln stehen in `applyPostcodeChange`.
-	$effect(() => {
-		const outcome = applyPostcodeChange(
-			vehicle,
-			previousPostcode,
-			untrack(() => citySwitchNotice)
-		);
-		previousPostcode = outcome.postcode;
-		citySwitchNotice = outcome.notice;
-		if (vehicle.cityId !== outcome.cityId) vehicle.cityId = outcome.cityId;
-	});
+	const cityMessageIds = $derived(citySelectMessageIds(vehicle.id));
 
 	/** Leere Auswahl heißt „automatisch“: Dann gilt die Stadt der PLZ, und `cityId` fehlt. */
 	const selectCity = (cityId: string) => {
 		vehicle.cityId = cityId === '' ? undefined : cityId;
-		citySwitchNotice = null;
+		onCitySelected?.();
 	};
 
 	/** Schaltet zwischen Zeitraum (Parkverstoß) und Einzelzeitpunkt (Halteverstoß) um. */
@@ -134,7 +134,7 @@
 
 {#snippet citySwitchNoticeText()}
 	{#if citySwitchNotice}<p
-			id="cityId-{vehicle.id}-switched"
+			id={cityMessageIds.switched}
 			role="status"
 			class="mt-1.5 text-base font-medium text-warning-fg"
 		>
@@ -276,7 +276,7 @@
 		</div>
 	</div>
 	<FormField
-		id="cityId-{vehicle.id}"
+		id={cityMessageIds.select}
 		label="Bußgeldstelle"
 		error={errors?.cityId}
 		liveError={liveErrors.cityId}
@@ -287,8 +287,8 @@
 		{#snippet control(context)}
 			<div class="relative">
 				<select
-					id="cityId-{vehicle.id}"
-					name="cityId-{vehicle.id}"
+					id={cityMessageIds.select}
+					name={cityMessageIds.select}
 					value={vehicle.cityId ?? ''}
 					aria-invalid={Boolean(context.shownError)}
 					aria-describedby={describeCitySelect(vehicle.id, {
@@ -321,7 +321,7 @@
 		{/snippet}
 	</FormField>
 	{#if cityOverrideMismatch}<p
-			id="cityId-{vehicle.id}-hint"
+			id={cityMessageIds.hint}
 			role="status"
 			class="mt-1.5 text-base font-medium text-warning-fg"
 		>

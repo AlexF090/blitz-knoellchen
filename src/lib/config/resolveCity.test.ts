@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CITIES } from './cities.ts';
 import {
-	describeCityOverrideMismatch,
 	findCityById,
 	findCityByPostcode,
 	findRequiredLegalDeclarations,
@@ -122,26 +121,6 @@ describe('findRequiredLegalDeclarations', () => {
 	});
 });
 
-describe('describeCityOverrideMismatch', () => {
-	it('weist darauf hin, wenn die gewählte Stadt nicht zur PLZ passt', () => {
-		expect(describeCityOverrideMismatch({ locationPostcode: ' 53111 ', cityId: 'siegburg' })).toBe(
-			'Die PLZ 53111 gehört zu Bonn. Die Anzeige geht trotzdem an die Bußgeldstelle Siegburg.'
-		);
-	});
-
-	it('schweigt ohne Auswahl, bei passender Auswahl und bei PLZ außerhalb aller Städte', () => {
-		expect(describeCityOverrideMismatch({ locationPostcode: '53111' })).toBeNull();
-		expect(describeCityOverrideMismatch({ locationPostcode: '53111', cityId: 'bonn' })).toBeNull();
-		expect(describeCityOverrideMismatch({ locationPostcode: '50354', cityId: 'koeln' })).toBeNull();
-	});
-
-	it('schweigt bei unbekannter Auswahl, die meldet die Validierung', () => {
-		expect(
-			describeCityOverrideMismatch({ locationPostcode: '53111', cityId: 'berlin' })
-		).toBeNull();
-	});
-});
-
 describe('keepLegalDeclarationConfirmation', () => {
 	it('behält die Bestätigung, solange ein Fahrzeug an Siegburg geht', () => {
 		expect(
@@ -158,6 +137,17 @@ describe('keepLegalDeclarationConfirmation', () => {
 		expect(
 			keepLegalDeclarationConfirmation(true, [{ locationPostcode: '53721', cityId: 'koeln' }])
 		).toBe(false);
+	});
+
+	it('behält sie, solange die Stadt eines Fahrzeugs offen ist (PLZ unvollständig oder unbekannt)', () => {
+		expect(keepLegalDeclarationConfirmation(true, [{ locationPostcode: '537' }])).toBe(true);
+		expect(keepLegalDeclarationConfirmation(true, [{ locationPostcode: '99999' }])).toBe(true);
+		expect(
+			keepLegalDeclarationConfirmation(true, [
+				{ locationPostcode: '50667' },
+				{ locationPostcode: '5372' }
+			])
+		).toBe(true);
 	});
 
 	it('erteilt von sich aus keine Bestätigung', () => {

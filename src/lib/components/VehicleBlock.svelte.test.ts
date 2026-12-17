@@ -1402,4 +1402,73 @@ describe('VehicleBlock', () => {
 				.not.toBeInTheDocument();
 		});
 	});
+
+	describe('Wechsel der Bußgeldstelle durch die PLZ', () => {
+		const switchNotice = 'Bußgeldstelle wegen der PLZ auf Siegburg gewechselt.';
+		const citySelect = () => page.getByRole('combobox', { name: 'Bußgeldstelle' });
+		// Ein vollständiger Tatort startet zugeklappt.
+		const openLocation = () => userEvent.click(page.getByRole('button', { name: /^Tatort/ }));
+
+		it('verwirft die manuelle Wahl bei geöffneter Karte und meldet den Wechsel', async () => {
+			const vehicle = $state(makeCompleteVehicle({ locationPostcode: '53111', cityId: 'koeln' }));
+			await render(VehicleBlock, { ...baseProps(), vehicle, open: true });
+			await openLocation();
+
+			await userEvent.fill(page.getByLabelText('PLZ'), '53721');
+
+			expect(vehicle.cityId).toBeUndefined();
+			await expect.element(citySelect()).toHaveValue('');
+			await expect
+				.element(page.getByRole('status').filter({ hasText: switchNotice }))
+				.toBeInTheDocument();
+		});
+
+		it('wechselt auch bei zugeklappter Karte und zeigt den Hinweis in der Kompaktansicht', async () => {
+			const vehicle = $state(makeCompleteVehicle({ locationPostcode: '53111', cityId: 'koeln' }));
+			await render(VehicleBlock, { ...baseProps(), vehicle, open: false });
+
+			vehicle.locationPostcode = '53721';
+
+			await vi.waitFor(() => expect(vehicle.cityId).toBeUndefined());
+			await expect
+				.element(page.getByRole('status').filter({ hasText: switchNotice }))
+				.toBeInTheDocument();
+		});
+
+		it('behält den Hinweis, wenn die Karte danach aufgeklappt wird', async () => {
+			const vehicle = $state(makeCompleteVehicle({ locationPostcode: '53111', cityId: 'koeln' }));
+			await render(VehicleBlock, { ...baseProps(), vehicle, open: false });
+			vehicle.locationPostcode = '53721';
+			await vi.waitFor(() => expect(vehicle.cityId).toBeUndefined());
+
+			await userEvent.click(page.getByRole('button', { name: /Bearbeiten/ }));
+
+			await expect.element(page.getByText(switchNotice)).toBeInTheDocument();
+		});
+
+		it('lässt die Wahl bei passender oder unvollständiger PLZ stehen', async () => {
+			const vehicle = $state(makeCompleteVehicle({ locationPostcode: '53111', cityId: 'bonn' }));
+			await render(VehicleBlock, { ...baseProps(), vehicle, open: true });
+			await openLocation();
+
+			await userEvent.fill(page.getByLabelText('PLZ'), '537');
+			await userEvent.fill(page.getByLabelText('PLZ'), '53113');
+
+			expect(vehicle.cityId).toBe('bonn');
+			await expect.element(page.getByText('wegen der PLZ')).not.toBeInTheDocument();
+		});
+
+		it('nimmt den Hinweis zurück, sobald der Melder selbst eine Bußgeldstelle wählt', async () => {
+			const vehicle = $state(makeCompleteVehicle({ locationPostcode: '53111', cityId: 'koeln' }));
+			await render(VehicleBlock, { ...baseProps(), vehicle, open: true });
+			await openLocation();
+			await userEvent.fill(page.getByLabelText('PLZ'), '53721');
+			await expect.element(page.getByText(switchNotice)).toBeInTheDocument();
+
+			await userEvent.selectOptions(citySelect(), 'koeln');
+
+			expect(vehicle.cityId).toBe('koeln');
+			await expect.element(page.getByText(switchNotice)).not.toBeInTheDocument();
+		});
+	});
 });

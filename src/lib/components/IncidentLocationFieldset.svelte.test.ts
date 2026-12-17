@@ -478,14 +478,13 @@ describe('IncidentLocationFieldset Gültig-Zustand', () => {
 			await expect.element(citySelect()).not.toHaveAttribute('aria-describedby');
 		});
 
-		it('verwirft eine manuelle Wahl, wenn die neue PLZ in einer anderen Stadt liegt, und meldet den Wechsel', async () => {
-			const vehicle = makeVehicle('v-city-6', { locationPostcode: '53111', cityId: 'koeln' });
-			await render(IncidentLocationFieldset, { vehicle });
+		it('zeigt den übergebenen Wechsel-Hinweis und verknüpft ihn mit dem Feld', async () => {
+			const vehicle = makeVehicle('v-city-6', { locationPostcode: '53721' });
+			await render(IncidentLocationFieldset, {
+				vehicle,
+				citySwitchNotice: 'Bußgeldstelle wegen der PLZ auf Siegburg gewechselt.'
+			});
 
-			await userEvent.fill(page.getByLabelText('PLZ'), '53721');
-
-			expect(vehicle.cityId).toBeUndefined();
-			await expect.element(citySelect()).toHaveValue('');
 			const notice = page.getByRole('status').filter({
 				hasText: 'Bußgeldstelle wegen der PLZ auf Siegburg gewechselt.'
 			});
@@ -495,10 +494,12 @@ describe('IncidentLocationFieldset Gültig-Zustand', () => {
 				.toHaveAttribute('aria-describedby', 'cityId-v-city-6-switched');
 		});
 
-		it('zeigt den Hinweis auf den Wechsel auch im zugeklappten Tatort-Block', async () => {
-			const vehicle = makeVehicle('v-city-9', { locationPostcode: '53111', cityId: 'koeln' });
-			await render(IncidentLocationFieldset, { vehicle });
-			await userEvent.fill(page.getByLabelText('PLZ'), '53721');
+		it('zeigt den Wechsel-Hinweis auch im zugeklappten Tatort-Block', async () => {
+			const vehicle = makeVehicle('v-city-9', { locationPostcode: '53721' });
+			await render(IncidentLocationFieldset, {
+				vehicle,
+				citySwitchNotice: 'Bußgeldstelle wegen der PLZ auf Siegburg gewechselt.'
+			});
 
 			await userEvent.click(page.getByRole('button', { name: /^Tatort/ }));
 
@@ -510,28 +511,17 @@ describe('IncidentLocationFieldset Gültig-Zustand', () => {
 				.toBeInTheDocument();
 		});
 
-		it('lässt die manuelle Wahl bei unvollständiger oder passender PLZ stehen', async () => {
-			const vehicle = makeVehicle('v-city-7', { locationPostcode: '53111', cityId: 'bonn' });
-			await render(IncidentLocationFieldset, { vehicle });
+		it('meldet die Wahl, nicht schon den Fokus, dem Aufrufer', async () => {
+			const onCitySelected = vi.fn();
+			const vehicle = makeVehicle('v-city-8', { locationPostcode: '53111' });
+			await render(IncidentLocationFieldset, { vehicle, onCitySelected });
 
-			await userEvent.fill(page.getByLabelText('PLZ'), '537');
-			await userEvent.fill(page.getByLabelText('PLZ'), '53113');
-
-			expect(vehicle.cityId).toBe('bonn');
-			await expect.element(page.getByText('wegen der PLZ')).not.toBeInTheDocument();
-		});
-
-		it('erlaubt nach dem Wechsel wieder eine manuelle Wahl und nimmt den Hinweis zurück', async () => {
-			const vehicle = makeVehicle('v-city-8', { locationPostcode: '53111', cityId: 'koeln' });
-			await render(IncidentLocationFieldset, { vehicle });
-			await userEvent.fill(page.getByLabelText('PLZ'), '53721');
-			const notice = page.getByText('Bußgeldstelle wegen der PLZ auf Siegburg gewechselt.');
-			await expect.element(notice).toBeInTheDocument();
+			citySelect().element().focus();
+			expect(onCitySelected).not.toHaveBeenCalled();
 
 			await userEvent.selectOptions(citySelect(), 'koeln');
-
+			expect(onCitySelected).toHaveBeenCalledTimes(1);
 			expect(vehicle.cityId).toBe('koeln');
-			await expect.element(notice).not.toBeInTheDocument();
 		});
 
 		it('meldet eine unbekannte Bußgeldstelle nach dem Absende-Versuch', async () => {
