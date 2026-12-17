@@ -38,13 +38,13 @@ const showInstallBanner = async (page: Page) => {
 const bottomOf = (page: Page, name: string) =>
 	page.getByRole('button', { name }).evaluate((element) => element.getBoundingClientRect().bottom);
 
-test('„Absenden“ und „Zurücksetzen“ stehen über dem Installationshinweis', async ({ page }) => {
+test('„Absenden“ steht über dem Installationshinweis', async ({ page }) => {
 	const banner = await showInstallBanner(page);
 	const bannerTop = () => banner.evaluate((element) => element.getBoundingClientRect().top);
 
-	for (const name of ['Absenden', 'Zurücksetzen']) {
-		await expect.poll(async () => (await bottomOf(page, name)) <= (await bannerTop())).toBe(true);
-	}
+	await expect
+		.poll(async () => (await bottomOf(page, 'Absenden')) <= (await bannerTop()))
+		.toBe(true);
 });
 
 test('Die Aktionsleiste rückt nach dem Schließen des Hinweises an den unteren Rand', async ({

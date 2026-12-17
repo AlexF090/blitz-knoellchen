@@ -339,24 +339,15 @@ describe('ReportForm', () => {
 		]);
 	});
 
-	it('sperrt Zurücksetzen, solange Fotos verarbeitet werden', async () => {
+	it('bietet kein Zurücksetzen des ganzen Formulars an', async () => {
 		setDefaultMocks();
-		let finishProcessing: (entry: PhotoEntry) => void = () => {};
-		mockedCreatePhotoEntry.mockReturnValue(
-			new Promise<PhotoEntry>((resolve) => {
-				finishProcessing = resolve;
-			})
-		);
 
 		await renderForm();
 		await expect.element(page.getByRole('button', { name: 'Absenden' })).toBeInTheDocument();
-		uploadPhoto(new File(['x'], 'slow.jpg', { type: 'image/jpeg' }));
 
-		const resetButton = page.getByRole('button', { name: 'Zurücksetzen', exact: true });
-		await expect.element(resetButton).toBeDisabled();
-
-		finishProcessing(makePhoto('slow'));
-		await expect.element(resetButton).toBeEnabled();
+		await expect
+			.element(page.getByRole('button', { name: 'Zurücksetzen', exact: true }))
+			.not.toBeInTheDocument();
 	});
 
 	it('meldet eine nicht konvertierbare HEIC-Datei als Fehler, ohne das Formular zu blockieren', async () => {
@@ -451,7 +442,7 @@ describe('ReportForm', () => {
 		await expect.element(page.getByRole('heading', { name: 'Vorfall 2' })).toBeInTheDocument();
 	});
 
-	it('entfernt ein Fahrzeug über den Reset-Dialog, wenn mehrere existieren', async () => {
+	it('entfernt ein Fahrzeug über die Rückfrage, wenn mehrere existieren', async () => {
 		setDefaultMocks();
 		mockDraft({
 			vehicles: [
@@ -1229,26 +1220,7 @@ describe('ReportForm', () => {
 		expect(mockedAddEntry).not.toHaveBeenCalled();
 	});
 
-	it('setzt das komplette Formular über den Reset-Dialog zurück', async () => {
-		setDefaultMocks();
-		mockedGetProfile.mockResolvedValue(validProfile);
-		mockDraft({
-			vehicles: [makeVehicle({ id: 'veh-1' })],
-			photos: [makePhoto('photo-1')]
-		});
-
-		await renderForm();
-		await resumeDraft();
-		await expect.element(page.getByLabelText('Kennzeichen')).toBeInTheDocument();
-
-		await userEvent.click(page.getByRole('button', { name: 'Zurücksetzen', exact: true }).first());
-		await userEvent.click(page.getByRole('button', { name: 'Zurücksetzen', exact: true }).last());
-
-		await expect.element(page.getByLabelText('Kennzeichen')).not.toBeInTheDocument();
-		expect(mockedClearDraft).toHaveBeenCalled();
-	});
-
-	it('vergisst beim Zurücksetzen den Hinweis zu abgelegten Nicht-Fotos', async () => {
+	it('vergisst mit dem letzten Vorfall den Hinweis zu abgelegten Nicht-Fotos', async () => {
 		setDefaultMocks();
 		mockedGetProfile.mockResolvedValue(validProfile);
 		mockDraft({ vehicles: [makeVehicle({ id: 'veh-1' })], photos: [makePhoto('photo-1')] });
@@ -1264,8 +1236,8 @@ describe('ReportForm', () => {
 		const notice = page.getByText('Nur Fotos lassen sich hinzufügen.');
 		await expect.element(notice).toBeInTheDocument();
 
-		await userEvent.click(page.getByRole('button', { name: 'Zurücksetzen', exact: true }).first());
-		await userEvent.click(page.getByRole('button', { name: 'Zurücksetzen', exact: true }).last());
+		await userEvent.click(page.getByRole('button', { name: 'Vorfall entfernen' }));
+		await userEvent.click(page.getByRole('button', { name: 'Entfernen', exact: true }));
 
 		await expect.element(page.getByLabelText('Kennzeichen')).not.toBeInTheDocument();
 		await expect.element(notice).not.toBeInTheDocument();
@@ -1522,9 +1494,8 @@ describe('ReportForm', () => {
 		);
 
 		await expect
-			.element(page.getByRole('button', { name: 'Zurücksetzen', exact: true }))
-			.toBeEnabled();
-		expect(page.getByRole('button', { name: /auswählen$/ }).elements()).toHaveLength(3);
+			.poll(() => page.getByRole('button', { name: /auswählen$/ }).elements())
+			.toHaveLength(3);
 		expect(mockedFetchAddress).toHaveBeenCalledTimes(1);
 
 		finishLookup(null);
@@ -1533,7 +1504,7 @@ describe('ReportForm', () => {
 		expect(notesField?.value.match(/GPS-Koordinaten des Fotos:/g)).toHaveLength(1);
 	});
 
-	it('übernimmt nach dem Zurücksetzen keine Ergebnisse einer noch laufenden Adresssuche', async () => {
+	it('übernimmt nach dem Entfernen des letzten Vorfalls keine Ergebnisse einer noch laufenden Adresssuche', async () => {
 		setDefaultMocks();
 		mockedCreatePhotoEntry
 			.mockResolvedValueOnce({ ...makePhoto('old'), gps: { lat: 50.9413, lon: 6.9583 } })
@@ -1548,10 +1519,8 @@ describe('ReportForm', () => {
 		await renderForm();
 		await expect.element(page.getByRole('button', { name: 'Absenden' })).toBeInTheDocument();
 		uploadPhoto(new File(['x'], 'old.jpg', { type: 'image/jpeg' }));
-		const resetButton = page.getByRole('button', { name: 'Zurücksetzen', exact: true });
-		await expect.element(resetButton.first()).toBeEnabled();
-		await userEvent.click(resetButton.first());
-		await userEvent.click(resetButton.last());
+		await userEvent.click(page.getByRole('button', { name: 'Vorfall entfernen' }));
+		await userEvent.click(page.getByRole('button', { name: 'Entfernen', exact: true }));
 		await expect.element(page.getByLabelText('Kennzeichen')).not.toBeInTheDocument();
 
 		finishLookup(null);
@@ -1699,25 +1668,6 @@ describe('ReportForm', () => {
 		await userEvent.click(page.getByRole('button', { name: 'Entfernen', exact: true }));
 
 		await expect.poll(() => document.getElementById('licensePlate-veh-1-error')).toBeNull();
-	});
-
-	it('zeigt eine Fehlermeldung, wenn das Löschen des Entwurfs beim Zurücksetzen fehlschlägt', async () => {
-		setDefaultMocks();
-		mockedGetProfile.mockResolvedValue(validProfile);
-		mockDraft({
-			vehicles: [makeVehicle({ id: 'veh-1' })],
-			photos: [makePhoto('photo-1')]
-		});
-		mockedClearDraft.mockRejectedValue(new Error('Löschen fehlgeschlagen'));
-
-		await renderForm();
-		await resumeDraft();
-		await expect.element(page.getByLabelText('Kennzeichen')).toBeInTheDocument();
-
-		await userEvent.click(page.getByRole('button', { name: 'Zurücksetzen', exact: true }).first());
-		await userEvent.click(page.getByRole('button', { name: 'Zurücksetzen', exact: true }).last());
-
-		await expect.element(page.getByLabelText('Kennzeichen')).not.toBeInTheDocument();
 	});
 
 	it('schließt den Erfolgsdialog über den Schließen-Button', async () => {
@@ -2293,25 +2243,6 @@ describe('ReportForm', () => {
 			.toBe('Domkloster');
 		expect(mockedFetchAddress).toHaveBeenCalledTimes(1);
 	});
-
-	it('bricht das komplette Zurücksetzen über Abbrechen ab, ohne den Entwurf zu löschen', async () => {
-		setDefaultMocks();
-		mockedGetProfile.mockResolvedValue(validProfile);
-		mockDraft({
-			vehicles: [makeVehicle({ id: 'veh-1' })],
-			photos: [makePhoto('photo-1')]
-		});
-
-		await renderForm();
-		await resumeDraft();
-		await expect.element(page.getByLabelText('Kennzeichen')).toBeInTheDocument();
-
-		await userEvent.click(page.getByRole('button', { name: 'Zurücksetzen', exact: true }).first());
-		await userEvent.click(page.getByRole('button', { name: 'Abbrechen' }));
-
-		await expect.element(page.getByLabelText('Kennzeichen')).toHaveValue('K-AA1111');
-		expect(mockedClearDraft).not.toHaveBeenCalled();
-	});
 	describe('Entwurf beim Verlassen der Seite', () => {
 		const loadedVehicleDraft = (ui: Partial<LoadedDraft['ui']> = {}) =>
 			mockDraft({
@@ -2498,26 +2429,6 @@ describe('ReportForm', () => {
 			}
 		});
 
-		it('legt nach dem Zurücksetzen keinen Entwurf aus einer ausstehenden Eingabe wieder an', async () => {
-			setDefaultMocks();
-			mockedGetProfile.mockResolvedValue(validProfile);
-			loadedVehicleDraft();
-			await renderForm();
-			await resumeDraft();
-			await expect.element(page.getByLabelText('Kennzeichen')).toHaveValue('K-AA1111');
-
-			await userEvent.fill(page.getByLabelText('Kennzeichen'), 'K-ZZ9999');
-			await userEvent.click(
-				page.getByRole('button', { name: 'Zurücksetzen', exact: true }).first()
-			);
-			await userEvent.click(page.getByRole('button', { name: 'Zurücksetzen', exact: true }).last());
-			await expect.element(page.getByLabelText('Kennzeichen')).not.toBeInTheDocument();
-
-			await new Promise((resolve) => setTimeout(resolve, 1000));
-			expect(mockedClearDraft).toHaveBeenCalled();
-			expect(mockedSaveDraft).not.toHaveBeenCalled();
-		});
-
 		it('legt nach vollständigem Versand keinen Entwurf aus einer ausstehenden Eingabe wieder an', async () => {
 			setDefaultMocks();
 			mockedGetProfile.mockResolvedValue(validProfile);
@@ -2582,7 +2493,7 @@ describe('ReportForm', () => {
 			expect(mockedClearDraft).not.toHaveBeenCalled();
 		});
 
-		it('sperrt Absenden und Zurücksetzen, solange der Hinweis offen ist', async () => {
+		it('sperrt Absenden, solange der Hinweis offen ist', async () => {
 			setDefaultMocks();
 			mockedGetProfile.mockResolvedValue(validProfile);
 			draftWithTwoVehicles();
@@ -2592,9 +2503,6 @@ describe('ReportForm', () => {
 			await expect
 				.element(page.getByRole('button', { name: 'Absenden' }))
 				.toHaveAttribute('aria-disabled', 'true');
-			await expect
-				.element(page.getByRole('button', { name: 'Zurücksetzen', exact: true }))
-				.toBeDisabled();
 		});
 
 		it('stellt beim Fortsetzen die gespeicherte Scrollposition wieder her', async () => {
@@ -2734,7 +2642,7 @@ describe('ReportForm', () => {
 			await expect.poll(() => document.activeElement?.id).toBe('photo-pool-heading');
 		});
 
-		it('nennt als Grund für die gesperrten Buttons die offene Entwurfs-Entscheidung', async () => {
+		it('nennt als Grund für das gesperrte Absenden die offene Entwurfs-Entscheidung', async () => {
 			setDefaultMocks();
 			mockedGetProfile.mockResolvedValue(validProfile);
 			draftWithTwoVehicles();
@@ -2748,9 +2656,6 @@ describe('ReportForm', () => {
 			await expect
 				.element(page.getByRole('button', { name: 'Absenden' }))
 				.toHaveAccessibleDescription(reason);
-			await expect
-				.element(page.getByRole('button', { name: 'Zurücksetzen', exact: true }))
-				.toHaveAccessibleDescription(reason);
 
 			await resumeDraft();
 			await expect.element(page.getByText(reason)).not.toBeInTheDocument();
@@ -2760,7 +2665,7 @@ describe('ReportForm', () => {
 		});
 	});
 
-	it('nennt als Grund für die gesperrten Buttons die laufende Foto-Verarbeitung', async () => {
+	it('nennt als Grund für das gesperrte Absenden die laufende Foto-Verarbeitung', async () => {
 		setDefaultMocks();
 		let finishProcessing: (entry: PhotoEntry) => void = () => {};
 		mockedCreatePhotoEntry.mockReturnValue(
@@ -2775,9 +2680,6 @@ describe('ReportForm', () => {
 
 		await expect
 			.element(page.getByRole('button', { name: 'Absenden' }))
-			.toHaveAccessibleDescription('Fotos werden noch verarbeitet …');
-		await expect
-			.element(page.getByRole('button', { name: 'Zurücksetzen', exact: true }))
 			.toHaveAccessibleDescription('Fotos werden noch verarbeitet …');
 
 		finishProcessing(makePhoto('slow'));

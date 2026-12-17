@@ -468,8 +468,8 @@ er Tage alt ist oder aus einem früheren Vorgang stammt.
   (`src/lib/history/db.ts`, Schema und Validierung in `src/lib/history/draftSchema.ts`).
 - Beim Öffnen wird ein vorhandener Entwurf nicht still wiederhergestellt: `DraftResumeBanner.svelte`
   fragt „Fortsetzen oder Verwerfen“. Bis zur Entscheidung ist der Autosave ausgeschaltet, und
-  Absenden und Zurücksetzen sind gesperrt, damit nichts den gespeicherten Entwurf überschreibt
-  oder löscht. „Verwerfen“ löscht Fotos und fragt deshalb über `ConfirmDialog` nach.
+  Absenden ist gesperrt, damit nichts den gespeicherten Entwurf überschreibt oder löscht.
+  „Verwerfen“ löscht Fotos und fragt deshalb über `ConfirmDialog` nach.
 - Aufbewahrung höchstens sieben Tage (`DRAFT_MAX_AGE_MS`): Ein nie abgesendeter Entwurf soll nicht
   unbegrenzt als Datenschutz-Altlast in der IndexedDB liegen.
 
@@ -847,7 +847,7 @@ versendet wird, auf dem Handy wie am Desktop.
 - Versendet wird nur `blob`, nie `original` (`submitVehicleReports`); die Historie speichert nur
   Vorschaubilder der versendeten Fassung. Nach einem erfolgreichen Versand entfernt
   `discardPhotoOriginals` die Originale der versendeten Fotos. Entfernen eines Fotos sowie
-  Verwerfen oder Zurücksetzen des Entwurfs löschen das Original mit.
+  Verwerfen des Entwurfs löschen das Original mit.
 
 **Konsequenzen.** Bis zum Absenden liegt eine unverpixelte Fassung lokal in der IndexedDB
 (höchstens sieben Tage wie der ganze Entwurf); die Datenschutzerklärung nennt das. Ein Entwurf
@@ -895,8 +895,7 @@ Kommentarblock enthält die Tokens mit gemessenen Kontrasten.
   (Inhaltsspalte der Formularseite und ihrer Kopfleiste) und `bar-material` (Glasleiste, deckend ohne
   `backdrop-filter`, bei reduzierter Transparenz oder erhöhtem Kontrast).
 - **Bedienelemente:** Buttons sind Kapseln aus `src/lib/ui/buttonStyles.ts`, Eingabefelder kommen
-  aus `src/lib/ui/inputStyles.ts`. Destruktive Nebenaktionen wie „Zurücksetzen“ sind Text-Buttons
-  (`buttonTextDestructive`). Aktionen als ganze Zeile einer Gruppe („Vorschau“, „Fertig“,
+  aus `src/lib/ui/inputStyles.ts`. Aktionen als ganze Zeile einer Gruppe („Vorschau“, „Fertig“,
   „Bearbeiten“) kommen aus `rowActionCentered` (`rowAction`, mittig mit vorangestelltem Icon); das
   gilt auch für „Bearbeiten“ unter „Deine Angaben“. Am Ende eines Vorfalls stehen „Vorschau“ und
   „Fertig“ in zwei eigenen Gruppen nebeneinander, solange jede mindestens 14 rem breit sein kann,
@@ -956,7 +955,7 @@ ziehen“ oder „Fotos auswählen“). Der ganze Foto-Abschnitt nimmt auf allen
 an; `pickImageFiles` (`src/lib/photo/pickImageFiles.ts`) lässt dabei wie `accept="image/*"` nur
 Fotos durch, HEIC/HEIF auch ohne MIME-Typ. Fällt dabei etwas weg, nennt der Abschnitt das („Nur
 Fotos lassen sich hinzufügen.“), bis wieder Fotos hinzukommen oder eine neue Meldung beginnt
-(`ReportForm` baut den Foto-Bereich über `startNewReport` neu auf: nach Zurücksetzen, nach dem
+(`ReportForm` baut den Foto-Bereich über `startNewReport` neu auf: nach dem
 Entfernen des letzten Vorfalls und nach vollständigem Versand). Der
 Dateidialog bleibt der gleichwertige Weg ohne Ziehen (SC 2.5.7). Daneben abgelegte Dateien fängt
 `ReportForm` auf Fensterebene ab, auch solange der Entwurfs-Hinweis steht, damit der Browser sie

@@ -38,9 +38,3 @@ export const rowAction =
 
 /** Zeilenaktion mit mittigem Inhalt, für Aktionen mit Icon vor dem Text („Vorschau“, „Fertig“ …). */
 export const rowActionCentered = `${rowAction} justify-center`;
-
-/**
- * Klassen für eine destruktive Aktion als reiner Text-Button (z. B. „Zurücksetzen“ neben dem
- * primären Button): gleiche Höhe, aber ohne Kontur, damit er optisch zurücktritt.
- */
-export const buttonTextDestructive = `${capsuleShape} px-3 font-medium text-error-fg hover:bg-pressed`;
