@@ -25,7 +25,10 @@ export const buildEmailBody = (input: EmailTemplateInput): EmailContent => {
 	const subject = `${SUBJECT_BASE} – ${licensePlateLine}, ${formatIsoDateDMY(input.date)}${vehicleSuffix}`;
 	const vehicleDescriptionLine = `${input.make?.trim() || 'unbekannt'} (Farbe: ${input.color?.trim() || 'nicht angegeben'})`;
 	const notes = input.notes?.trim();
-	const incidentLabels = input.incidentTypes.map((t) => t.label).join(', ');
+	// Die TBNR erspart der Bußgeldstelle das Nachschlagen des Tatbestands.
+	const incidentLabels = input.incidentTypes
+		.map((t) => `${t.label} (TBNR ${t.catalogNumber})`)
+		.join(', ');
 	const incidentDescriptions =
 		input.incidentTypes.length > 1
 			? `\n${input.incidentTypes.map((t) => `- ${t.description}`).join('\n')}`

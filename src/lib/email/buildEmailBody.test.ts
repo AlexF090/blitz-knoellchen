@@ -16,7 +16,11 @@ const baseInput: EmailTemplateInput = {
 	locationPostcode: '50667',
 	locationCity: 'Köln',
 	incidentTypes: [
-		{ label: 'Parken auf dem Gehweg', description: 'Das Fahrzeug parkte auf dem Gehweg.' }
+		{
+			label: 'Parken auf dem Gehweg',
+			description: 'Das Fahrzeug parkte auf dem Gehweg.',
+			catalogNumber: '112454'
+		}
 	],
 	licensePlate: 'K-AB 1234',
 	licensePlateCountry: 'D',
@@ -38,7 +42,7 @@ describe('buildEmailBody', () => {
 		expect(result.body).toContain('Datum: 01.03.2026');
 		expect(result.body).toContain('Uhrzeit: 14:30 Uhr');
 		expect(result.body).toContain('Tatort: Domkloster 4, 50667 Köln');
-		expect(result.body).toContain('Art des Verstoßes: Parken auf dem Gehweg');
+		expect(result.body).toContain('Art des Verstoßes: Parken auf dem Gehweg (TBNR 112454)');
 		expect(result.body).toContain('Beschreibung: Das Fahrzeug parkte auf dem Gehweg.');
 		expect(result.body).toContain('Kennzeichen: K-AB 1234');
 		expect(result.body).toContain('Länderkennzeichen: D');
@@ -51,16 +55,21 @@ describe('buildEmailBody', () => {
 		const result = buildEmailBody({
 			...baseInput,
 			incidentTypes: [
-				{ label: 'Parken auf dem Gehweg', description: 'Das Fahrzeug parkte auf dem Gehweg.' },
+				{
+					label: 'Parken auf dem Gehweg',
+					description: 'Das Fahrzeug parkte auf dem Gehweg.',
+					catalogNumber: '112454'
+				},
 				{
 					label: 'Parken im Halteverbot',
-					description: 'Das Fahrzeug parkte zusätzlich im Halteverbot.'
+					description: 'Das Fahrzeug parkte zusätzlich im Halteverbot.',
+					catalogNumber: '141312'
 				}
 			]
 		});
 		expect(result.body).toContain('hiermit zeige ich folgende Verkehrsverstöße an.');
 		expect(result.body).toContain(
-			'Art des Verstoßes: Parken auf dem Gehweg, Parken im Halteverbot'
+			'Art des Verstoßes: Parken auf dem Gehweg (TBNR 112454), Parken im Halteverbot (TBNR 141312)'
 		);
 		expect(result.body).toContain('- Das Fahrzeug parkte auf dem Gehweg.');
 		expect(result.body).toContain('- Das Fahrzeug parkte zusätzlich im Halteverbot.');
@@ -70,10 +79,15 @@ describe('buildEmailBody', () => {
 		const result = buildEmailBody({
 			...baseInput,
 			incidentTypes: [
-				{ label: 'Parken auf dem Gehweg', description: 'Das Fahrzeug parkte auf dem Gehweg.' },
+				{
+					label: 'Parken auf dem Gehweg',
+					description: 'Das Fahrzeug parkte auf dem Gehweg.',
+					catalogNumber: '112454'
+				},
 				{
 					label: 'Parken im Halteverbot',
-					description: 'Das Fahrzeug parkte zusätzlich im Halteverbot.'
+					description: 'Das Fahrzeug parkte zusätzlich im Halteverbot.',
+					catalogNumber: '141312'
 				}
 			]
 		});
@@ -211,7 +225,7 @@ Kennzeichen: K-AB 1234
 Länderkennzeichen: D
 Fahrzeugart: PKW
 Fahrzeug: VW (Farbe: Rot)
-Art des Verstoßes: Parken auf dem Gehweg
+Art des Verstoßes: Parken auf dem Gehweg (TBNR 112454)
 Beschreibung: Das Fahrzeug parkte auf dem Gehweg.
 
 Ein Beweisfoto ist dieser E-Mail beigefügt.

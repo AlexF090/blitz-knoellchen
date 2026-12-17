@@ -24,6 +24,14 @@ export interface IncidentType {
 	fines: IncidentFines;
 }
 
+/** Eine Verstoßart, wie sie in der E-Mail erscheint. */
+export interface EmailIncidentType {
+	label: string;
+	description: string;
+	/** Tatbestandsnummer (TBNR) der Stufe, die die Umstände des Fahrzeugs erreichen. */
+	catalogNumber: string;
+}
+
 /** Alle Werte, die in den E-Mail-Text einer einzelnen Fahrzeug-Anzeige einfließen. */
 export interface EmailTemplateInput {
 	firstName: string;
@@ -40,7 +48,7 @@ export interface EmailTemplateInput {
 	locationHouseNumber?: string;
 	locationPostcode: string;
 	locationCity: string;
-	incidentTypes: Pick<IncidentType, 'label' | 'description'>[];
+	incidentTypes: EmailIncidentType[];
 	licensePlate?: string;
 	licensePlateCountry?: string;
 	vehicleType?: string;

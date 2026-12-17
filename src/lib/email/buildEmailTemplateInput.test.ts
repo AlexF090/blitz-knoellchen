@@ -41,13 +41,26 @@ const incidentTypes: IncidentType[] = [
 		id: 'gehweg',
 		label: 'Parken auf dem Gehweg',
 		description: 'Das Fahrzeug parkte auf dem Gehweg.',
-		fines: { parking: { base: 25, catalogNumbers: { base: '100000' } } }
+		fines: {
+			stopping: {
+				base: 50,
+				obstruction: 55,
+				endangerment: 70,
+				catalogNumbers: { base: '112050', obstruction: '112051', endangerment: '112552' }
+			},
+			parking: {
+				base: 55,
+				obstruction: 70,
+				endangerment: 80,
+				catalogNumbers: { base: '112454', obstruction: '112655', endangerment: '112658' }
+			}
+		}
 	},
 	{
 		id: 'halteverbot',
 		label: 'Parken im Halteverbot',
 		description: 'Das Fahrzeug parkte im Halteverbot.',
-		fines: { parking: { base: 25, catalogNumbers: { base: '100000' } } }
+		fines: { parking: { base: 25, catalogNumbers: { base: '141312' } } }
 	}
 ];
 
@@ -87,7 +100,12 @@ describe('buildEmailTemplateInput', () => {
 			vehicleTotal: 1
 		});
 		expect(input.incidentTypes).toEqual([
-			{ label: 'Parken auf dem Gehweg', description: 'Das Fahrzeug parkte auf dem Gehweg.' }
+			{
+				label: 'Parken auf dem Gehweg',
+				description: 'Das Fahrzeug parkte auf dem Gehweg.',
+				// Das Fixture-Fahrzeug ist ein Halteverstoß: Halte-TBNR.
+				catalogNumber: '112050'
+			}
 		]);
 	});
 
@@ -126,7 +144,7 @@ describe('buildEmailTemplateInput Halte-/Parkwortlaut', () => {
 		label: 'Halten/Parken auf dem Gehweg',
 		emailLabel: '{noun} auf dem Gehweg',
 		description: 'Das Fahrzeug {verb} auf dem Gehweg.',
-		fines: { parking: { base: 25, catalogNumbers: { base: '100000' } } }
+		fines: incidentTypes[0].fines
 	};
 	const build = (timeMode: VehicleEntry['timeMode']) =>
 		buildEmailTemplateInput({
@@ -140,13 +158,21 @@ describe('buildEmailTemplateInput Halte-/Parkwortlaut', () => {
 
 	it('formuliert bei Halteverstoß mit „Halten"/„hielt"', () => {
 		expect(build('halteverstoss').incidentTypes).toEqual([
-			{ label: 'Halten auf dem Gehweg', description: 'Das Fahrzeug hielt auf dem Gehweg.' }
+			{
+				label: 'Halten auf dem Gehweg',
+				description: 'Das Fahrzeug hielt auf dem Gehweg.',
+				catalogNumber: '112050'
+			}
 		]);
 	});
 
 	it('formuliert bei Parkverstoß mit „Parken"/„parkte"', () => {
 		expect(build('parkverstoss').incidentTypes).toEqual([
-			{ label: 'Parken auf dem Gehweg', description: 'Das Fahrzeug parkte auf dem Gehweg.' }
+			{
+				label: 'Parken auf dem Gehweg',
+				description: 'Das Fahrzeug parkte auf dem Gehweg.',
+				catalogNumber: '112454'
+			}
 		]);
 	});
 
@@ -160,6 +186,34 @@ describe('buildEmailTemplateInput Halte-/Parkwortlaut', () => {
 			vehicleTotal: 1
 		});
 		expect(input.incidentTypes[0].label).toBe('Parken im Halteverbot');
+	});
+});
+
+describe('buildEmailTemplateInput TBNR', () => {
+	const build = (overrides: Partial<VehicleEntry>) =>
+		buildEmailTemplateInput({
+			profile,
+			vehicle: { ...vehicle, ...overrides },
+			incidentTypes: [incidentTypes[0]],
+			photoCount: 1,
+			vehicleIndex: 1,
+			vehicleTotal: 1
+		}).incidentTypes[0].catalogNumber;
+
+	it('nimmt bei angegebener Behinderung die Behinderungs-TBNR', () => {
+		expect(build({ timeMode: 'parkverstoss', impairmentIds: ['gehweg-blockiert'] })).toBe('112655');
+	});
+
+	it('nimmt bei gefährdeten Personen die Gefährdungs-TBNR', () => {
+		expect(build({ timeMode: 'parkverstoss', endangeredPersonIds: ['radfahrende'] })).toBe(
+			'112658'
+		);
+	});
+
+	it('nimmt beim Halteverstoß mit Behinderung die Halte-TBNR dieser Stufe', () => {
+		expect(build({ timeMode: 'halteverstoss', impairmentIds: ['gehweg-blockiert'] })).toBe(
+			'112051'
+		);
 	});
 });
 
