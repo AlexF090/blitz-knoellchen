@@ -38,11 +38,15 @@ const CHARACTER_OFFSETS = [16, 56, 68, 96, 108, 120, 132];
  */
 const makePlateScene = (
 	characterOffsets = CHARACTER_OFFSETS,
-	{ ink = INK, plate = [225, 222, 218] }: { ink?: Color; plate?: Color } = {}
+	{
+		ink = INK,
+		plate = [225, 222, 218],
+		euroBand = [30, 60, 160]
+	}: { ink?: Color; plate?: Color; euroBand?: Color } = {}
 ): RgbaImage => {
 	const image = makeImage(200, 75, [25, 25, 30]);
 	fill(image, { x: 20, y: 20, width: 160, height: 35 }, plate);
-	fill(image, { x: 20, y: 20, width: 9, height: 35 }, [30, 60, 160]);
+	fill(image, { x: 20, y: 20, width: 9, height: 35 }, euroBand);
 	for (const offset of characterOffsets) {
 		fill(image, { x: 20 + offset, y: 27, width: 8, height: 21 }, ink);
 	}
@@ -71,6 +75,17 @@ describe('isolatePlateCharacters', () => {
 		expect(result?.cutOffAtRight).toBe(false);
 		expect(inkRunsInMiddleRow(result!.image)).toBe(7);
 		expect(new Set(result!.image.data)).toEqual(new Set([0, 255]));
+	});
+
+	it('entfernt auch einen blassen Euro-Streifen direkt am ersten Zeichen, den die Farbregel nicht als blau erkennt', () => {
+		const touchingEuroBand = [10, ...CHARACTER_OFFSETS.slice(1)];
+		const result = isolatePlateCharacters(
+			makePlateScene(touchingEuroBand, { euroBand: [60, 90, 160] }),
+			PLATE,
+			OPTIONS
+		);
+
+		expect(result?.characterCount).toBe(7);
 	});
 
 	it('behält dunkle Zeichen mit Blaustich, wie in der Dämmerung, und löscht nur den Euro-Streifen', () => {

@@ -728,15 +728,11 @@ Feld unverändert, die Meldung rät zum Heranzoomen.
   Höhe und Lage zur Mehrheit passen; blauer Euro-Streifen, runde Plaketten (HU, Stadtsiegel),
   Händlerschriftzug und Schrauben werden weißer Grund. Als Euro-Streifen gilt nur kräftiges Blau:
   Blau übersteigt Rot um mindestens 20 und um mindestens 80 % des Blauwerts. In der blauen
-  Dämmerung haben auch die dunklen Zeichen deutlich mehr Blau als Rot; mit dem Abstand allein
-  wurden sie gelöscht, und auf drei echten Abendfotos (Dämmerung, Laternen, Scheinwerfer-Flare)
-  kam in keinem Ausschnitt ein Kennzeichen heraus. Mit dem Anteil liest ein Foto in allen 21
-  gemessenen Ausschnitten (ganzes Foto, Zoom 2 bis 6, versetzt) richtig, ein zweites mit sehr
-  kleinem Kennzeichen in zwei; falsche Kennzeichen gab es keine. Anteile von 0,4 bis 0,7 lasen
-  nur das erste Foto, die synthetischen Fixtures blieben bis 0,95 richtig. Ein unscharfes Foto
-  mit Lichthof direkt am Kennzeichen bleibt leer: Dort verschmilzt das Kennzeichen bei jeder
-  Helligkeitsschwelle mit Lack oder Lichthof, mehr Schwellenstufen, mehr Kandidaten und die
-  volle Auflösung vor der Kompression änderten daran nichts. Ergebnis ist ein Schwarz-Weiß-Bild nur mit
+  Dämmerung haben auch die dunklen Zeichen deutlich mehr Blau als Rot, aber nur einen Teil des
+  Blauwerts; der Anteil hält sie als Zeichen. Ein blasser Euro-Streifen, den die Regel verfehlt,
+  fällt in der Zeichenauswahl weg. Grenze: Liegt ein Lichthof direkt am Kennzeichen eines
+  unscharfen Fotos, verschmilzt das Kennzeichen bei jeder Helligkeitsschwelle mit Lack oder
+  Lichthof, und das Ergebnis bleibt leer. Ergebnis ist ein Schwarz-Weiß-Bild nur mit
   den Zeichen. Ist die Fläche links angeschnitten oder stößt ein Zeichen oben/unten an den
   Bildrand, gibt es kein Ergebnis (Zeichen könnten fehlen).
 - `readPlateFromPhoto` liest dieses Bild als Einzelzeile (`SINGLE_LINE`) in drei Aufbereitungen
@@ -796,8 +792,8 @@ OCR im Production-Build (`e2e/plate-ocr.e2e.ts` mit den synthetischen Fotos
 `e2e/fixtures/plate-photo-dusk.jpg`, erzeugt von `scripts/generate-plate-fixture.mjs`; erfundene
 Kennzeichen, kein echtes Fahrzeug). Die Nachtaufnahme bildet die schwierigen Bedingungen nach:
 kleines Kennzeichen, zwei Plaketten, rotes Streulicht, Rauschen, Unschärfe, JPEG-Qualität 0,8.
-Die Dämmerungsaufnahme legt blaues Licht über die Szene, sodass die Zeichen bläulich sind; mit
-der früheren Euro-Streifen-Regel blieb sie in jedem Ausschnitt leer. Echte Fotos fremder Fahrzeuge gehören
+Die Dämmerungsaufnahme legt blaues Licht über die Szene, sodass die Zeichen bläulich sind; sie
+prüft, dass diese Zeichen nicht als Euro-Streifen wegfallen. Echte Fotos fremder Fahrzeuge gehören
 nicht ins Repository.
 
 ### Inline-Validierung: Gültig-Zustand für Eingabefelder

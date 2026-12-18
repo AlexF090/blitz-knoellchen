@@ -9,7 +9,7 @@
 //   Kompression in der App.
 // - plate-photo-dusk.jpg: Dämmerung mit blauem Himmelslicht über der ganzen Szene, silbernes
 //   Fahrzeug und graues Kennzeichen „K-QX 3579“, dessen dunkle Zeichen deutlich mehr Blau als Rot
-//   haben. Prüft, dass nur der Euro-Streifen als blau gilt, nicht die bläulichen Zeichen.
+//   haben. Prüft, dass die bläulichen Zeichen nicht als Euro-Streifen wegfallen.
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from '@playwright/test';

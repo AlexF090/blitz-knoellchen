@@ -31,9 +31,8 @@ const HORIZONTAL_FRAME_RUN_IN_PLATE_HEIGHTS = 0.6;
 const VERTICAL_FRAME_RUN_IN_PLATE_HEIGHTS = 0.9;
 // Der Euro-Streifen ist kräftig blau: Blau übersteigt Rot deutlich, und zwar fast um den ganzen
 // Blauwert. Dunkle Zeichen haben in der blauen Dämmerung ebenfalls mehr Blau als Rot, aber nur
-// einen Teil davon; mit dem Abstand allein würden sie als Euro-Streifen gelöscht. An echten
-// Abendfotos lasen Anteile ab 0,75 alle Zeichen, die synthetischen Fixtures mit Euro-Streifen
-// blieben bis 0,95 richtig.
+// einen Teil davon; mit dem Abstand allein würden sie als Euro-Streifen gelöscht. Einen blassen
+// Euro-Streifen, den die Regel verfehlt, entfernt die spätere Zeichenauswahl.
 const BLUE_OVER_RED_LIMIT = 20;
 const BLUE_OVER_RED_MIN_SHARE_OF_BLUE = 0.8;
 // Rand um die Textzeile in Zeichenhöhen; die Texterkennung liest mit Rand deutlich stabiler.
