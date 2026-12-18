@@ -45,4 +45,20 @@ describe('OptionIcon', () => {
 		expect(svg?.closest('[aria-hidden="true"]')).not.toBeNull();
 		expect(container.querySelector('img')).toBeNull();
 	});
+	it('zeigt das Icon einer gesperrten Option in Graustufen', async () => {
+		const { container } = await render(OptionIcon, {
+			icon: { kind: 'emoji', character: '⚠️' },
+			muted: true
+		});
+
+		const wrapper = container.querySelector('[aria-hidden="true"]');
+		expect(wrapper?.classList.contains('grayscale')).toBe(true);
+	});
+
+	it('lässt das Icon ohne Sperre farbig', async () => {
+		const { container } = await render(OptionIcon, { icon: { kind: 'emoji', character: '⚠️' } });
+
+		const wrapper = container.querySelector('[aria-hidden="true"]');
+		expect(wrapper?.classList.contains('grayscale')).toBe(false);
+	});
 });

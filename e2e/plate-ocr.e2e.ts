@@ -15,6 +15,9 @@ const PLATE_PHOTO = path.join(__dirname, 'fixtures/plate-photo.jpg');
 // Synthetische Nachtaufnahme: kleines Kennzeichen „K-XZ 4711“ mit Plaketten, rotem Streulicht und
 // Unschärfe, ebenfalls aus scripts/generate-plate-fixture.mjs.
 const NIGHT_PLATE_PHOTO = path.join(__dirname, 'fixtures/plate-photo-night.jpg');
+// Synthetische Dämmerung: blaues Licht über der Szene, bläulich-dunkle Zeichen auf grauem
+// Kennzeichen „K-QX 3579“, ebenfalls aus scripts/generate-plate-fixture.mjs.
+const DUSK_PLATE_PHOTO = path.join(__dirname, 'fixtures/plate-photo-dusk.jpg');
 
 // Echte Texterkennung gegen den Production-Build: lädt tesseract.js, den WASM-Kern und die
 // Sprachdaten aus /ocr/ und sichert ab, dass die CSP weder Blob-Worker noch WASM blockiert.
@@ -123,6 +126,26 @@ test.describe('Aus Foto lesen', () => {
 		await dialog.getByRole('button', { name: 'Aus Foto lesen' }).click();
 
 		await expect(dialog.getByLabel('Kennzeichen')).toHaveValue('K-XZ4711', { timeout: 60_000 });
+		expect(violations).toEqual([]);
+	});
+
+	test('liest ein Kennzeichen mit bläulichen Zeichen aus einer Dämmerungsaufnahme', async ({
+		page
+	}) => {
+		await page.locator('#photo-pool-input').setInputFiles(DUSK_PLATE_PHOTO);
+		await page
+			.getByRole('button', { name: /vergrößern/ })
+			.last()
+			.click();
+		const dialog = page.getByRole('dialog', { name: 'Foto-Vorschau' });
+
+		// Zwei Stufen (1,5² = 2,25) auf die Bildmitte, in der das Kennzeichen sitzt.
+		for (let step = 0; step < 2; step++) {
+			await dialog.getByRole('button', { name: 'Vergrößern' }).click();
+		}
+		await dialog.getByRole('button', { name: 'Aus Foto lesen' }).click();
+
+		await expect(dialog.getByLabel('Kennzeichen')).toHaveValue('K-QX3579', { timeout: 60_000 });
 		expect(violations).toEqual([]);
 	});
 

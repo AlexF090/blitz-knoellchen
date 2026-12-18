@@ -51,6 +51,15 @@
 
 	const photoCountLabel = (count: number) => (count === 1 ? '1 Foto' : `${count} Fotos`);
 
+	const unassignedCount = $derived(photos.filter((photo) => !usageCounts[photo.id]).length);
+	// Nur das erste Foto wird automatisch zugeordnet; ohne Hinweis gingen die übrigen beim Absenden
+	// unbemerkt nicht mit.
+	const unassignedHint = $derived(
+		unassignedCount === 1
+			? '1 Foto ist keinem Fahrzeug zugeordnet und wird nicht mitgesendet. Wähle es bei einem Fahrzeug aus oder lege mit „+ Weiteres Fahrzeug hinzufügen“ ein neues an.'
+			: `${unassignedCount} Fotos sind keinem Fahrzeug zugeordnet und werden nicht mitgesendet. Wähle sie bei einem Fahrzeug aus oder lege mit „+ Weiteres Fahrzeug hinzufügen“ ein neues an.`
+	);
+
 	/**
 	 * Ansage für Bildschirmleser: nur Start und Ende der Verarbeitung, nicht jedes einzelne Foto.
 	 * Die Live-Region bleibt dauerhaft eingehängt, weil Änderungen an einer neu eingefügten Region
@@ -67,10 +76,18 @@
 			return;
 		}
 		if (announcedTotal === 0) return;
+		const total = announcedTotal;
+		announcedTotal = 0;
 		// Bei Fehlern spricht die Fehlermeldung (role="alert"); eine Erfolgsmeldung daneben wäre
 		// widersprüchlich und doppelt.
-		announcement = processingError ? '' : `${photoCountLabel(announcedTotal)} verarbeitet`;
-		announcedTotal = 0;
+		if (processingError) {
+			announcement = '';
+			return;
+		}
+		const processed = `${photoCountLabel(total)} verarbeitet`;
+		// Nur das erste Foto wird automatisch zugeordnet; wer den Pool nicht sieht, erfährt so, dass
+		// die übrigen ohne Zuordnung nicht mitgehen.
+		announcement = unassignedCount > 0 ? `${processed}. ${unassignedHint}` : processed;
 	});
 
 	/** Die drei Schritte unter der leeren Ablagefläche. */
@@ -331,6 +348,9 @@
 					</li>
 				{/each}
 			</ol>
+		{/if}
+		{#if unassignedCount > 0}
+			<p class="mt-3 text-base text-ink-muted">{unassignedHint}</p>
 		{/if}
 
 		<p role="status" class="sr-only">{announcement}</p>

@@ -339,6 +339,26 @@ describe('PhotoPool', () => {
 		await expect.element(page.getByRole('status')).toHaveTextContent('1 Foto verarbeitet');
 	});
 
+	it('nennt in der Ansage die Fotos, die keinem Fahrzeug zugeordnet sind', async () => {
+		const assigned = makePhoto({ fileName: 'zugeordnet.jpg' });
+		const unassigned = makePhoto({ fileName: 'offen.jpg' });
+		const { rerender } = await render(PhotoPool, {
+			photos: [assigned, unassigned],
+			usageCounts: { [assigned.id]: 1 },
+			maxPhotosPerVehicle: 3,
+			progress: { current: 1, total: 2 },
+			onAddFiles: vi.fn(),
+			onRemove: vi.fn()
+		});
+
+		await rerender({ progress: null });
+		await expect
+			.element(page.getByRole('status'))
+			.toHaveTextContent(
+				'2 Fotos verarbeitet. 1 Foto ist keinem Fahrzeug zugeordnet und wird nicht mitgesendet. Wähle es bei einem Fahrzeug aus oder lege mit „+ Weiteres Fahrzeug hinzufügen“ ein neues an.'
+			);
+	});
+
 	it('meldet bei Fehlern keinen Erfolg, sondern überlässt die Ansage der Fehlermeldung', async () => {
 		const { rerender } = await render(PhotoPool, {
 			photos: [],
@@ -389,6 +409,30 @@ describe('PhotoPool', () => {
 		await expect
 			.element(page.getByRole('button', { name: 'Foto zugeordnet.jpg vergrößern', exact: true }))
 			.toBeInTheDocument();
+		await expect
+			.element(
+				page.getByText(
+					'1 Foto ist keinem Fahrzeug zugeordnet und wird nicht mitgesendet. Wähle es bei einem Fahrzeug aus oder lege mit „+ Weiteres Fahrzeug hinzufügen“ ein neues an.'
+				)
+			)
+			.toBeInTheDocument();
+	});
+
+	it('nennt im Hinweis die Zahl mehrerer nicht zugeordneter Fotos', async () => {
+		await render(PhotoPool, {
+			photos: [makePhoto(), makePhoto(), makePhoto()],
+			maxPhotosPerVehicle: 3,
+			onAddFiles: vi.fn(),
+			onRemove: vi.fn()
+		});
+
+		await expect
+			.element(
+				page.getByText('3 Fotos sind keinem Fahrzeug zugeordnet und werden nicht mitgesendet.', {
+					exact: false
+				})
+			)
+			.toBeInTheDocument();
 	});
 
 	it('zeigt kein Badge „nicht zugeordnet“, wenn alle Fotos zugeordnet sind', async () => {
@@ -402,6 +446,7 @@ describe('PhotoPool', () => {
 		});
 
 		await expect.element(page.getByText('nicht zugeordnet')).not.toBeInTheDocument();
+		await expect.element(page.getByText('nicht mitgesendet')).not.toBeInTheDocument();
 	});
 
 	it('ruft onRemove mit der korrekten photoId auf', async () => {

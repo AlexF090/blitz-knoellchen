@@ -19,7 +19,7 @@
 		type="checkbox"
 		bind:checked
 		{...rest}
-		class="peer size-6.5 cursor-pointer appearance-none rounded-full border-2 border-border bg-surface transition-colors duration-150 checked:border-primary-button checked:bg-primary-button motion-reduce:transition-none"
+		class="peer size-6.5 cursor-pointer appearance-none rounded-full border-2 border-border bg-surface transition-colors duration-150 checked:border-primary-button checked:bg-primary-button aria-disabled:cursor-not-allowed motion-reduce:transition-none"
 	/>
 	<!-- Der Haken liegt über dem Input und lässt Klicks durch, damit das Input das Ziel bleibt. -->
 	<Check

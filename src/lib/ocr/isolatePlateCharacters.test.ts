@@ -36,12 +36,19 @@ const CHARACTER_OFFSETS = [16, 56, 68, 96, 108, 120, 132];
  * Kennzeichen 160 × 35 bei (20, 20): blauer Euro-Streifen, sieben Zeichen (Balken), eine kleine
  * runde Plakette in der Lücke nach dem ersten Zeichen und ein kleiner Händlerschriftzug unten.
  */
-const makePlateScene = (characterOffsets = CHARACTER_OFFSETS): RgbaImage => {
+const makePlateScene = (
+	characterOffsets = CHARACTER_OFFSETS,
+	{
+		ink = INK,
+		plate = [225, 222, 218],
+		euroBand = [30, 60, 160]
+	}: { ink?: Color; plate?: Color; euroBand?: Color } = {}
+): RgbaImage => {
 	const image = makeImage(200, 75, [25, 25, 30]);
-	fill(image, { x: 20, y: 20, width: 160, height: 35 }, [225, 222, 218]);
-	fill(image, { x: 20, y: 20, width: 9, height: 35 }, [30, 60, 160]);
+	fill(image, { x: 20, y: 20, width: 160, height: 35 }, plate);
+	fill(image, { x: 20, y: 20, width: 9, height: 35 }, euroBand);
 	for (const offset of characterOffsets) {
-		fill(image, { x: 20 + offset, y: 27, width: 8, height: 21 }, INK);
+		fill(image, { x: 20 + offset, y: 27, width: 8, height: 21 }, ink);
 	}
 	fill(image, { x: 20 + 36, y: 33, width: 8, height: 8 }, [200, 120, 110]);
 	fill(image, { x: 20 + 90, y: 51, width: 20, height: 2 }, INK);
@@ -68,6 +75,26 @@ describe('isolatePlateCharacters', () => {
 		expect(result?.cutOffAtRight).toBe(false);
 		expect(inkRunsInMiddleRow(result!.image)).toBe(7);
 		expect(new Set(result!.image.data)).toEqual(new Set([0, 255]));
+	});
+
+	it('entfernt auch einen blassen Euro-Streifen direkt am ersten Zeichen, den die Farbregel nicht als blau erkennt', () => {
+		const touchingEuroBand = [10, ...CHARACTER_OFFSETS.slice(1)];
+		const result = isolatePlateCharacters(
+			makePlateScene(touchingEuroBand, { euroBand: [60, 90, 160] }),
+			PLATE,
+			OPTIONS
+		);
+
+		expect(result?.characterCount).toBe(7);
+	});
+
+	it('behält dunkle Zeichen mit Blaustich, wie in der Dämmerung, und löscht nur den Euro-Streifen', () => {
+		const dusk = makePlateScene(CHARACTER_OFFSETS, { ink: [40, 55, 95], plate: [150, 165, 200] });
+
+		const result = isolatePlateCharacters(dusk, PLATE, OPTIONS);
+
+		expect(result?.characterCount).toBe(7);
+		expect(inkRunsInMiddleRow(result!.image)).toBe(7);
 	});
 
 	it('vergrößert auf die gewünschte Zeichenhöhe mit Rand', () => {

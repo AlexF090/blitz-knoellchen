@@ -29,9 +29,12 @@ const MIN_CHARACTERS = 3;
 // so lang wie das Zeichen hoch.
 const HORIZONTAL_FRAME_RUN_IN_PLATE_HEIGHTS = 0.6;
 const VERTICAL_FRAME_RUN_IN_PLATE_HEIGHTS = 0.9;
-// Der Euro-Streifen ist blau (Blau übersteigt Rot deutlich); schwarze Zeichen sind es auch bei
-// rotem Streulicht nicht.
+// Der Euro-Streifen ist kräftig blau: Blau übersteigt Rot deutlich, und zwar fast um den ganzen
+// Blauwert. Dunkle Zeichen haben in der blauen Dämmerung ebenfalls mehr Blau als Rot, aber nur
+// einen Teil davon; mit dem Abstand allein würden sie als Euro-Streifen gelöscht. Einen blassen
+// Euro-Streifen, den die Regel verfehlt, entfernt die spätere Zeichenauswahl.
 const BLUE_OVER_RED_LIMIT = 20;
+const BLUE_OVER_RED_MIN_SHARE_OF_BLUE = 0.8;
 // Rand um die Textzeile in Zeichenhöhen; die Texterkennung liest mit Rand deutlich stabiler.
 const MARGIN_IN_CHARACTER_HEIGHTS = 0.4;
 
@@ -145,6 +148,10 @@ const isCutOff = (characters: Component[], edges: CutEdges, height: number): boo
 			(edges.top && component.top === 0) || (edges.bottom && component.bottom === height - 1)
 	);
 
+/** Ein Bildpunkt des blauen Euro-Streifens, nicht nur ein bläulich beleuchteter. */
+const isEuroBlue = (red: number, blue: number): boolean =>
+	blue - red >= BLUE_OVER_RED_LIMIT && blue - red >= BLUE_OVER_RED_MIN_SHARE_OF_BLUE * blue;
+
 /** Graustufen der Kennzeichenfläche; blaue Bildpunkte (Euro-Streifen) zählen als weißer Grund. */
 const plateGray = (image: RgbaImage, plate: PixelRectangle): GrayImage | null => {
 	const left = Math.max(0, Math.floor(plate.x));
@@ -161,7 +168,7 @@ const plateGray = (image: RgbaImage, plate: PixelRectangle): GrayImage | null =>
 				image.data[offset + 1],
 				image.data[offset + 2]
 			];
-			data[y * width + x] = blue - red >= BLUE_OVER_RED_LIMIT ? 255 : luminance(red, green, blue);
+			data[y * width + x] = isEuroBlue(red, blue) ? 255 : luminance(red, green, blue);
 		}
 	}
 	return { data, width, height };

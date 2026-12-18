@@ -412,6 +412,16 @@ serverseitig mit 400), weil kurzes Halten dort erlaubt ist und die Anzeige sonst
 hätte. Die Freitexte „Weitere Angaben“ und „Weitere Angaben zu gefährdeten Personen“ sind auf
 2000 Zeichen begrenzt (`MAX_FREE_TEXT_LENGTH`).
 
+„Halten/Parken, das andere behindert“ (§ 1 Abs. 2 StVO, `obstructionFallback` in `cities.ts`) ist
+ein Auffangtatbestand. Er tritt hinter jeden spezielleren Verstoß zurück, der eine eigene
+Behinderungsstufe hat. Sobald so ein Verstoß gewählt ist, wählt `VehicleBlock` die Option ab, sagt
+das per `role="status"` an und sperrt sie (`disabledReasons` von `CheckboxGroupFieldset`, mit
+`aria-disabled`, damit sie fokussierbar bleibt). Darunter steht der Grund in einem kurzen Satz. Die
+Behinderung selbst gehört dann unter „Ausmaß der Behinderung“. Neben Verstößen ohne
+Behinderungsstufe (Schwerbehinderten-Parkplatz, Parkscheibe) bleibt die Option wählbar. Die Regel
+steckt in `src/lib/fines/obstructionFallback.ts`. Auch `prepareVehiclesForResume` wendet sie an,
+damit ein Entwurf die gesperrte Option nicht gewählt ins Formular trägt.
+
 Zwei weitere, optionale Abschnitte ergänzen die E-Mail. „Ausmaß der Behinderung“ ist eine
 Stichpunktliste vollständiger Sätze, „Gefährdete Personen“ ein Satz („Durch das Fahrzeug wurden
 insbesondere X, Y und Z gefährdet bzw. behindert.“) mit verpflichtender Freitextnotiz. Die Auswahl
@@ -491,10 +501,14 @@ Der Foto-Pool nimmt beliebig viele Fotos auf (`processPhotoQueue.ts` verarbeitet
 mit Fortschrittsanzeige, ein gescheitertes Foto bricht die übrigen nicht ab). Pro Fahrzeug gelten
 höchstens drei Fotos (`MAX_PHOTOS_PER_VEHICLE` in `formSchema.ts`): Jedes Fahrzeug geht als
 eigener POST an `/api/send`. Die Grenze schont das CPU-Budget des Workers (10 ms pro Anfrage
-im Free-Tarif), Brevos Anhangsgrenze und Mobilnetze. Die Fotos werden vorher komprimiert. Das erste Foto legt automatisch ein
-Fahrzeug an, weitere Fotos kommen so lange in dieses Fahrzeug, wie es nur eines gibt und Platz hat
-(`autoAssign.ts`); alle übrigen Fotos bleiben im Pool und werden dort als „nicht zugeordnet“ bzw.
-„voll“ gekennzeichnet. Nicht zugeordnete Fotos werden nicht mitgesendet.
+im Free-Tarif), Brevos Anhangsgrenze und Mobilnetze. Die Fotos werden vorher komprimiert. Automatisch zugeordnet wird nur das Foto,
+das das erste Fahrzeug anlegt (`addPhotoEntry` in `ReportForm.svelte`, solange es noch kein Fahrzeug
+gibt). Alle weiteren Fotos bleiben im Pool, auch beim Mehrfach-Upload und auch wenn ein Fahrzeug
+noch leer ist: Mehrere Fotos können mehrere Fälle sein, und nur der Nutzer weiß, welches Foto zu
+welchem Fahrzeug gehört. Eine automatische Zuordnung erzeugte sonst leicht falsche Anzeigen. Der
+Pool kennzeichnet solche Fotos als „nicht zugeordnet“ und nennt unter dem Grid ihre Zahl samt dem
+Hinweis, dass sie nicht mitgesendet werden. Die Ansage nach dem Verarbeiten (`role="status"`)
+nennt denselben Hinweis, damit ihn auch Bildschirmleser-Nutzer hören.
 
 ### Hausnummer bei der eigenen Adresse: Pflicht, mit Straße zusammengelegt
 
@@ -712,7 +726,13 @@ Feld unverändert, die Meldung rät zum Heranzoomen.
   ungleichmäßige Beleuchtung und Streulicht aus) und entfernt lange waagerechte und senkrechte
   Strecken (Rahmen, an dem Zeichen hängen). Übrig bleiben nur Flächen in Zeichenhöhe, die in
   Höhe und Lage zur Mehrheit passen; blauer Euro-Streifen, runde Plaketten (HU, Stadtsiegel),
-  Händlerschriftzug und Schrauben werden weißer Grund. Ergebnis ist ein Schwarz-Weiß-Bild nur mit
+  Händlerschriftzug und Schrauben werden weißer Grund. Als Euro-Streifen gilt nur kräftiges Blau:
+  Blau übersteigt Rot um mindestens 20 und um mindestens 80 % des Blauwerts. In der blauen
+  Dämmerung haben auch die dunklen Zeichen deutlich mehr Blau als Rot, aber nur einen Teil des
+  Blauwerts; der Anteil hält sie als Zeichen. Ein blasser Euro-Streifen, den die Regel verfehlt,
+  fällt in der Zeichenauswahl weg. Grenze: Liegt ein Lichthof direkt am Kennzeichen eines
+  unscharfen Fotos, verschmilzt das Kennzeichen bei jeder Helligkeitsschwelle mit Lack oder
+  Lichthof, und das Ergebnis bleibt leer. Ergebnis ist ein Schwarz-Weiß-Bild nur mit
   den Zeichen. Ist die Fläche links angeschnitten oder stößt ein Zeichen oben/unten an den
   Bildrand, gibt es kein Ergebnis (Zeichen könnten fehlen).
 - `readPlateFromPhoto` liest dieses Bild als Einzelzeile (`SINGLE_LINE`) in drei Aufbereitungen
@@ -768,10 +788,12 @@ im Abschnitt „Foto und Metadaten“.
 Binarisierung, Skalierung, Mehrheitsentscheidung, Recognizer mit injiziertem Tesseract inkl.
 Timeout mit Fake-Timers), Komponenten (Lightbox-Leisten, Footer-Phasen, VehicleBlock) und echte
 OCR im Production-Build (`e2e/plate-ocr.e2e.ts` mit den synthetischen Fotos
-`e2e/fixtures/plate-photo.jpg` und `e2e/fixtures/plate-photo-night.jpg`, erzeugt von
-`scripts/generate-plate-fixture.mjs`; erfundene Kennzeichen, kein echtes Fahrzeug). Die
-Nachtaufnahme bildet die schwierigen Bedingungen nach: kleines Kennzeichen, zwei Plaketten,
-rotes Streulicht, Rauschen, Unschärfe, JPEG-Qualität 0,8. Echte Fotos fremder Fahrzeuge gehören
+`e2e/fixtures/plate-photo.jpg`, `e2e/fixtures/plate-photo-night.jpg` und
+`e2e/fixtures/plate-photo-dusk.jpg`, erzeugt von `scripts/generate-plate-fixture.mjs`; erfundene
+Kennzeichen, kein echtes Fahrzeug). Die Nachtaufnahme bildet die schwierigen Bedingungen nach:
+kleines Kennzeichen, zwei Plaketten, rotes Streulicht, Rauschen, Unschärfe, JPEG-Qualität 0,8.
+Die Dämmerungsaufnahme legt blaues Licht über die Szene, sodass die Zeichen bläulich sind; sie
+prüft, dass diese Zeichen nicht als Euro-Streifen wegfallen. Echte Fotos fremder Fahrzeuge gehören
 nicht ins Repository.
 
 ### Inline-Validierung: Gültig-Zustand für Eingabefelder
@@ -1067,6 +1089,7 @@ und ließ jeden Commit `package.json` berühren. Der Hook führt jetzt nur noch 
 | `src/lib/fines/estimateVehicleFine.ts`               | Schätzt das Bußgeld aus den Angaben eines Fahrzeugs (`VehicleEntry`)                                                                                                                                           |
 | `src/lib/fines/estimateFees.ts`                      | Ergänzt eine Bußgeldspanne um Gebühren und Auslagen (in Cent), s. Abschnitt zur Bußgeldschätzung                                                                                                               |
 | `src/lib/fines/fineHints.ts`                         | Bußgeld-Hinweise je Verstoß, Behinderung und gefährdeter Personengruppe für die Checkbox-Gruppen                                                                                                               |
+| `src/lib/fines/obstructionFallback.ts`               | Sperrt den Auffangtatbestand „Halten/Parken, das andere behindert“, sobald ein gewählter Verstoß die Behinderung abdeckt                                                                                       |
 | `src/lib/components/FineBreakdown.svelte`            | Grobe Rechnung einer Bußgeld-Schätzung als Definitionsliste: Bußgeld, Gebühren, Gesamtbetrag                                                                                                                   |
 | `src/lib/components/FineEstimateNote.svelte`         | Geschätztes Bußgeld eines Fahrzeugs samt Gebühren und Unverbindlichkeitshinweis                                                                                                                                |
 | `src/lib/exif/parseExif.ts`                          | Wrapper um `exifreader`, robust gegen fehlende/korrupte EXIF-Tags                                                                                                                                              |
@@ -1134,7 +1157,6 @@ und ließ jeden Commit `package.json` berühren. Der Hook führt jetzt nur noch 
 | `src/lib/format/germanDate.ts`                       | Datums- und Zeitformatierung (`formatIsoDateDMY`, `formatTimeRange`, `formatTimestampDE`)                                                                                                                      |
 | `src/lib/validation/toggleId.ts`                     | Setzt oder entfernt eine id in einer Mehrfachauswahl                                                                                                                                                           |
 | `src/lib/photo/processPhotoQueue.ts`                 | Verarbeitet ausgewählte Fotos nacheinander mit Fortschritt, sammelt gescheiterte                                                                                                                               |
-| `src/lib/photo/autoAssign.ts`                        | Entscheidet, ob ein neues Foto ein Fahrzeug anlegt, dem ersten zugeordnet wird oder im Pool bleibt                                                                                                             |
 | `src/lib/photo/blobSrc.ts`                           | Svelte-Attachment: `blob:`-URL für ein Bild, wird beim Entfernen freigegeben                                                                                                                                   |
 | `src/lib/components/PhotoViewer.svelte`              | Einfache Bildansicht (Dialog, X rechts oben, FLIP-Transition), s. ADR „Zwei Bildansichten“ oben                                                                                                                |
 | `src/lib/motion/flipTransform.ts`                    | Reine Funktionen: Ursprungs- und Zielrechteck → translate/scale/Beschnitt für die FLIP-Transition                                                                                                              |
@@ -1274,8 +1296,8 @@ Suchrechteck (`autocompleteRectangle`), `buildEmailBody` und optional `legalDecl
   `sendReports` beim Start des Versands fest und bindet den Empfänger daran, damit ein
   Moduswechsel mitten im Versand Empfänger und Modus nicht auseinanderlaufen lässt.
 - **Entwurf mit entfernten Angaben:** Beim Fortsetzen entfernt `prepareVehiclesForResume`
-  (`src/lib/history/draftResume.ts`) veraltete Verstoßart-ids und eine unbekannte manuelle
-  Bußgeldstelle und meldet jede entfernte Angabe als Hinweis über dem Formular (dauerhafte Live-Region
+  (`src/lib/history/draftResume.ts`) veraltete Verstoßart-ids, einen abgedeckten
+  Auffangtatbestand und eine unbekannte manuelle Bußgeldstelle und meldet jede entfernte Angabe als Hinweis über dem Formular (dauerhafte Live-Region
   `role="status"`, nur der Inhalt wechselt).
   Unbekannte ids nennt der Hinweis ohne Label. Die Hinweise tragen keine Fahrzeugnummer; `describeResumeNotice` setzt „Fahrzeug N:“ bei mehreren Fahrzeugen aus der aktuellen Position ein, sie bleibt also nach dem Entfernen eines Fahrzeugs richtig. `findPendingResumeNotices` nimmt einen Hinweis zurück,
   sobald der Melder die Angabe neu gesetzt (eine Verstoßart gewählt, die nicht zum übrig gebliebenen

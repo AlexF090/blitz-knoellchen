@@ -7,6 +7,9 @@
 //   breit), zwei runden Plaketten zwischen Unterscheidungszeichen und Buchstaben, rotem Streulicht
 //   der Rückleuchten, Bildrauschen, leichter Unschärfe und JPEG-Qualität 0,8 wie nach der
 //   Kompression in der App.
+// - plate-photo-dusk.jpg: Dämmerung mit blauem Himmelslicht über der ganzen Szene, silbernes
+//   Fahrzeug und graues Kennzeichen „K-QX 3579“, dessen dunkle Zeichen deutlich mehr Blau als Rot
+//   haben. Prüft, dass die bläulichen Zeichen nicht als Euro-Streifen wegfallen.
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from '@playwright/test';
@@ -57,9 +60,28 @@ const nightHtml = `<!doctype html>
 </body>
 </html>`;
 
+// Das Kennzeichen sitzt wie bei der Nachtaufnahme in der Bildmitte.
+const duskHtml = `<!doctype html>
+<html>
+<body style="margin:0;width:1600px;height:1200px;background:#1c2a52;position:relative;overflow:hidden;font-family:'Helvetica Neue',Arial,sans-serif">
+	<div style="position:absolute;inset:0;background:linear-gradient(#2c3f78 0 45%, #2a3040 45%)"></div>
+	<div style="position:absolute;left:520px;top:380px;width:560px;height:440px;border-radius:60px 60px 24px 24px;background:linear-gradient(#8890a6, #6c7389)"></div>
+	<div style="position:absolute;left:560px;top:400px;width:480px;height:130px;border-radius:24px;background:#3a4258"></div>
+	<div style="position:absolute;left:700px;top:575px;width:200px;height:46px;box-sizing:border-box;border:2px solid #2b3142;border-radius:4px;background:linear-gradient(90deg,#a7b0c8,#98a1ba);display:flex;overflow:hidden;filter:blur(0.6px)">
+		<div style="flex:none;width:14px;background:#1d3f8f"></div>
+		<div style="flex:1;display:flex;align-items:center;justify-content:center;color:#3c4866;font-weight:700;font-size:34px;line-height:1;letter-spacing:1px;white-space:pre;transform:scaleX(0.85)">K-QX 3579</div>
+	</div>
+	<svg style="position:absolute;inset:0;opacity:0.12;mix-blend-mode:screen" width="1600" height="1200">
+		<filter id="noise"><feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="11"/></filter>
+		<rect width="1600" height="1200" filter="url(#noise)"/>
+	</svg>
+</body>
+</html>`;
+
 const fixtures = [
 	{ fileName: 'plate-photo.jpg', html: dayHtml, quality: 90 },
-	{ fileName: 'plate-photo-night.jpg', html: nightHtml, quality: 80 }
+	{ fileName: 'plate-photo-night.jpg', html: nightHtml, quality: 80 },
+	{ fileName: 'plate-photo-dusk.jpg', html: duskHtml, quality: 80 }
 ];
 
 const browser = await chromium.launch();
