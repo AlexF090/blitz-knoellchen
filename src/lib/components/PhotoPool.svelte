@@ -76,10 +76,18 @@
 			return;
 		}
 		if (announcedTotal === 0) return;
+		const total = announcedTotal;
+		announcedTotal = 0;
 		// Bei Fehlern spricht die Fehlermeldung (role="alert"); eine Erfolgsmeldung daneben wäre
 		// widersprüchlich und doppelt.
-		announcement = processingError ? '' : `${photoCountLabel(announcedTotal)} verarbeitet`;
-		announcedTotal = 0;
+		if (processingError) {
+			announcement = '';
+			return;
+		}
+		const processed = `${photoCountLabel(total)} verarbeitet`;
+		// Nur das erste Foto wird automatisch zugeordnet; wer den Pool nicht sieht, erfährt so, dass
+		// die übrigen ohne Zuordnung nicht mitgehen.
+		announcement = unassignedCount > 0 ? `${processed}. ${unassignedHint}` : processed;
 	});
 
 	/** Die drei Schritte unter der leeren Ablagefläche. */

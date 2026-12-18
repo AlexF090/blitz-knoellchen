@@ -339,6 +339,26 @@ describe('PhotoPool', () => {
 		await expect.element(page.getByRole('status')).toHaveTextContent('1 Foto verarbeitet');
 	});
 
+	it('nennt in der Ansage die Fotos, die keinem Fahrzeug zugeordnet sind', async () => {
+		const assigned = makePhoto({ fileName: 'zugeordnet.jpg' });
+		const unassigned = makePhoto({ fileName: 'offen.jpg' });
+		const { rerender } = await render(PhotoPool, {
+			photos: [assigned, unassigned],
+			usageCounts: { [assigned.id]: 1 },
+			maxPhotosPerVehicle: 3,
+			progress: { current: 1, total: 2 },
+			onAddFiles: vi.fn(),
+			onRemove: vi.fn()
+		});
+
+		await rerender({ progress: null });
+		await expect
+			.element(page.getByRole('status'))
+			.toHaveTextContent(
+				'2 Fotos verarbeitet. 1 Foto ist keinem Fahrzeug zugeordnet und wird nicht mitgesendet. Wähle es bei einem Fahrzeug aus oder lege mit „+ Weiteres Fahrzeug hinzufügen“ ein neues an.'
+			);
+	});
+
 	it('meldet bei Fehlern keinen Erfolg, sondern überlässt die Ansage der Fehlermeldung', async () => {
 		const { rerender } = await render(PhotoPool, {
 			photos: [],

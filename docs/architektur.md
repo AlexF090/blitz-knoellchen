@@ -507,7 +507,8 @@ gibt). Alle weiteren Fotos bleiben im Pool, auch beim Mehrfach-Upload und auch w
 noch leer ist: Mehrere Fotos können mehrere Fälle sein, und nur der Nutzer weiß, welches Foto zu
 welchem Fahrzeug gehört. Eine automatische Zuordnung erzeugte sonst leicht falsche Anzeigen. Der
 Pool kennzeichnet solche Fotos als „nicht zugeordnet“ und nennt unter dem Grid ihre Zahl samt dem
-Hinweis, dass sie nicht mitgesendet werden.
+Hinweis, dass sie nicht mitgesendet werden. Die Ansage nach dem Verarbeiten (`role="status"`)
+nennt denselben Hinweis, damit ihn auch Bildschirmleser-Nutzer hören.
 
 ### Hausnummer bei der eigenen Adresse: Pflicht, mit Straße zusammengelegt
 

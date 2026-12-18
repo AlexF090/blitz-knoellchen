@@ -214,7 +214,7 @@ describe('ReportForm', () => {
 		await expect.element(page.getByLabelText('Kennzeichen')).toHaveValue('K-AA1111');
 	});
 
-	it('legt beim ersten Foto einen Vorfall an und befüllt EXIF-Adresse/Datum/Zeit', async () => {
+	it('legt beim ersten Foto ein Fahrzeug an und befüllt EXIF-Adresse/Datum/Zeit', async () => {
 		setDefaultMocks();
 		mockedCreatePhotoEntry.mockResolvedValue({
 			id: 'photo-exif',

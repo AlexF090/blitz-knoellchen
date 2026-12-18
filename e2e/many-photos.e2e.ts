@@ -53,7 +53,7 @@ test('Viele Fotos auf einmal: nur das erste wird zugeordnet, höchstens drei pro
 	);
 	await expect(page.getByText(/wird verarbeitet/)).toHaveCount(0);
 	await expect(page.getByRole('status').filter({ hasText: 'Fotos verarbeitet' })).toHaveText(
-		`${PHOTO_COUNT} Fotos verarbeitet`
+		`${PHOTO_COUNT} Fotos verarbeitet. ${PHOTO_COUNT - 1} Fotos sind keinem Fahrzeug zugeordnet und werden nicht mitgesendet. Wähle sie bei einem Fahrzeug aus oder lege mit „+ Weiteres Fahrzeug hinzufügen“ ein neues an.`
 	);
 
 	const vehicleBlock = page.locator('[id^="vehicle-block-"]').first();
@@ -64,9 +64,12 @@ test('Viele Fotos auf einmal: nur das erste wird zugeordnet, höchstens drei pro
 		PHOTO_COUNT - 1
 	);
 	await expect(
-		photoPool(page).getByText(
-			`${PHOTO_COUNT - 1} Fotos sind keinem Fahrzeug zugeordnet und werden nicht mitgesendet.`
-		)
+		// Die Ansage (role="status") nennt denselben Hinweis; hier geht es um den sichtbaren Text.
+		photoPool(page)
+			.locator('p:not([role="status"])')
+			.filter({
+				hasText: `${PHOTO_COUNT - 1} Fotos sind keinem Fahrzeug zugeordnet und werden nicht mitgesendet.`
+			})
 	).toBeVisible();
 
 	// Die übrigen Fotos ordnet der Nutzer selbst zu, bis die Grenze erreicht ist.
