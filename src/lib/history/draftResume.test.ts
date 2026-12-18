@@ -89,6 +89,26 @@ describe('prepareVehiclesForResume', () => {
 		]);
 	});
 
+	it('wählt einen abgedeckten Auffangtatbestand ab und meldet es', () => {
+		const vehicles = [vehicle({ incidentTypeIds: ['gehweg', 'sorgfalt-behinderung'] })];
+		const { vehicles: prepared, notices } = prepareVehiclesForResume(vehicles);
+		expect(prepared[0].incidentTypeIds).toEqual(['gehweg']);
+		expect(notices).toEqual([
+			{
+				vehicleId: 'v1',
+				field: 'incidentTypeIds',
+				remainingIds: ['gehweg'],
+				message:
+					'„Halten/Parken, das andere behindert“ ist abgewählt, weil die gespeicherten Verstöße die Behinderung schon erfassen.'
+			}
+		]);
+	});
+
+	it('lässt den Auffangtatbestand neben einem Verstoß ohne eigene Behinderungsstufe stehen', () => {
+		const vehicles = [vehicle({ incidentTypeIds: ['parkscheibe', 'sorgfalt-behinderung'] })];
+		expect(prepareVehiclesForResume(vehicles)).toEqual({ vehicles, notices: [] });
+	});
+
 	it('verändert die übergebenen Fahrzeuge nicht', () => {
 		const original = vehicle({ cityId: 'mars', incidentTypeIds: ['kreuzung'] });
 		prepareVehiclesForResume([original]);

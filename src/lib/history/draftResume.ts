@@ -1,5 +1,6 @@
 import { INCIDENT_TYPES, LEGACY_INCIDENT_TYPES } from '#lib/config/cities.ts';
 import { findCityById } from '#lib/config/resolveCity.ts';
+import { withoutCoveredObstructionFallbacks } from '#lib/fines/obstructionFallback.ts';
 import type { VehicleEntry } from '#lib/validation/formSchema.ts';
 
 interface ResumeNoticeBase {
@@ -36,8 +37,9 @@ export interface ResumedVehicles {
 /**
  * Bereitet die Fahrzeuge eines gespeicherten Entwurfs für das Formular auf: Verstoßarten, die
  * nicht auswählbar sind (veraltete wie unbekannte), und eine unbekannte manuelle Bußgeldstelle
- * würden sich dort weder erkennen noch abwählen lassen. Beides wird entfernt und als Hinweis
- * gemeldet, damit keine Angabe ohne Erklärung verschwindet.
+ * würden sich dort weder erkennen noch abwählen lassen. Ein Auffangtatbestand, den die übrigen
+ * Verstöße abdecken, ist im Formular gesperrt. Alles drei wird entfernt und als Hinweis gemeldet,
+ * damit keine Angabe ohne Erklärung verschwindet.
  */
 export const prepareVehiclesForResume = (vehicles: VehicleEntry[]): ResumedVehicles => {
 	const notices: ResumeNotice[] = [];
@@ -45,11 +47,14 @@ export const prepareVehiclesForResume = (vehicles: VehicleEntry[]): ResumedVehic
 	const preparedVehicles = vehicles.map((vehicle) => {
 		const prepared = { ...vehicle };
 
-		const remainingIds = vehicle.incidentTypeIds.filter((id) =>
+		const knownIds = vehicle.incidentTypeIds.filter((id) =>
 			INCIDENT_TYPES.some((type) => type.id === id)
 		);
+		// Das Formular sperrt einen abgedeckten Auffangtatbestand; ein Entwurf darf ihn nicht
+		// gewählt hineintragen, sonst zählt die Behinderung doppelt.
+		const remainingIds = withoutCoveredObstructionFallbacks(knownIds, INCIDENT_TYPES);
 		prepared.incidentTypeIds = remainingIds;
-		const removedIds = vehicle.incidentTypeIds.filter((id) => !remainingIds.includes(id));
+		const removedIds = vehicle.incidentTypeIds.filter((id) => !knownIds.includes(id));
 		const legacyTypes = LEGACY_INCIDENT_TYPES.filter((type) => removedIds.includes(type.id));
 
 		for (const legacyType of legacyTypes) {
@@ -67,6 +72,19 @@ export const prepareVehiclesForResume = (vehicles: VehicleEntry[]): ResumedVehic
 				field: 'incidentTypeIds',
 				remainingIds,
 				message: `Eine gespeicherte Verstoßart gibt es nicht mehr. Bitte wähle sie neu aus.`
+			});
+		}
+
+		for (const coveredType of INCIDENT_TYPES.filter(
+			(type) => knownIds.includes(type.id) && !remainingIds.includes(type.id)
+		)) {
+			notices.push({
+				vehicleId: vehicle.id,
+				field: 'incidentTypeIds',
+				remainingIds,
+				// Der Hinweis bleibt stehen, bis der Melder neu wählt; er nennt deshalb die gespeicherte
+				// Auswahl, nicht die aktuelle.
+				message: `„${coveredType.label}“ ist abgewählt, weil die gespeicherten Verstöße die Behinderung schon erfassen.`
 			});
 		}
 

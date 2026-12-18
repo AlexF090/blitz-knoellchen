@@ -415,7 +415,7 @@ hätte. Die Freitexte „Weitere Angaben“ und „Weitere Angaben zu gefährdet
 „Halten/Parken, das andere behindert“ (§ 1 Abs. 2 StVO, `obstructionFallback` in `cities.ts`) ist
 ein Auffangtatbestand. Er tritt hinter jeden spezielleren Verstoß zurück, der eine eigene
 Behinderungsstufe hat. Sobald so ein Verstoß gewählt ist, wählt `VehicleBlock` die Option ab, sagt
-das per `aria-live` an und sperrt sie (`disabledReasons` von `CheckboxGroupFieldset`, mit
+das per `role="status"` an und sperrt sie (`disabledReasons` von `CheckboxGroupFieldset`, mit
 `aria-disabled`, damit sie fokussierbar bleibt). Darunter steht der Grund in einem kurzen Satz. Die
 Behinderung selbst gehört dann unter „Ausmaß der Behinderung“. Neben Verstößen ohne
 Behinderungsstufe (Schwerbehinderten-Parkplatz, Parkscheibe) bleibt die Option wählbar. Die Regel
@@ -1298,8 +1298,8 @@ Suchrechteck (`autocompleteRectangle`), `buildEmailBody` und optional `legalDecl
   `sendReports` beim Start des Versands fest und bindet den Empfänger daran, damit ein
   Moduswechsel mitten im Versand Empfänger und Modus nicht auseinanderlaufen lässt.
 - **Entwurf mit entfernten Angaben:** Beim Fortsetzen entfernt `prepareVehiclesForResume`
-  (`src/lib/history/draftResume.ts`) veraltete Verstoßart-ids und eine unbekannte manuelle
-  Bußgeldstelle und meldet jede entfernte Angabe als Hinweis über dem Formular (dauerhafte Live-Region
+  (`src/lib/history/draftResume.ts`) veraltete Verstoßart-ids, einen abgedeckten
+  Auffangtatbestand und eine unbekannte manuelle Bußgeldstelle und meldet jede entfernte Angabe als Hinweis über dem Formular (dauerhafte Live-Region
   `role="status"`, nur der Inhalt wechselt).
   Unbekannte ids nennt der Hinweis ohne Label. Die Hinweise tragen keine Fahrzeugnummer; `describeResumeNotice` setzt „Fahrzeug N:“ bei mehreren Fahrzeugen aus der aktuellen Position ein, sie bleibt also nach dem Entfernen eines Fahrzeugs richtig. `findPendingResumeNotices` nimmt einen Hinweis zurück,
   sobald der Melder die Angabe neu gesetzt (eine Verstoßart gewählt, die nicht zum übrig gebliebenen
