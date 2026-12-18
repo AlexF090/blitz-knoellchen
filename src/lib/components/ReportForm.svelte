@@ -32,7 +32,6 @@
 	import { createDraftAutosave, DRAFT_AUTOSAVE_DELAY_MS } from '#lib/history/draftAutosave.ts';
 	import { scrollBehavior, transitionDuration } from '#lib/motion/reducedMotion.ts';
 	import { INSTALL_BANNER_TRANSITION_MS } from '#lib/pwa/installBannerSpace.ts';
-	import { decideAutoAssignment } from '#lib/photo/autoAssign.ts';
 	import { discardPhotoOriginals, photoIdsToDiscardAfterSend } from '#lib/photo/photoOriginal.ts';
 	import { createPhotoEntry } from '#lib/photo/createPhotoEntry.ts';
 	import { processPhotoQueue, type PhotoQueueProgress } from '#lib/photo/processPhotoQueue.ts';
@@ -545,29 +544,24 @@
 		);
 	};
 
-	/** Nimmt einen verarbeiteten Eintrag in den Pool auf und ordnet ihn — soweit eindeutig — zu. */
+	/**
+	 * Nimmt einen verarbeiteten Eintrag in den Pool auf. Gibt es noch kein Fahrzeug, legt er das
+	 * erste an und wird ihm zugeordnet; sonst bleibt er unzugeordnet im Pool.
+	 */
 	const addPhotoEntry = (entry: PhotoEntry) => {
 		form.photos = [...form.photos, entry];
 		errors = { ...errors, photos: undefined };
 
-		const assignment = decideAutoAssignment({
-			vehicleCount: form.vehicles.length,
-			firstVehiclePhotoCount: form.vehicles[0]?.photoIds.length ?? 0,
-			maxPhotosPerVehicle: MAX_PHOTOS_PER_VEHICLE
-		});
+		// Mehrere Fotos können mehrere Fälle sein: Welches Foto zu welchem Fahrzeug gehört, weiß nur
+		// der Nutzer. Automatisch zugeordnet wird darum nur das Foto, das das erste Fahrzeug anlegt.
+		if (form.vehicles.length > 0) return;
 
-		if (assignment === 'create-vehicle') {
-			// Erstes Foto: legt die erste Fahrzeug-Karte an, die bis dahin nicht existiert.
-			const vehicle = createEmptyVehicle();
-			vehicle.photoIds = [entry.id];
-			form.vehicles = [vehicle];
-			// Nach der Zuweisung ist form.vehicles[0] die reaktive Proxy-Version — die lokale
-			// `vehicle`-Referenz bleibt roh, Mutationen darauf würden vom UI nicht bemerkt.
-			startPhotoExifApplication(form.vehicles[0], entry.id);
-		} else if (assignment === 'append-first') {
-			form.vehicles[0].photoIds = [...form.vehicles[0].photoIds, entry.id];
-			startPhotoExifApplication(form.vehicles[0], entry.id);
-		}
+		const vehicle = createEmptyVehicle();
+		vehicle.photoIds = [entry.id];
+		form.vehicles = [vehicle];
+		// Nach der Zuweisung ist form.vehicles[0] die reaktive Proxy-Version — die lokale
+		// `vehicle`-Referenz bleibt roh, Mutationen darauf würden vom UI nicht bemerkt.
+		startPhotoExifApplication(form.vehicles[0], entry.id);
 	};
 
 	/**

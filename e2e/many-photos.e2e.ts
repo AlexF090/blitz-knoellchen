@@ -11,10 +11,11 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const FIXTURE = path.join(__dirname, 'fixtures/photo-with-gps.jpg');
 const PHOTO_COUNT = 8;
 
-test('Viele Fotos auf einmal: höchstens drei pro Fahrzeug, nur diese werden gesendet', async ({
+test('Viele Fotos auf einmal: nur das erste wird zugeordnet, höchstens drei pro Fahrzeug werden gesendet', async ({
 	page
 }, testInfo) => {
-	// Acht Fotos werden nacheinander dekodiert, komprimiert und per Reverse-Geocoding aufgelöst.
+	// Acht Fotos werden nacheinander dekodiert und komprimiert; nur das erste legt ein Fahrzeug an und
+	// wird per Reverse-Geocoding aufgelöst.
 	test.setTimeout(120_000);
 
 	await page.route('**/api/geocode**', (route) =>
@@ -58,6 +59,19 @@ test('Viele Fotos auf einmal: höchstens drei pro Fahrzeug, nur diese werden ges
 	const vehicleBlock = page.locator('[id^="vehicle-block-"]').first();
 	const selectionButtons = vehicleBlock.getByRole('button', { name: /auswählen$/ });
 	await expect(selectionButtons).toHaveCount(PHOTO_COUNT);
+	await expect(vehicleBlock.locator('button[aria-pressed="true"]')).toHaveCount(1);
+	await expect(photoPool(page).getByRole('button', { name: /nicht zugeordnet$/ })).toHaveCount(
+		PHOTO_COUNT - 1
+	);
+	await expect(
+		photoPool(page).getByText(
+			`${PHOTO_COUNT - 1} Fotos sind keinem Fahrzeug zugeordnet und werden nicht mitgesendet.`
+		)
+	).toBeVisible();
+
+	// Die übrigen Fotos ordnet der Nutzer selbst zu, bis die Grenze erreicht ist.
+	await selectionButtons.nth(1).click();
+	await selectionButtons.nth(2).click();
 	await expect(vehicleBlock.locator('button[aria-pressed="true"]')).toHaveCount(3);
 	await expect(selectionButtons.nth(3)).toHaveAttribute('aria-disabled', 'true');
 	await expect(

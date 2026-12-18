@@ -214,7 +214,7 @@ describe('ReportForm', () => {
 		await expect.element(page.getByLabelText('Kennzeichen')).toHaveValue('K-AA1111');
 	});
 
-	it('ordnet ein hinzugefügtes Foto dem einzigen Fahrzeug zu und befüllt EXIF-Adresse/Datum/Zeit', async () => {
+	it('legt beim ersten Foto einen Vorfall an und befüllt EXIF-Adresse/Datum/Zeit', async () => {
 		setDefaultMocks();
 		mockedCreatePhotoEntry.mockResolvedValue({
 			id: 'photo-exif',
@@ -381,7 +381,7 @@ describe('ReportForm', () => {
 			.toBe('');
 	});
 
-	it('übernimmt mehrere gleichzeitig gewählte Fotos in den Pool und ordnet höchstens drei dem Fahrzeug zu', async () => {
+	it('übernimmt mehrere gleichzeitig gewählte Fotos in den Pool und ordnet nur das erste zu', async () => {
 		setDefaultMocks();
 		mockedCreatePhotoEntry.mockImplementation(async (file) => makePhoto(file.name));
 
@@ -399,7 +399,10 @@ describe('ReportForm', () => {
 			.toBe(5);
 		await expect
 			.poll(() => document.querySelectorAll('button[aria-pressed="true"]').length)
-			.toBe(3);
+			.toBe(1);
+		expect(
+			page.getByRole('button', { name: /vergrößern, nicht zugeordnet$/ }).elements()
+		).toHaveLength(4);
 	});
 
 	it('übernimmt die übrigen Fotos, wenn eine Datei scheitert, und nennt die gescheiterte', async () => {
@@ -1410,7 +1413,7 @@ describe('ReportForm', () => {
 		expect(mockedSaveDraft).not.toHaveBeenCalled();
 	});
 
-	it('ordnet ein zweites hinzugefügtes Foto ebenfalls automatisch dem einzigen Fahrzeug zu', async () => {
+	it('ordnet ein später hinzugefügtes Foto nicht automatisch dem vorhandenen Fahrzeug zu', async () => {
 		setDefaultMocks();
 		mockDraft({
 			vehicles: [makeVehicle({ id: 'veh-1', photoIds: ['photo-1'] })],
@@ -1432,8 +1435,14 @@ describe('ReportForm', () => {
 		uploadPhoto(new File(['x'], 'zweites.jpg', { type: 'image/jpeg' }));
 
 		await expect
-			.element(page.getByRole('button', { name: 'Foto zweites.jpg entfernen' }))
+			.element(page.getByRole('button', { name: 'Foto zweites.jpg vergrößern, nicht zugeordnet' }))
 			.toBeInTheDocument();
+		await expect
+			.element(page.getByRole('button', { name: 'Foto zweites.jpg auswählen' }))
+			.toHaveAttribute('aria-pressed', 'false');
+		await expect
+			.element(page.getByRole('button', { name: 'Foto photo-1.jpg auswählen' }))
+			.toHaveAttribute('aria-pressed', 'true');
 	});
 
 	it('ergänzt eine GPS-Notiz, wenn die aufgelöste Adresse unvollständig bleibt', async () => {
@@ -1470,7 +1479,7 @@ describe('ReportForm', () => {
 			.toContain('GPS-Koordinaten des Fotos: 50.9413, 6.9583');
 	});
 
-	it('verarbeitet weitere Fotos, während die Adresssuche noch läuft, und sucht nur einmal', async () => {
+	it('sucht die Adresse nur einmal, wenn während der Suche weitere Fotos zugeordnet werden', async () => {
 		setDefaultMocks();
 		for (const index of [1, 2, 3]) {
 			mockedCreatePhotoEntry.mockResolvedValueOnce({
@@ -1496,6 +1505,13 @@ describe('ReportForm', () => {
 		await expect
 			.poll(() => page.getByRole('button', { name: /auswählen$/ }).elements())
 			.toHaveLength(3);
+		// Nur das erste Foto ist automatisch zugeordnet; die übrigen wählt der Nutzer, während die
+		// Adresssuche des ersten noch läuft.
+		await userEvent.click(page.getByRole('button', { name: 'Foto gps-2.jpg auswählen' }));
+		await userEvent.click(page.getByRole('button', { name: 'Foto gps-3.jpg auswählen' }));
+		await expect
+			.element(page.getByRole('button', { name: 'Foto gps-3.jpg auswählen' }))
+			.toHaveAttribute('aria-pressed', 'true');
 		expect(mockedFetchAddress).toHaveBeenCalledTimes(1);
 
 		finishLookup(null);

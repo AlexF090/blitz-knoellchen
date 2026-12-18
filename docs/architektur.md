@@ -500,10 +500,13 @@ Der Foto-Pool nimmt beliebig viele Fotos auf (`processPhotoQueue.ts` verarbeitet
 mit Fortschrittsanzeige, ein gescheitertes Foto bricht die übrigen nicht ab). Pro Fahrzeug gelten
 höchstens drei Fotos (`MAX_PHOTOS_PER_VEHICLE` in `formSchema.ts`): Jedes Fahrzeug geht als
 eigener POST an `/api/send`. Die Grenze schont das CPU-Budget des Workers (10 ms pro Anfrage
-im Free-Tarif), Brevos Anhangsgrenze und Mobilnetze. Die Fotos werden vorher komprimiert. Das erste Foto legt automatisch ein
-Fahrzeug an, weitere Fotos kommen so lange in dieses Fahrzeug, wie es nur eines gibt und Platz hat
-(`autoAssign.ts`); alle übrigen Fotos bleiben im Pool und werden dort als „nicht zugeordnet“ bzw.
-„voll“ gekennzeichnet. Nicht zugeordnete Fotos werden nicht mitgesendet.
+im Free-Tarif), Brevos Anhangsgrenze und Mobilnetze. Die Fotos werden vorher komprimiert. Automatisch zugeordnet wird nur das Foto,
+das das erste Fahrzeug anlegt (`addPhotoEntry` in `ReportForm.svelte`, solange es noch kein Fahrzeug
+gibt). Alle weiteren Fotos bleiben im Pool, auch beim Mehrfach-Upload und auch wenn ein Fahrzeug
+noch leer ist: Mehrere Fotos können mehrere Fälle sein, und nur der Nutzer weiß, welches Foto zu
+welchem Fahrzeug gehört. Eine automatische Zuordnung erzeugte sonst leicht falsche Anzeigen. Der
+Pool kennzeichnet solche Fotos als „nicht zugeordnet“ und nennt unter dem Grid ihre Zahl samt dem
+Hinweis, dass sie nicht mitgesendet werden.
 
 ### Hausnummer bei der eigenen Adresse: Pflicht, mit Straße zusammengelegt
 
@@ -1144,7 +1147,6 @@ und ließ jeden Commit `package.json` berühren. Der Hook führt jetzt nur noch 
 | `src/lib/format/germanDate.ts`                       | Datums- und Zeitformatierung (`formatIsoDateDMY`, `formatTimeRange`, `formatTimestampDE`)                                                                                                                      |
 | `src/lib/validation/toggleId.ts`                     | Setzt oder entfernt eine id in einer Mehrfachauswahl                                                                                                                                                           |
 | `src/lib/photo/processPhotoQueue.ts`                 | Verarbeitet ausgewählte Fotos nacheinander mit Fortschritt, sammelt gescheiterte                                                                                                                               |
-| `src/lib/photo/autoAssign.ts`                        | Entscheidet, ob ein neues Foto ein Fahrzeug anlegt, dem ersten zugeordnet wird oder im Pool bleibt                                                                                                             |
 | `src/lib/photo/blobSrc.ts`                           | Svelte-Attachment: `blob:`-URL für ein Bild, wird beim Entfernen freigegeben                                                                                                                                   |
 | `src/lib/components/PhotoViewer.svelte`              | Einfache Bildansicht (Dialog, X rechts oben, FLIP-Transition), s. ADR „Zwei Bildansichten“ oben                                                                                                                |
 | `src/lib/motion/flipTransform.ts`                    | Reine Funktionen: Ursprungs- und Zielrechteck → translate/scale/Beschnitt für die FLIP-Transition                                                                                                              |

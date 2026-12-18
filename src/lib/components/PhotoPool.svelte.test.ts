@@ -389,6 +389,30 @@ describe('PhotoPool', () => {
 		await expect
 			.element(page.getByRole('button', { name: 'Foto zugeordnet.jpg vergrößern', exact: true }))
 			.toBeInTheDocument();
+		await expect
+			.element(
+				page.getByText(
+					'1 Foto ist keinem Fahrzeug zugeordnet und wird nicht mitgesendet. Wähle es bei einem Fahrzeug aus oder lege mit „+ Weiteres Fahrzeug hinzufügen“ ein neues an.'
+				)
+			)
+			.toBeInTheDocument();
+	});
+
+	it('nennt im Hinweis die Zahl mehrerer nicht zugeordneter Fotos', async () => {
+		await render(PhotoPool, {
+			photos: [makePhoto(), makePhoto(), makePhoto()],
+			maxPhotosPerVehicle: 3,
+			onAddFiles: vi.fn(),
+			onRemove: vi.fn()
+		});
+
+		await expect
+			.element(
+				page.getByText('3 Fotos sind keinem Fahrzeug zugeordnet und werden nicht mitgesendet.', {
+					exact: false
+				})
+			)
+			.toBeInTheDocument();
 	});
 
 	it('zeigt kein Badge „nicht zugeordnet“, wenn alle Fotos zugeordnet sind', async () => {
@@ -402,6 +426,7 @@ describe('PhotoPool', () => {
 		});
 
 		await expect.element(page.getByText('nicht zugeordnet')).not.toBeInTheDocument();
+		await expect.element(page.getByText('nicht mitgesendet')).not.toBeInTheDocument();
 	});
 
 	it('ruft onRemove mit der korrekten photoId auf', async () => {
