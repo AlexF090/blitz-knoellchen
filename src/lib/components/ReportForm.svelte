@@ -1255,6 +1255,6 @@
 		<button type="button" onclick={closeSuccessDialog} class="flex-1 {buttonSecondary}">
 			Schließen
 		</button>
-		<a href={resolve('/historie')} class="flex-1 text-center {buttonPrimary}">Zur Historie</a>
+		<a href={resolve('/historie')} class="flex flex-1 {buttonPrimary}">Zur Historie</a>
 	{/snippet}
 </ConfirmDialog>
