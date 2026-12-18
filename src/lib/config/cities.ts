@@ -20,6 +20,11 @@ export interface IncidentType {
 	description: string;
 	/** Nur das Parken ist verboten, das Halten erlaubt: anzeigbar nur als Parkverstoß. */
 	parkingOnly?: boolean;
+	/**
+	 * Auffangtatbestand für Behinderung: entfällt, sobald ein anderer gewählter Verstoß eine eigene
+	 * Behinderungsstufe hat (siehe `findCoveredObstructionFallbackIds`).
+	 */
+	obstructionFallback?: boolean;
 	/** Regelsätze nach Bußgeldkatalog; Grundlage der unverbindlichen Bußgeld-Schätzung. */
 	fines: IncidentFines;
 }
@@ -410,6 +415,7 @@ export const INCIDENT_TYPES: IncidentType[] = [
 		id: 'sorgfalt-behinderung',
 		label: 'Halten/Parken, das andere behindert',
 		emailLabel: '{noun} unter Behinderung anderer Verkehrsteilnehmer',
+		obstructionFallback: true,
 		description:
 			'Das Fahrzeug {verb} so, dass andere Verkehrsteilnehmer mehr als nach den Umständen unvermeidbar behindert wurden.',
 		// § 1 Abs. 2 StVO: Die Behinderung ist Teil des Tatbestands, darum keine eigene Stufe. Der

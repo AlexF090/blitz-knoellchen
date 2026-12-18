@@ -553,6 +553,33 @@ describe('VehicleBlock', () => {
 		expect(vehicle.notes).toBe('Anwohnerparkzone');
 	});
 
+	it('wählt „Halten/Parken, das andere behindert“ ab, sobald ein Verstoß die Behinderung abdeckt', async () => {
+		const vehicle = $state({
+			...createEmptyVehicle('v-fallback'),
+			incidentTypeIds: ['sorgfalt-behinderung']
+		});
+		await render(VehicleBlock, { ...baseProps(), vehicle });
+		const fallback = page.getByRole('checkbox', { name: 'Halten/Parken, das andere behindert' });
+		await expect.element(fallback).toBeChecked();
+
+		await userEvent.click(page.getByRole('checkbox', { name: 'Halten/Parken auf dem Gehweg' }));
+
+		expect(vehicle.incidentTypeIds).toEqual(['gehweg']);
+		await expect.element(fallback).not.toBeChecked();
+		await expect.element(fallback).toHaveAttribute('aria-disabled', 'true');
+		await expect
+			.element(fallback)
+			.toHaveAccessibleDescription(
+				'Entfällt, weil die gewählten Verstöße die Behinderung schon erfassen.'
+			);
+		await expect
+			.element(page.getByText('„Halten/Parken, das andere behindert“ abgewählt.', { exact: false }))
+			.toBeInTheDocument();
+
+		await userEvent.click(page.getByRole('checkbox', { name: 'Halten/Parken auf dem Gehweg' }));
+		await expect.element(fallback).not.toHaveAttribute('aria-disabled');
+	});
+
 	it('zeigt die optionalen Abschnitte und den vollständigen Tatort zugeklappt', async () => {
 		await render(VehicleBlock, { ...baseProps(), vehicle: makeCompleteVehicle() });
 

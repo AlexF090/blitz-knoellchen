@@ -7,9 +7,11 @@
 
 	interface Props {
 		icon: OptionIcon;
+		/** Graustufen für eine gesperrte Option, passend zum abgeschwächten Label. */
+		muted?: boolean;
 	}
 
-	let { icon }: Props = $props();
+	let { icon, muted = false }: Props = $props();
 
 	// Mehrere Emojis (z.B. zwei Autos für die zweite Reihe) müssen in dieselbe Spalte passen wie ein
 	// einzelnes, damit die Labels bündig bleiben.
@@ -19,7 +21,10 @@
 </script>
 
 <!-- Feste Spaltenbreite für alle Icon-Arten, damit die Labels untereinander bündig stehen. -->
-<span aria-hidden="true" class="flex h-6 w-8 shrink-0 items-center justify-center">
+<span
+	aria-hidden="true"
+	class={['flex h-6 w-8 shrink-0 items-center justify-center', muted && 'grayscale']}
+>
 	{#if icon.kind === 'sign'}
 		<img src={icon.src} alt="" class="size-6" />
 	{:else if icon.kind === 'emoji'}

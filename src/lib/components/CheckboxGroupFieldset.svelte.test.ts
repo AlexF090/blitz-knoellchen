@@ -234,4 +234,26 @@ describe('CheckboxGroupFieldset', () => {
 		await expect.element(page.getByText('Keine Auswahl')).toBeVisible();
 		expect(content?.getAnimations()).toHaveLength(0);
 	});
+	it('sperrt eine Option mit Grund, lässt eine schon gewählte aber abwählen', async () => {
+		const props = $state({
+			...baseProps(),
+			selectedIds: ['b'],
+			disabledReasons: { a: 'Schon abgedeckt.', b: 'Schon abgedeckt.' }
+		});
+		await render(CheckboxGroupFieldset, props);
+		const optionA = page.getByRole('checkbox', { name: 'Option A' });
+		const optionB = page.getByRole('checkbox', { name: 'Option B' });
+
+		await expect.element(optionA).toHaveAttribute('aria-disabled', 'true');
+		await expect.element(optionA).toHaveAccessibleDescription('Schon abgedeckt.');
+
+		// force: Playwright klickt aria-disabled-Elemente sonst nicht, der Browser lässt es aber zu.
+		await userEvent.click(optionA, { force: true });
+		await expect.element(optionA).not.toBeChecked();
+		expect(props.selectedIds).toEqual(['b']);
+
+		await userEvent.click(optionB, { force: true });
+		await expect.element(optionB).not.toBeChecked();
+		expect(props.selectedIds).toEqual([]);
+	});
 });

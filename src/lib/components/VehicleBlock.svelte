@@ -22,6 +22,11 @@
 	import { listVehicleFieldIssues, vehicleBlockElementId } from '#lib/validation/fieldOrder.ts';
 	import { estimateVehicleFine } from '#lib/fines/estimateVehicleFine.ts';
 	import { buildFineHints } from '#lib/fines/fineHints.ts';
+	import {
+		findCoveredObstructionFallbackIds,
+		OBSTRUCTION_FALLBACK_COVERED_REASON,
+		withoutCoveredObstructionFallbacks
+	} from '#lib/fines/obstructionFallback.ts';
 	import type { PixelRectangle } from '#lib/image/rasterImages.ts';
 	import type { VisibleRegion } from '#lib/ocr/visibleImageRegion.ts';
 	import { blobSrc } from '#lib/photo/blobSrc.ts';
@@ -221,6 +226,32 @@
 	};
 
 	const fineHints = $derived(buildFineHints(incidentTypes));
+	const incidentTypeDisabledReasons = $derived(
+		Object.fromEntries(
+			findCoveredObstructionFallbackIds(vehicle.incidentTypeIds, incidentTypes).map((id) => [
+				id,
+				OBSTRUCTION_FALLBACK_COVERED_REASON
+			])
+		)
+	);
+	let incidentTypeAnnouncement = $state('');
+
+	/**
+	 * Übernimmt eine neue Verstoß-Auswahl und wählt dabei den Auffangtatbestand für Behinderung ab,
+	 * sobald ihn ein anderer Verstoß abdeckt. Die Abwahl wird angesagt, weil der Fokus auf einer
+	 * anderen Checkbox liegt.
+	 */
+	const setIncidentTypeIds = (ids: string[]) => {
+		const normalizedIds = withoutCoveredObstructionFallbacks(ids, incidentTypes);
+		const removedLabels = incidentTypes
+			.filter((type) => ids.includes(type.id) && !normalizedIds.includes(type.id))
+			.map((type) => type.label);
+		incidentTypeAnnouncement =
+			removedLabels.length > 0
+				? `„${removedLabels.join('“, „')}“ abgewählt. ${OBSTRUCTION_FALLBACK_COVERED_REASON}`
+				: '';
+		vehicle.incidentTypeIds = normalizedIds;
+	};
 	const hasEndangeredPersons = $derived(vehicle.endangeredPersonIds.length > 0);
 	const fineEstimate = $derived(estimateVehicleFine(vehicle, incidentTypes));
 
@@ -556,11 +587,13 @@
 				required
 				options={incidentTypes}
 				icons={INCIDENT_TYPE_ICONS}
-				bind:selectedIds={vehicle.incidentTypeIds}
+				bind:selectedIds={() => vehicle.incidentTypeIds, setIncidentTypeIds}
 				idPrefix="incidentTypeIds-{vehicle.id}"
 				error={shownIncidentTypeIdsError}
 				optionHints={fineHints.incidentTypes}
+				disabledReasons={incidentTypeDisabledReasons}
 			/>
+			<p aria-live="polite" class="sr-only">{incidentTypeAnnouncement}</p>
 
 			<!-- Ab lg stehen die beiden optionalen Gruppen zugeklappt nebeneinander; sobald eine aufgeht,
 			     bekommt sie wieder die volle Breite. -->

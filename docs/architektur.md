@@ -412,6 +412,15 @@ serverseitig mit 400), weil kurzes Halten dort erlaubt ist und die Anzeige sonst
 hätte. Die Freitexte „Weitere Angaben“ und „Weitere Angaben zu gefährdeten Personen“ sind auf
 2000 Zeichen begrenzt (`MAX_FREE_TEXT_LENGTH`).
 
+„Halten/Parken, das andere behindert“ (§ 1 Abs. 2 StVO, `obstructionFallback` in `cities.ts`) ist
+ein Auffangtatbestand. Er tritt hinter jeden spezielleren Verstoß zurück, der eine eigene
+Behinderungsstufe hat. Sobald so ein Verstoß gewählt ist, wählt `VehicleBlock` die Option ab, sagt
+das per `aria-live` an und sperrt sie (`disabledReasons` von `CheckboxGroupFieldset`, mit
+`aria-disabled`, damit sie fokussierbar bleibt). Darunter steht der Grund in einem kurzen Satz. Die
+Behinderung selbst gehört dann unter „Ausmaß der Behinderung“. Neben Verstößen ohne
+Behinderungsstufe (Schwerbehinderten-Parkplatz, Parkscheibe) bleibt die Option wählbar. Die Regel
+steckt in `src/lib/fines/obstructionFallback.ts`.
+
 Zwei weitere, optionale Abschnitte ergänzen die E-Mail. „Ausmaß der Behinderung“ ist eine
 Stichpunktliste vollständiger Sätze, „Gefährdete Personen“ ein Satz („Durch das Fahrzeug wurden
 insbesondere X, Y und Z gefährdet bzw. behindert.“) mit verpflichtender Freitextnotiz. Die Auswahl
@@ -1067,6 +1076,7 @@ und ließ jeden Commit `package.json` berühren. Der Hook führt jetzt nur noch 
 | `src/lib/fines/estimateVehicleFine.ts`               | Schätzt das Bußgeld aus den Angaben eines Fahrzeugs (`VehicleEntry`)                                                                                                                                           |
 | `src/lib/fines/estimateFees.ts`                      | Ergänzt eine Bußgeldspanne um Gebühren und Auslagen (in Cent), s. Abschnitt zur Bußgeldschätzung                                                                                                               |
 | `src/lib/fines/fineHints.ts`                         | Bußgeld-Hinweise je Verstoß, Behinderung und gefährdeter Personengruppe für die Checkbox-Gruppen                                                                                                               |
+| `src/lib/fines/obstructionFallback.ts`               | Sperrt den Auffangtatbestand „Halten/Parken, das andere behindert“, sobald ein gewählter Verstoß die Behinderung abdeckt                                                                                       |
 | `src/lib/components/FineBreakdown.svelte`            | Grobe Rechnung einer Bußgeld-Schätzung als Definitionsliste: Bußgeld, Gebühren, Gesamtbetrag                                                                                                                   |
 | `src/lib/components/FineEstimateNote.svelte`         | Geschätztes Bußgeld eines Fahrzeugs samt Gebühren und Unverbindlichkeitshinweis                                                                                                                                |
 | `src/lib/exif/parseExif.ts`                          | Wrapper um `exifreader`, robust gegen fehlende/korrupte EXIF-Tags                                                                                                                                              |

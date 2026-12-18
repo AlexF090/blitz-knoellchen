@@ -39,6 +39,11 @@
 		initiallyCollapsed?: boolean;
 		/** Optionaler Zusatz je Options-id, rechts neben dem Label (z. B. ungefähres Bußgeld). */
 		optionHints?: Record<string, string>;
+		/**
+		 * Gesperrte Options-ids mit kurzem Grund, der statt des Zusatzes unter dem Label steht. Eine
+		 * gesperrte Option lässt sich nicht anhaken, eine schon gewählte aber noch abwählen.
+		 */
+		disabledReasons?: Record<string, string>;
 		/** Zusätzlicher Inhalt unter den Optionen im selben Abschnitt, z. B. ein Freitextfeld. */
 		footer?: Snippet;
 		/** Fehler im Zusatzinhalt; klappt den Abschnitt ebenso auf wie ein eigener Fehler. */
@@ -57,6 +62,7 @@
 		icons = {},
 		initiallyCollapsed = false,
 		optionHints = {},
+		disabledReasons = {},
 		footer,
 		hasFooterError = false
 	}: Props = $props();
@@ -97,18 +103,35 @@
 	<div class="mt-2 xl:grid xl:grid-cols-2 xl:[&>:nth-child(2)]:before:hidden">
 		{#each options as option (option.id)}
 			{@const icon = icons[option.id]}
+			{@const disabledReason = disabledReasons[option.id]}
+			{@const isSelected = selectedIds.includes(option.id)}
+			{@const reasonId = `${idPrefix}-${option.id}-disabled-reason`}
 			<label
-				class="group-row cursor-pointer py-2.5 text-lg text-ink hover:bg-pressed active:bg-pressed"
+				class={[
+					'group-row py-2.5 text-lg',
+					disabledReason
+						? 'cursor-not-allowed text-ink-muted'
+						: 'cursor-pointer text-ink hover:bg-pressed active:bg-pressed'
+				]}
 			>
-				{#if icon}<OptionIcon {icon} />{/if}
+				{#if icon}<OptionIcon {icon} muted={Boolean(disabledReason)} />{/if}
 				<span class="flex min-w-0 flex-1 flex-col">
 					{option.label}
-					{#if optionHints[option.id]}
+					{#if disabledReason}
+						<span id={reasonId} class="text-base text-ink-muted">{disabledReason}</span>
+					{:else if optionHints[option.id]}
 						<span class="text-base text-ink-muted">{optionHints[option.id]}</span>
 					{/if}
 				</span>
+				<!-- aria-disabled statt disabled: Die Checkbox bleibt fokussierbar, damit Screenreader den
+				     Grund der Sperre über aria-describedby erreichen. -->
 				<Checkbox
-					checked={selectedIds.includes(option.id)}
+					checked={isSelected}
+					aria-disabled={disabledReason ? 'true' : undefined}
+					aria-describedby={disabledReason ? reasonId : undefined}
+					onclick={(event) => {
+						if (disabledReason && !isSelected) event.preventDefault();
+					}}
 					onchange={(event) =>
 						(selectedIds = toggleId(selectedIds, option.id, event.currentTarget.checked))}
 				/>
