@@ -593,7 +593,7 @@
 				optionHints={fineHints.incidentTypes}
 				disabledReasons={incidentTypeDisabledReasons}
 			/>
-			<p aria-live="polite" class="sr-only">{incidentTypeAnnouncement}</p>
+			<p role="status" class="sr-only">{incidentTypeAnnouncement}</p>
 
 			<!-- Ab lg stehen die beiden optionalen Gruppen zugeklappt nebeneinander; sobald eine aufgeht,
 			     bekommt sie wieder die volle Breite. -->

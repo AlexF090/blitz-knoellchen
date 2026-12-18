@@ -234,6 +234,7 @@ describe('CheckboxGroupFieldset', () => {
 		await expect.element(page.getByText('Keine Auswahl')).toBeVisible();
 		expect(content?.getAnimations()).toHaveLength(0);
 	});
+
 	it('sperrt eine Option mit Grund, lässt eine schon gewählte aber abwählen', async () => {
 		const props = $state({
 			...baseProps(),
@@ -252,7 +253,14 @@ describe('CheckboxGroupFieldset', () => {
 		await expect.element(optionA).not.toBeChecked();
 		expect(props.selectedIds).toEqual(['b']);
 
-		await userEvent.click(optionB, { force: true });
+		// Auch das Label gilt Playwright über die Checkbox als gesperrt.
+		await userEvent.click(page.getByText('Option A'), { force: true });
+		await expect.element(optionA).not.toBeChecked();
+		expect(props.selectedIds).toEqual(['b']);
+
+		await expect.element(optionB).not.toHaveAttribute('aria-disabled');
+		await expect.element(optionB).toHaveAccessibleDescription('Schon abgedeckt.');
+		await userEvent.click(optionB);
 		await expect.element(optionB).not.toBeChecked();
 		expect(props.selectedIds).toEqual([]);
 	});

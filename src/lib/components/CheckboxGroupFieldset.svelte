@@ -106,19 +106,24 @@
 			{@const disabledReason = disabledReasons[option.id]}
 			{@const isSelected = selectedIds.includes(option.id)}
 			{@const reasonId = `${idPrefix}-${option.id}-disabled-reason`}
+			{@const isBlocked = Boolean(disabledReason) && !isSelected}
 			<label
 				class={[
 					'group-row py-2.5 text-lg',
-					disabledReason
+					isBlocked
 						? 'cursor-not-allowed text-ink-muted'
 						: 'cursor-pointer text-ink hover:bg-pressed active:bg-pressed'
 				]}
 			>
-				{#if icon}<OptionIcon {icon} muted={Boolean(disabledReason)} />{/if}
+				{#if icon}<OptionIcon {icon} muted={isBlocked} />{/if}
 				<span class="flex min-w-0 flex-1 flex-col">
 					{option.label}
 					{#if disabledReason}
-						<span id={reasonId} class="text-base text-ink-muted">{disabledReason}</span>
+						<!-- Der Grund gehört zur Beschreibung (aria-describedby), nicht zum Namen der Checkbox;
+						     sonst lesen Screenreader ihn zweimal. -->
+						<span id={reasonId} aria-hidden="true" class="text-base text-ink-muted">
+							{disabledReason}
+						</span>
 					{:else if optionHints[option.id]}
 						<span class="text-base text-ink-muted">{optionHints[option.id]}</span>
 					{/if}
@@ -127,10 +132,10 @@
 				     Grund der Sperre über aria-describedby erreichen. -->
 				<Checkbox
 					checked={isSelected}
-					aria-disabled={disabledReason ? 'true' : undefined}
+					aria-disabled={isBlocked ? 'true' : undefined}
 					aria-describedby={disabledReason ? reasonId : undefined}
 					onclick={(event) => {
-						if (disabledReason && !isSelected) event.preventDefault();
+						if (isBlocked) event.preventDefault();
 					}}
 					onchange={(event) =>
 						(selectedIds = toggleId(selectedIds, option.id, event.currentTarget.checked))}

@@ -419,7 +419,8 @@ das per `role="status"` an und sperrt sie (`disabledReasons` von `CheckboxGroupF
 `aria-disabled`, damit sie fokussierbar bleibt). Darunter steht der Grund in einem kurzen Satz. Die
 Behinderung selbst gehört dann unter „Ausmaß der Behinderung“. Neben Verstößen ohne
 Behinderungsstufe (Schwerbehinderten-Parkplatz, Parkscheibe) bleibt die Option wählbar. Die Regel
-steckt in `src/lib/fines/obstructionFallback.ts`.
+steckt in `src/lib/fines/obstructionFallback.ts`. Auch `prepareVehiclesForResume` wendet sie an,
+damit ein Entwurf die gesperrte Option nicht gewählt ins Formular trägt.
 
 Zwei weitere, optionale Abschnitte ergänzen die E-Mail. „Ausmaß der Behinderung“ ist eine
 Stichpunktliste vollständiger Sätze, „Gefährdete Personen“ ein Satz („Durch das Fahrzeug wurden
