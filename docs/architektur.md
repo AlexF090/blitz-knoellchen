@@ -214,6 +214,8 @@ wieder einlesen (Abschnitt „Sicherung & Abgleich“ auf `/historie`, `src/lib/
   Entscheidungen um; ersetzt wird per `addEntry` (`put`). Einträge älterer Versionen ohne Vorfall
   gelten nie als Dublette. Lokal gelöschte Meldungen kommen beim Einspielen einer älteren
   Sicherung zurück, weil es keine Lösch-Markierungen gibt.
+  Weil „Wiederherstellen“ während des Abgleichs gesperrt ist, setzt `returnFocusToRestoreButton`
+  den Fokus nach dem letzten Dialog (Abgleich, ggf. Profil) zurück auf den Button.
   Das Profil wird nur automatisch übernommen, wenn lokal keines existiert; weicht es ab, fragt ein
   `ConfirmDialog`. Validiert werden u. a. Bußgeld-Schätzung (`min <= max`) und Vorschaubilder
   (nur `data:image/…`); Dateien über `MAX_BACKUP_FILE_SIZE_BYTES` (25 MB, die Meldung nennt das Limit) werden vor dem Lesen
