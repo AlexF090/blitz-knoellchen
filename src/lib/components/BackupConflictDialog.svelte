@@ -67,8 +67,10 @@
 	{#if conflicts.length > 0}
 		<h4 class="mt-5 text-lg font-semibold text-ink">Abweichende Meldungen</h4>
 		{#each conflicts as conflict (conflict.incoming.id)}
-			<section class="mt-3" aria-label="Abweichung {describeEntry(conflict.local)}">
-				<p class="section-header">{describeEntry(conflict.local)}</p>
+			<!-- fieldset statt section: Die Auswahl gehört als benannte Gruppe zur Meldung, ohne pro
+			     Meldung eine eigene Landmark-Region im Dialog anzulegen. -->
+			<fieldset class="mt-3">
+				<legend class="section-header">Abweichung {describeEntry(conflict.local)}</legend>
 				<dl class="overflow-hidden rounded-group bg-surface-sunken">
 					{#each conflict.differences as difference (difference.label)}
 						<div class="group-row flex-col items-stretch gap-1">
@@ -99,7 +101,7 @@
 					]}
 					onChange={(value) => (conflictChoices[conflict.incoming.id] = value)}
 				/>
-			</section>
+			</fieldset>
 		{/each}
 	{/if}
 
@@ -110,7 +112,10 @@
 			als eigene Meldung gespeichert.
 		</p>
 		{#each possibleDuplicates as duplicate (duplicate.incoming.id)}
-			<section class="mt-3" aria-label="Mögliche Dublette {describeEntry(duplicate.incoming)}">
+			<fieldset class="mt-3">
+				<legend class="section-header">
+					Mögliche Dublette {describeEntry(duplicate.incoming)}
+				</legend>
 				<dl class="overflow-hidden rounded-group bg-surface-sunken">
 					<div class="group-row flex-col items-stretch gap-1">
 						<dt class="text-base font-medium text-ink-muted">In der App</dt>
@@ -133,12 +138,12 @@
 						{
 							value: 'keepBoth',
 							label: 'Beide behalten',
-							ariaLabel: `Beide Meldungen behalten: ${describeEntry(duplicate.incoming)}`
+							ariaLabel: `Beide behalten: ${describeEntry(duplicate.incoming)}`
 						}
 					]}
 					onChange={(value) => (duplicateChoices[duplicate.incoming.id] = value)}
 				/>
-			</section>
+			</fieldset>
 		{/each}
 	{/if}
 

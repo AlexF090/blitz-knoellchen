@@ -106,9 +106,9 @@
 
 	/**
 	 * Liest die gewählte Datei. Lese- und Formatfehler schreiben nichts. Weichen Meldungen ab oder
-	 * gibt es mögliche Dubletten, entscheidet der Nutzer vorher; ein Abbruch schreibt nichts. Das Einspielen der
-	 * Einträge ist nicht atomar: Scheitert ein Schreibzugriff, bleiben die bereits geschriebenen
-	 * Einträge erhalten, und die Liste wird trotzdem neu geladen.
+	 * gibt es mögliche Dubletten, entscheidet der Nutzer vorher; ein Abbruch schreibt nichts. Das
+	 * Einspielen der Einträge ist nicht atomar: Scheitert ein Schreibzugriff, bleiben die bereits
+	 * geschriebenen Einträge erhalten, und die Liste wird trotzdem neu geladen.
 	 */
 	const importBackup = async (event: Event & { currentTarget: HTMLInputElement }) => {
 		const input = event.currentTarget;

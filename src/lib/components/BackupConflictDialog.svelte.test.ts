@@ -36,12 +36,12 @@ describe('BackupConflictDialog', () => {
 	it('zeigt abweichende Felder mit beiden Ständen und die möglichen Dubletten', async () => {
 		await renderOpenDialog();
 		const dialog = page.getByRole('dialog', { name: 'Sicherung abgleichen' });
-		const conflictSection = dialog.getByRole('region', { name: 'Abweichung K-AB1234' });
+		const conflictSection = dialog.getByRole('group', { name: 'Abweichung K-AB1234' });
 		await expect.element(conflictSection).toMatchTextContent('Notizen');
 		await expect.element(conflictSection).toMatchTextContent('App: lokal');
 		await expect.element(conflictSection).toMatchTextContent('Sicherung: Sicherung');
 		await expect
-			.element(dialog.getByRole('region', { name: 'Mögliche Dublette K-XY99' }))
+			.element(dialog.getByRole('group', { name: 'Mögliche Dublette K-XY99' }))
 			.toBeVisible();
 	});
 
@@ -52,7 +52,13 @@ describe('BackupConflictDialog', () => {
 			.element(page.getByRole('radio', { name: 'Meldung aus der Sicherung weglassen' }))
 			.toBeChecked();
 
+		// Das close-Ereignis kommt asynchron nach dem Klick; erst danach zeigt sich, ob „Übernehmen“
+		// zusätzlich als Abbruch gemeldet wird.
+		const closed = new Promise((resolve) =>
+			document.querySelector('dialog')?.addEventListener('close', resolve, { once: true })
+		);
 		await userEvent.click(page.getByRole('button', { name: 'Übernehmen' }));
+		await closed;
 
 		expect(onDecide).toHaveBeenCalledTimes(1);
 		const decisions = onDecide.mock.calls[0][0];
@@ -64,7 +70,7 @@ describe('BackupConflictDialog', () => {
 	it('gibt die gewählten Entscheidungen weiter', async () => {
 		const onDecide = await renderOpenDialog();
 		await userEvent.click(page.getByRole('radio', { name: 'Stand der Sicherung übernehmen' }));
-		await userEvent.click(page.getByRole('radio', { name: 'Beide Meldungen behalten' }));
+		await userEvent.click(page.getByRole('radio', { name: 'Beide behalten' }));
 		await userEvent.click(page.getByRole('button', { name: 'Übernehmen' }));
 
 		const decisions = onDecide.mock.calls[0][0];
@@ -99,7 +105,7 @@ describe('BackupConflictDialog', () => {
 			[]
 		);
 		await expect
-			.element(page.getByRole('region', { name: 'Abweichung gesendet 18.12.2026, 07:51' }))
+			.element(page.getByRole('group', { name: 'Abweichung gesendet 18.12.2026, 07:51' }))
 			.toBeVisible();
 	});
 });
