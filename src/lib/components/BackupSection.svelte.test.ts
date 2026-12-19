@@ -226,6 +226,48 @@ describe('BackupSection', () => {
 		expect(onImported).not.toHaveBeenCalled();
 	});
 
+	it('gibt den Fokus nach abgebrochenem Abgleich an „Wiederherstellen“ zurück', async () => {
+		listEntriesMock.mockResolvedValue([{ ...entry, notes: 'lokal' }]);
+		await renderSection();
+		const restoreButton = page.getByRole('button', { name: 'Wiederherstellen' });
+		restoreButton.element().focus();
+		await uploadBackup(undefined);
+
+		await userEvent.click(
+			page
+				.getByRole('dialog', { name: 'Sicherung abgleichen' })
+				.getByRole('button', { name: 'Abbrechen' })
+		);
+
+		await expect.element(page.getByRole('status')).toMatchTextContent('abgebrochen');
+		await expect.element(restoreButton).toHaveFocus();
+	});
+
+	it('gibt den Fokus nach Abgleich und Profil-Rückfrage an „Wiederherstellen“ zurück', async () => {
+		listEntriesMock.mockResolvedValue([{ ...entry, notes: 'lokal' }]);
+		getProfileMock.mockResolvedValue({ ...profile, lastName: 'Lokal' });
+		await renderSection();
+		const restoreButton = page.getByRole('button', { name: 'Wiederherstellen' });
+		restoreButton.element().focus();
+		await uploadBackup(profile);
+
+		await userEvent.click(
+			page
+				.getByRole('dialog', { name: 'Sicherung abgleichen' })
+				.getByRole('button', { name: 'Übernehmen' })
+		);
+		await userEvent.click(
+			page
+				.getByRole('dialog', { name: 'Profil überschreiben?' })
+				.getByRole('button', { name: 'Behalten' })
+		);
+
+		await expect
+			.element(page.getByRole('status'))
+			.toMatchTextContent('Lokales Profil beibehalten.');
+		await expect.element(restoreButton).toHaveFocus();
+	});
+
 	it('meldet einen Teilfehler beim Ersetzen über alle zu schreibenden Meldungen', async () => {
 		const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
 		addEntryMock.mockRejectedValueOnce(new Error('voll'));

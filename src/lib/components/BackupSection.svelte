@@ -52,6 +52,10 @@
 	let errorMessage = $state('');
 	let busy = $state(false);
 	let fileInput = $state<HTMLInputElement | undefined>(undefined);
+	let restoreButton = $state<HTMLButtonElement | undefined>(undefined);
+	// Während des Abgleich-Dialogs ist „Wiederherstellen“ gesperrt; der Dialog kann den Fokus beim
+	// Schließen deshalb nicht dorthin zurückgeben, das übernimmt `returnFocusToRestoreButton`.
+	let focusRestoreButtonAfterDialogs = false;
 	let profileDialog = $state<HTMLDialogElement | undefined>(undefined);
 	let incomingProfile = $state<UserProfile | null>(null);
 	let importSummary = '';
@@ -98,6 +102,14 @@
 		});
 	};
 
+	/** Setzt den Fokus nach dem Abgleich zurück auf „Wiederherstellen“, sobald kein Dialog mehr offen ist. */
+	const returnFocusToRestoreButton = async () => {
+		if (!focusRestoreButtonAfterDialogs || profileDialog?.open) return;
+		focusRestoreButtonAfterDialogs = false;
+		await tick();
+		restoreButton?.focus();
+	};
+
 	const handleDecide = (decisions: MergeDecisions | null) => {
 		resolveDecisions?.(decisions);
 		resolveDecisions = undefined;
@@ -141,7 +153,11 @@
 				return;
 			}
 			const merge = await mergeHistory(localEntries, parsed.history);
-			const decisions = needsDecision(merge) ? await requestDecisions(merge) : NO_DECISIONS;
+			let decisions: MergeDecisions | null = NO_DECISIONS;
+			if (needsDecision(merge)) {
+				focusRestoreButtonAfterDialogs = true;
+				decisions = await requestDecisions(merge);
+			}
 			if (!decisions) {
 				statusMessage = 'Wiederherstellen abgebrochen, nichts übernommen.';
 				return;
@@ -196,6 +212,7 @@
 			errorMessage = 'Die Sicherung konnte nicht vollständig eingespielt werden.';
 		} finally {
 			busy = false;
+			await returnFocusToRestoreButton();
 		}
 	};
 
@@ -262,6 +279,7 @@
 				Sichern
 			</button>
 			<button
+				bind:this={restoreButton}
 				type="button"
 				onclick={() => fileInput?.click()}
 				disabled={busy}
@@ -303,7 +321,10 @@
 	bind:dialog={profileDialog}
 	titleId="overwrite-profile-dialog-title"
 	title="Profil überschreiben?"
-	onclose={() => (incomingProfile = null)}
+	onclose={() => {
+		incomingProfile = null;
+		void returnFocusToRestoreButton();
+	}}
 >
 	<p class="mt-1 text-lg text-ink-muted">
 		Die Sicherung enthält ein anderes Profil als dieses Gerät. Soll das lokale Profil durch das aus
