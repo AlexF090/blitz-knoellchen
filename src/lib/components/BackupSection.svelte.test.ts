@@ -181,6 +181,70 @@ describe('BackupSection', () => {
 		expect(onImported).not.toHaveBeenCalled();
 	});
 
+	it('übernimmt nach Rückfrage den abweichenden Stand aus der Sicherung', async () => {
+		listEntriesMock.mockResolvedValue([{ ...entry, notes: 'lokal' }]);
+		const onImported = await renderSection();
+		await uploadBackup(undefined, [
+			{ ...entry, notes: 'Sicherung' },
+			{ ...entry, id: 'e2' }
+		]);
+
+		const dialog = page.getByRole('dialog', { name: 'Sicherung abgleichen' });
+		await expect.element(dialog).toMatchTextContent('App: lokal');
+		expect(addEntryMock).not.toHaveBeenCalled();
+		await userEvent.click(dialog.getByRole('radio', { name: 'Stand der Sicherung übernehmen' }));
+		await userEvent.click(dialog.getByRole('button', { name: 'Übernehmen' }));
+
+		await expect
+			.element(page.getByRole('status'))
+			.toMatchTextContent(
+				'1 neue Meldung übernommen, 0 bereits vorhanden, 1 Meldung aus der Sicherung aktualisiert.'
+			);
+		expect(addEntryMock.mock.calls.map(([written]) => [written.id, written.notes])).toEqual([
+			['e2', undefined],
+			['e1', 'Sicherung']
+		]);
+		expect(onImported).toHaveBeenCalledTimes(1);
+	});
+
+	it('schreibt nichts, wenn der Abgleich abgebrochen wird', async () => {
+		listEntriesMock.mockResolvedValue([{ ...entry, notes: 'lokal' }]);
+		const onImported = await renderSection();
+		await uploadBackup(profile, [entry, { ...entry, id: 'e2' }]);
+
+		await userEvent.click(
+			page
+				.getByRole('dialog', { name: 'Sicherung abgleichen' })
+				.getByRole('button', { name: 'Abbrechen' })
+		);
+
+		await expect
+			.element(page.getByRole('status'))
+			.toMatchTextContent('Wiederherstellen abgebrochen, nichts übernommen.');
+		expect(addEntryMock).not.toHaveBeenCalled();
+		expect(saveProfileMock).not.toHaveBeenCalled();
+		expect(onImported).not.toHaveBeenCalled();
+	});
+
+	it('meldet einen Teilfehler beim Ersetzen über alle zu schreibenden Meldungen', async () => {
+		const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+		addEntryMock.mockRejectedValueOnce(new Error('voll'));
+		listEntriesMock.mockResolvedValue([{ ...entry, notes: 'lokal' }]);
+		await renderSection();
+		await uploadBackup(undefined, [entry]);
+
+		const dialog = page.getByRole('dialog', { name: 'Sicherung abgleichen' });
+		await userEvent.click(dialog.getByRole('radio', { name: 'Stand der Sicherung übernehmen' }));
+		await userEvent.click(dialog.getByRole('button', { name: 'Übernehmen' }));
+
+		await expect
+			.element(page.getByRole('alert'))
+			.toMatchTextContent(
+				'Die Sicherung konnte nur teilweise gespeichert werden (0 von 1 Meldungen).'
+			);
+		consoleError.mockRestore();
+	});
+
 	it('weist eine fremde Datei ab', async () => {
 		await renderSection();
 		await userEvent.upload(
