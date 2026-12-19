@@ -102,6 +102,27 @@ describe('AddressAutocomplete', () => {
 		expect(onSelect).not.toHaveBeenCalled();
 	});
 
+	it('aktiviert einen Vorschlag erst bei Mausbewegung, nicht unter dem ruhenden Mauszeiger', async () => {
+		mockedFetchAddressSuggestions.mockResolvedValue({ suggestions, failed: false });
+		const onSelect = vi.fn();
+		await render(AddressAutocomplete, { id: 'addr', value: '', label: 'Adresse', onSelect });
+
+		const input = page.getByRole('combobox', { name: 'Adresse' });
+		await userEvent.fill(input, 'Domklo');
+		const firstOption = page.getByRole('option', { name: 'Domkloster 4, 50667 Köln' });
+		await userEvent.hover(firstOption);
+		await expect.element(input).toHaveAttribute('aria-activedescendant', 'addr-suggestion-0');
+
+		await userEvent.keyboard('{Escape}');
+		await expect.element(firstOption).not.toBeInTheDocument();
+		await userEvent.fill(input, 'Domklos');
+		await expect.element(firstOption).toBeInTheDocument();
+		await userEvent.keyboard('{Enter}');
+
+		expect(onSelect).not.toHaveBeenCalled();
+		await expect.element(input).not.toHaveAttribute('aria-activedescendant');
+	});
+
 	it('schließt die Liste mit Escape', async () => {
 		mockedFetchAddressSuggestions.mockResolvedValue({ suggestions, failed: false });
 		const onSelect = vi.fn();
