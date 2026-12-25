@@ -11,10 +11,17 @@
 	 * auf einem anderen Gerät wieder ein. Die Daten verlassen das Gerät nur über diese Datei.
 	 */
 	import { ChevronDown } from '@lucide/svelte';
+	import { tick } from 'svelte';
+	import BackupConflictDialog from '#lib/components/BackupConflictDialog.svelte';
 	import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
 	import { parseBackup, serializeBackup } from '#lib/backup/backupSchema.ts';
 	import { isSameProfile } from '#lib/backup/isSameProfile.ts';
-	import { mergeHistory } from '#lib/backup/mergeHistory.ts';
+	import {
+		buildWritePlan,
+		describeWritePlan,
+		type MergeDecisions
+	} from '#lib/backup/applyHistoryMerge.ts';
+	import { mergeHistory, needsDecision, type HistoryMerge } from '#lib/backup/mergeHistory.ts';
 	import { buildBackupFileName, deliverBackup } from '#lib/backup/shareBackup.ts';
 	import {
 		addEntry,
@@ -45,9 +52,18 @@
 	let errorMessage = $state('');
 	let busy = $state(false);
 	let fileInput = $state<HTMLInputElement | undefined>(undefined);
+	let restoreButton = $state<HTMLButtonElement | undefined>(undefined);
+	// Während des Abgleich-Dialogs ist „Wiederherstellen“ gesperrt; der Dialog kann den Fokus beim
+	// Schließen deshalb nicht dorthin zurückgeben, das übernimmt `returnFocusToRestoreButton`.
+	let focusRestoreButtonAfterDialogs = false;
 	let profileDialog = $state<HTMLDialogElement | undefined>(undefined);
 	let incomingProfile = $state<UserProfile | null>(null);
 	let importSummary = '';
+	let conflictDialog = $state<HTMLDialogElement | undefined>(undefined);
+	let pendingMerge = $state<HistoryMerge | null>(null);
+	let resolveDecisions: ((decisions: MergeDecisions | null) => void) | undefined;
+
+	const NO_DECISIONS: MergeDecisions = { conflicts: new Map(), duplicates: new Map() };
 
 	const resetMessages = () => {
 		statusMessage = '';
@@ -76,13 +92,35 @@
 		}
 	};
 
-	const describeMerge = (added: number, alreadyPresent: number): string =>
-		`${added} neue ${added === 1 ? 'Meldung' : 'Meldungen'} übernommen, ${alreadyPresent} bereits vorhanden.`;
+	/** Öffnet den Abgleich-Dialog und wartet auf die Entscheidung; `null` heißt abgebrochen. */
+	const requestDecisions = async (merge: HistoryMerge): Promise<MergeDecisions | null> => {
+		pendingMerge = merge;
+		await tick();
+		return new Promise((resolve) => {
+			resolveDecisions = resolve;
+			conflictDialog?.showModal();
+		});
+	};
+
+	/** Setzt den Fokus nach dem Abgleich zurück auf „Wiederherstellen“, sobald kein Dialog mehr offen ist. */
+	const returnFocusToRestoreButton = async () => {
+		if (!focusRestoreButtonAfterDialogs || profileDialog?.open) return;
+		focusRestoreButtonAfterDialogs = false;
+		await tick();
+		restoreButton?.focus();
+	};
+
+	const handleDecide = (decisions: MergeDecisions | null) => {
+		resolveDecisions?.(decisions);
+		resolveDecisions = undefined;
+		pendingMerge = null;
+	};
 
 	/**
-	 * Liest die gewählte Datei. Lese- und Formatfehler schreiben nichts. Das Einspielen der
-	 * Einträge ist nicht atomar: Scheitert ein Schreibzugriff, bleiben die bereits geschriebenen
-	 * Einträge erhalten, und die Liste wird trotzdem neu geladen.
+	 * Liest die gewählte Datei. Lese- und Formatfehler schreiben nichts. Weichen Meldungen ab oder
+	 * gibt es mögliche Dubletten, entscheidet der Nutzer vorher; ein Abbruch schreibt nichts. Das
+	 * Einspielen der Einträge ist nicht atomar: Scheitert ein Schreibzugriff, bleiben die bereits
+	 * geschriebenen Einträge erhalten, und die Liste wird trotzdem neu geladen.
 	 */
 	const importBackup = async (event: Event & { currentTarget: HTMLInputElement }) => {
 		const input = event.currentTarget;
@@ -114,16 +152,26 @@
 				errorMessage = parsed.error;
 				return;
 			}
-			const merge = mergeHistory(localEntries, parsed.history);
+			const merge = await mergeHistory(localEntries, parsed.history);
+			let decisions: MergeDecisions | null = NO_DECISIONS;
+			if (needsDecision(merge)) {
+				focusRestoreButtonAfterDialogs = true;
+				decisions = await requestDecisions(merge);
+			}
+			if (!decisions) {
+				statusMessage = 'Wiederherstellen abgebrochen, nichts übernommen.';
+				return;
+			}
+			const plan = buildWritePlan(merge, decisions);
 			let writtenCount = 0;
 			try {
-				for (const entry of merge.added) {
+				for (const entry of plan.entries) {
 					await addEntry(entry);
 					writtenCount += 1;
 				}
 			} catch (error) {
 				console.error('Sicherung konnte nicht vollständig gespeichert werden', error);
-				errorMessage = `Die Sicherung konnte nur teilweise gespeichert werden (${writtenCount} von ${merge.added.length} neuen Meldungen).`;
+				errorMessage = `Die Sicherung konnte nur teilweise gespeichert werden (${writtenCount} von ${plan.entries.length} ${plan.replaced > 0 ? 'Meldungen' : 'neuen Meldungen'}).`;
 				if (writtenCount === 0) return;
 				try {
 					await onImported();
@@ -133,9 +181,9 @@
 				}
 				return;
 			}
-			importSummary = describeMerge(merge.added.length, merge.alreadyPresent);
+			importSummary = describeWritePlan(plan);
 			statusMessage = importSummary;
-			if (merge.added.length > 0) {
+			if (plan.entries.length > 0) {
 				try {
 					await onImported();
 				} catch (error) {
@@ -164,6 +212,7 @@
 			errorMessage = 'Die Sicherung konnte nicht vollständig eingespielt werden.';
 		} finally {
 			busy = false;
+			await returnFocusToRestoreButton();
 		}
 	};
 
@@ -230,6 +279,7 @@
 				Sichern
 			</button>
 			<button
+				bind:this={restoreButton}
 				type="button"
 				onclick={() => fileInput?.click()}
 				disabled={busy}
@@ -258,11 +308,23 @@
 	/>
 </section>
 
+{#if pendingMerge}
+	<BackupConflictDialog
+		bind:dialog={conflictDialog}
+		conflicts={pendingMerge.conflicts}
+		possibleDuplicates={pendingMerge.possibleDuplicates}
+		onDecide={handleDecide}
+	/>
+{/if}
+
 <ConfirmDialog
 	bind:dialog={profileDialog}
 	titleId="overwrite-profile-dialog-title"
 	title="Profil überschreiben?"
-	onclose={() => (incomingProfile = null)}
+	onclose={() => {
+		incomingProfile = null;
+		void returnFocusToRestoreButton();
+	}}
 >
 	<p class="mt-1 text-lg text-ink-muted">
 		Die Sicherung enthält ein anderes Profil als dieses Gerät. Soll das lokale Profil durch das aus

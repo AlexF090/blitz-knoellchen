@@ -167,6 +167,8 @@
 						class="absolute z-10 mt-1 w-full rounded-control border border-border bg-surface shadow-overlay"
 					>
 						{#each suggestions as suggestion, index (suggestion.label + index)}
+							<!-- mousemove statt mouseenter: Öffnet die Liste unter dem ruhenden Mauszeiger, meldet der
+							     Browser mouseenter ohne Bewegung; der Vorschlag wäre aktiv, und Enter wählte ihn aus. -->
 							<li
 								id={optionId(index)}
 								role="option"
@@ -176,7 +178,7 @@
 									event.preventDefault();
 									selectSuggestion(suggestion, context);
 								}}
-								onmouseenter={() => (activeIndex = index)}
+								onmousemove={() => (activeIndex = index)}
 							>
 								{suggestion.label}
 							</li>

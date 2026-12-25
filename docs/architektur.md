@@ -202,7 +202,20 @@ wieder einlesen (Abschnitt „Sicherung & Abgleich“ auf `/historie`, `src/lib/
   Teilen-Menü löst keinen Download aus.
 - **Import:** `parseBackup` validiert per Type-Guards, ohne Dependency. Ein einziger fehlerhafter
   Eintrag verwirft die ganze Datei, damit nie ein Teil einer beschädigten Sicherung landet.
-  `mergeHistory` übernimmt nur ids, die lokal fehlen; vorhandene Einträge bleiben unverändert.
+  `mergeHistory` gleicht per id ab: Fehlende ids kommen ohne Rückfrage hinzu, bekannte ids mit
+  gleichem Inhalt werden übersprungen. Der Inhaltsvergleich (`compareHistoryEntries.ts`) behandelt
+  fehlende und leere Felder sowie eine leere Stadt wie die Standardstadt als gleich und vergleicht
+  Vorschaubilder byteweise. Weicht eine bekannte id ab, oder hat eine neue id denselben Vorfall
+  (Kennzeichen per `plateIdentityKey`, Tatdatum, Tatzeit) wie ein lokaler Eintrag, zeigt
+  `BackupConflictDialog` die Abweichungen und fragt pro Meldung: App-Stand behalten oder Stand der
+  Sicherung übernehmen bzw. Dublette weglassen oder beide behalten. Standard ist jeweils die
+  Wahl, bei der nichts verloren geht und nichts doppelt hinzukommt. Abbrechen schreibt nichts,
+  auch keine neuen Einträge und kein Profil. `buildWritePlan` (`applyHistoryMerge.ts`) setzt die
+  Entscheidungen um; ersetzt wird per `addEntry` (`put`). Einträge älterer Versionen ohne Vorfall
+  gelten nie als Dublette. Lokal gelöschte Meldungen kommen beim Einspielen einer älteren
+  Sicherung zurück, weil es keine Lösch-Markierungen gibt.
+  Weil „Wiederherstellen“ während des Abgleichs gesperrt ist, setzt `returnFocusToRestoreButton`
+  den Fokus nach dem letzten Dialog (Abgleich, ggf. Profil) zurück auf den Button.
   Das Profil wird nur automatisch übernommen, wenn lokal keines existiert; weicht es ab, fragt ein
   `ConfirmDialog`. Validiert werden u. a. Bußgeld-Schätzung (`min <= max`) und Vorschaubilder
   (nur `data:image/…`); Dateien über `MAX_BACKUP_FILE_SIZE_BYTES` (25 MB, die Meldung nennt das Limit) werden vor dem Lesen
@@ -1137,10 +1150,14 @@ und ließ jeden Commit `package.json` berühren. Der Hook führt jetzt nur noch 
 | `src/lib/email/previousReportsSection.ts`            | Absatz „Dieses Fahrzeug habe ich bereits …“ für den Mailtext                                                                                                                                                   |
 | `src/lib/backup/backupSchema.ts`                     | Sicherungsdatei: `serializeBackup`, `parseBackup` (Type-Guard-Validierung, Ergebnis-Union), s. ADR „Abgleich per Datei“                                                                                        |
 | `src/lib/backup/blobBase64.ts`                       | Blob ↔ Base64-Data-URL für die Vorschaubilder in der Sicherung                                                                                                                                                 |
-| `src/lib/backup/mergeHistory.ts`                     | Führt importierte Einträge per id mit der lokalen Historie zusammen                                                                                                                                            |
+| `src/lib/backup/mergeHistory.ts`                     | Gleicht importierte Einträge per id mit der lokalen Historie ab: neu, vorhanden, abweichend, mögliche Dublette                                                                                                 |
+| `src/lib/backup/compareHistoryEntries.ts`            | Normalisierter Inhaltsvergleich zweier Historie-Einträge, liefert die abweichenden Felder zur Anzeige                                                                                                          |
+| `src/lib/backup/applyHistoryMerge.ts`                | Schreibplan aus Abgleich und Entscheidungen des Nutzers, Ergebnismeldung                                                                                                                                       |
+| `src/lib/backup/historyEntryFixture.ts`              | Test-Fixtures für Historie-Einträge und Vorfälle im Sicherungs-Abgleich                                                                                                                                        |
 | `src/lib/backup/isSameProfile.ts`                    | Vergleicht zwei Melderprofile (Entscheidung, ob nachgefragt wird)                                                                                                                                              |
 | `src/lib/backup/shareBackup.ts`                      | Teilen-Menü (`navigator.share`) mit Download-Fallback                                                                                                                                                          |
 | `src/lib/components/BackupSection.svelte`            | Abschnitt „Sicherung & Abgleich“ auf der Historie-Seite                                                                                                                                                        |
+| `src/lib/components/BackupConflictDialog.svelte`     | Rückfrage beim Wiederherstellen: abweichende Meldungen und mögliche Dubletten mit Entscheidung pro Meldung                                                                                                     |
 | `src/lib/components/DraftResumeBanner.svelte`        | Hinweis „Entwurf fortsetzen?“ beim Öffnen, s. ADR „Entwurf“ oben                                                                                                                                               |
 | `src/lib/components/CheckboxGroupFieldset.svelte`    | Mehrfachauswahl als Checkbox-Gruppe (Ausmaß der Behinderung, gefährdete Personen)                                                                                                                              |
 | `src/lib/components/Checkbox.svelte`                 | Eigen gestaltete Checkbox auf Basis eines nativen `<input type="checkbox">`                                                                                                                                    |
