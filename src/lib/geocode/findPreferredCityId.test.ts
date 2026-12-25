@@ -1,16 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import { findSearchCityId } from './findSearchCityId.ts';
+import { findPreferredCityId } from './findPreferredCityId.ts';
 
-describe('findSearchCityId', () => {
+describe('findPreferredCityId', () => {
 	it('nimmt die Stadt der Tatort-PLZ vor der eigenen Anschrift', () => {
 		expect(
-			findSearchCityId({ profilePostcode: '50667', vehicle: { locationPostcode: '70173' } })
+			findPreferredCityId({ profilePostcode: '50667', vehicle: { locationPostcode: '70173' } })
 		).toBe('stuttgart');
 	});
 
 	it('nimmt die manuell gewählte Bußgeldstelle vor der Tatort-PLZ', () => {
 		expect(
-			findSearchCityId({
+			findPreferredCityId({
 				profilePostcode: '50667',
 				vehicle: { locationPostcode: '70173', cityId: 'oldenburg' }
 			})
@@ -18,19 +18,19 @@ describe('findSearchCityId', () => {
 	});
 
 	it('fällt ohne Stadt des Tatorts auf die eigene Anschrift zurück', () => {
-		expect(findSearchCityId({ profilePostcode: '26121', vehicle: { locationPostcode: '' } })).toBe(
-			'oldenburg'
-		);
+		expect(
+			findPreferredCityId({ profilePostcode: '26121', vehicle: { locationPostcode: '' } })
+		).toBe('oldenburg');
 	});
 
 	it('nimmt ohne Fahrzeug die eigene Anschrift', () => {
-		expect(findSearchCityId({ profilePostcode: '53111' })).toBe('bonn');
+		expect(findPreferredCityId({ profilePostcode: '53111' })).toBe('bonn');
 	});
 
 	it('liefert undefined, wenn keine Stadt bekannt ist', () => {
-		expect(findSearchCityId({ profilePostcode: '10115' })).toBeUndefined();
+		expect(findPreferredCityId({ profilePostcode: '10115' })).toBeUndefined();
 		expect(
-			findSearchCityId({ profilePostcode: '', vehicle: { locationPostcode: '' } })
+			findPreferredCityId({ profilePostcode: '', vehicle: { locationPostcode: '' } })
 		).toBeUndefined();
 	});
 });

@@ -9,7 +9,7 @@
 	import { describeCityOverrideMismatch } from '#lib/config/citySelection.ts';
 	import { findCityByPostcode } from '#lib/config/resolveCity.ts';
 	import { applyAddressSuggestion } from '#lib/geocode/applyAddressSuggestion.ts';
-	import { findSearchCityId } from '#lib/geocode/findSearchCityId.ts';
+	import { findPreferredCityId } from '#lib/geocode/findPreferredCityId.ts';
 	import { triggerHaptic } from '#lib/haptics/vibrate.ts';
 	import { citySelectMessageIds, describeCitySelect } from '#lib/ui/citySelectDescription.ts';
 	import { fieldErrorBase, inputStatus, selectBase } from '#lib/ui/inputStyles.ts';
@@ -244,7 +244,7 @@
 				error={errors?.locationStreet}
 				liveError={liveErrors.locationStreet}
 				liveValidation
-				searchCityId={findSearchCityId({ profilePostcode, vehicle })}
+				preferredCityId={findPreferredCityId({ profilePostcode, vehicle })}
 				bind:value={vehicle.locationStreet}
 				onSelect={(suggestion) => applyAddressSuggestion(vehicle, suggestion, true)}
 			/>

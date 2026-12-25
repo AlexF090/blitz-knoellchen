@@ -8,17 +8,17 @@ export interface AddressSuggestionsFetchResult {
 }
 
 /**
- * Holt Adressvorschläge über den eigenen Autocomplete-Proxy; Adressen in `cityId` stehen vorn.
+ * Holt Adressvorschläge über den eigenen Autocomplete-Proxy; Adressen in `preferredCityId` stehen vorn.
  * Fehler werden zu einem leeren Ergebnis mit `failed: true` — der Aufrufer ist ein Eingabefeld
  * und darf beim Tippen nicht abbrechen.
  */
 export const fetchAddressSuggestions = async (
 	query: string,
-	cityId?: CityId
+	preferredCityId?: CityId
 ): Promise<AddressSuggestionsFetchResult> => {
 	try {
 		const parameters = new URLSearchParams({ q: query });
-		if (cityId) parameters.set('city', cityId);
+		if (preferredCityId) parameters.set('city', preferredCityId);
 		const response = await fetch(`/api/geocode/autocomplete?${parameters}`);
 		if (!response.ok) {
 			console.error(

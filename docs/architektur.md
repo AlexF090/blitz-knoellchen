@@ -105,7 +105,7 @@ Troisdorf) tauchen deshalb als Vorschlag auf; die PLZ-Prüfung des Formulars fä
 
 Weil das Rechteck von Oldenburg bis Stuttgart reicht, füllen gleichnamige Straßen anderer Orte sonst
 die fünf Plätze der Liste. Ist die Stadt schon bekannt, gewichtet die Suche sie deshalb per
-`bias=rect:`: `findSearchCityId` (`src/lib/geocode/findSearchCityId.ts`) nimmt die Bußgeldstelle des
+`bias=rect:`: `findPreferredCityId` (`src/lib/geocode/findPreferredCityId.ts`) nimmt die Bußgeldstelle des
 Fahrzeugs, sonst die Stadt der PLZ aus „Deine Angaben“. Der Client schickt nur die Stadt-id
 (`city`), der Server prüft sie mit `findCityById`; eine unbekannte id sucht ohne Gewichtung. `bias`
 sortiert nur, Adressen in Nachbarorten bleiben auffindbar. Eine Anfrage je Stadt scheidet aus, weil
@@ -1148,7 +1148,7 @@ und ließ jeden Commit `package.json` berühren. Der Hook führt jetzt nur noch 
 | `src/lib/geocode/client.ts`                          | Ruft `/api/geocode` vom Client aus auf                                                                                                                                                                         |
 | `src/lib/geocode/autocomplete.ts`                    | Geoapify-Autocomplete-Provider                                                                                                                                                                                 |
 | `src/lib/geocode/autocompleteClient.ts`              | Ruft `/api/geocode/autocomplete` vom Client aus auf, fail-quiet                                                                                                                                                |
-| `src/lib/geocode/findSearchCityId.ts`                | Stadt, deren Adressen die Vorschlagsliste zuerst nennt                                                                                                                                                         |
+| `src/lib/geocode/findPreferredCityId.ts`             | Stadt, deren Adressen die Vorschlagsliste zuerst nennt                                                                                                                                                         |
 | `src/lib/geocode/httpErrors.ts`                      | Gemeinsame HTTP-Fehlertext-Logik für Reverse-Geocode und Autocomplete                                                                                                                                          |
 | `src/lib/geocode/rateLimiter.ts`                     | Gemeinsames Throttle-Modul (blocking + non-blocking) für beide Geocode-Proxys                                                                                                                                  |
 | `src/lib/history/db.ts`                              | `idb`-Wrapper für Historie, Profil und Entwurf (Stores `entries`, `profile`, `draft`, `draftPhotos`)                                                                                                           |
