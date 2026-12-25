@@ -89,7 +89,9 @@ test('Bonn: ein Tatort außerhalb aller Städte wird ohne Auswahl nicht gesendet
 
 	await expect(
 		page
-			.getByText(/Anzeigen sind nur für Köln, Bonn, Siegburg, Oldenburg und Stuttgart möglich/)
+			.getByText(
+				/Anzeigen sind nur für Köln, Bonn, Siegburg, Oldenburg \(Oldb\) und Stuttgart möglich/
+			)
 			.first()
 	).toBeVisible();
 	await expect(page.getByRole('dialog', { name: /absenden\?$/ })).toBeHidden();

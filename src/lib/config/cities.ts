@@ -474,10 +474,11 @@ export const CITIES = {
 		legalDeclaration:
 			'Ich wurde darüber belehrt, dass mir nach § 105 Abs. 1 OWiG in Verbindung mit § 469 StPO die Kosten des Verfahrens und die notwendigen Auslagen der Betroffenen auferlegt werden können, wenn ich vorsätzlich oder leichtfertig eine unwahre Anzeige erstatte. Ich bestätige ausdrücklich, dass meine Angaben wahr sind, und bin bereit, sie im Fall einer Hauptverhandlung als Zeugin oder Zeuge zu bestätigen.'
 	},
-	// Oldenburg (Oldb) in Niedersachsen, nicht Oldenburg in Holstein (PLZ 23758).
+	// Oldenburg in Niedersachsen. Der Zusatz im label verhindert, dass jemand mit einem Tatort in
+	// Oldenburg in Holstein (PLZ 23758) diese Bußgeldstelle von Hand wählt.
 	oldenburg: {
 		id: 'oldenburg',
-		label: 'Oldenburg',
+		label: 'Oldenburg (Oldb)',
 		postcodes: parsePostcodes('26121 26122 26123 26125 26127 26129 26131 26133 26135'),
 		// Umriss der Stadtgrenze laut OpenStreetMap (Relation 62409).
 		autocompleteRectangle: { west: 8.1291, south: 53.0832, east: 8.3123, north: 53.2048 },

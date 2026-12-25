@@ -79,7 +79,9 @@ describe('validateVehicleFields: zuständige Stadt', () => {
 	});
 
 	it('nennt alle Städte in der Meldung', () => {
-		expect(UNSUPPORTED_LOCATION_MESSAGE).toContain('Köln, Bonn, Siegburg, Oldenburg und Stuttgart');
+		expect(UNSUPPORTED_LOCATION_MESSAGE).toContain(
+			'Köln, Bonn, Siegburg, Oldenburg (Oldb) und Stuttgart'
+		);
 	});
 
 	it('akzeptiert eine fremde PLZ, wenn die Bußgeldstelle ausgewählt ist', () => {
