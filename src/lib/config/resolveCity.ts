@@ -33,7 +33,7 @@ export const resolveVehicleCity = ({
 }: CityResolutionFields): City | null =>
 	cityId ? findCityById(cityId) : findCityByPostcode(locationPostcode);
 
-/** Die Namen aller Städte als Aufzählung, z. B. „Köln, Bonn und Siegburg“. */
+/** Die Namen aller Städte als deutsche Aufzählung mit „und“ vor der letzten Stadt. */
 export const SUPPORTED_CITY_NAMES = joinGermanList(Object.values(CITIES).map((city) => city.label));
 
 /** Eine Belehrung, die der Melder für mindestens ein Fahrzeug bestätigen muss. */

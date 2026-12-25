@@ -4,6 +4,7 @@
 	 * Die Suche selbst liegt im addressSuggestionsController.
 	 */
 	import { fly } from 'svelte/transition';
+	import type { CityId } from '#lib/config/cities.ts';
 	import { createAddressSuggestionsController } from '#lib/geocode/addressSuggestionsController.ts';
 	import type { AddressSuggestion } from '#lib/geocode/autocomplete.ts';
 	import { transitionDuration } from '#lib/motion/reducedMotion.ts';
@@ -25,6 +26,8 @@
 		liveError?: string;
 		/** Zeigt den Gültig-Zustand und Fehler beim Verlassen des Feldes; siehe `FormField`. */
 		liveValidation?: boolean;
+		/** Stadt, deren Adressen zuerst vorgeschlagen werden, sofern sie schon bekannt ist. */
+		preferredCityId?: CityId;
 		/** Übernimmt einen ausgewählten Vorschlag — auch PLZ und Ort liegen darin. */
 		onSelect: (suggestion: AddressSuggestion) => void;
 		onBlur?: () => void;
@@ -40,6 +43,7 @@
 		error,
 		liveError,
 		liveValidation = false,
+		preferredCityId,
 		onSelect,
 		onBlur
 	}: Props = $props();
@@ -74,7 +78,7 @@
 	};
 
 	/** Stößt die (intern entprellte) Suche zum aktuellen Eingabetext an. */
-	const scheduleSearch = () => suggestionsController.search(value);
+	const scheduleSearch = () => suggestionsController.search(value, preferredCityId);
 
 	/** Übernimmt einen Vorschlag und gibt den Fokus zurück ins Eingabefeld. */
 	const selectSuggestion = (suggestion: AddressSuggestion, context: FieldControlContext) => {

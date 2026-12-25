@@ -566,6 +566,7 @@
 				photo={firstPhoto}
 				{citySwitchNotice}
 				{missingRecipientNotice}
+				profilePostcode={profile.addressPostcode}
 				onCitySelected={() => {
 					if (citySwitch) citySwitch = { ...citySwitch, notice: null };
 					onCitySelected?.();
@@ -654,6 +655,7 @@
 				maxlength={MAX_FREE_TEXT_LENGTH}
 				bind:value={vehicle.notes}
 				error={shownNotesError}
+				hint={city?.notesHint}
 			/>
 		</div>
 	{/if}

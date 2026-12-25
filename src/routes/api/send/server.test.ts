@@ -437,7 +437,9 @@ describe('POST /api/send: zuständige Stadt', () => {
 
 		expect(response.status).toBe(400);
 		const body = await response.json();
-		expect(body.errors.vehicles[0].locationPostcode).toContain('Köln, Bonn und Siegburg');
+		expect(body.errors.vehicles[0].locationPostcode).toContain(
+			'Köln, Bonn, Siegburg, Oldenburg (Oldb) und Stuttgart'
+		);
 		expect(fetchMock).not.toHaveBeenCalled();
 	});
 

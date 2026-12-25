@@ -213,6 +213,41 @@ describe('VehicleBlock', () => {
 		expect(vehicle.endangeredPersonsNote).toBe('Kita nebenan');
 	});
 
+	it.each([
+		['per PLZ', { locationPostcode: '70173', locationCity: 'Stuttgart' }],
+		['per manueller Auswahl', { cityId: 'stuttgart' }]
+	])('bittet bei Bußgeldstelle Stuttgart (%s) um die Straßenseite', async (_label, overrides) => {
+		const vehicle = $state(makeCompleteVehicle({ notes: '', ...overrides }));
+		await render(VehicleBlock, { ...baseProps(), vehicle });
+
+		await expect.element(page.getByText(/Stuttgart möchte die Straßenseite wissen/)).toBeVisible();
+	});
+
+	it.each([
+		['50667', 'Köln'],
+		['26121', 'Oldenburg']
+	])('nennt die Straßenseite für %s %s nicht', async (locationPostcode, locationCity) => {
+		const vehicle = $state(makeCompleteVehicle({ locationPostcode, locationCity }));
+		await render(VehicleBlock, { ...baseProps(), vehicle });
+
+		await expect
+			.element(page.getByLabelText('Weitere Angaben zum Vorfall (optional)'))
+			.toBeInTheDocument();
+		await expect.element(page.getByText(/Straßenseite/)).not.toBeInTheDocument();
+	});
+
+	it('nimmt den Hinweis zur Straßenseite zurück, sobald die Stadt wechselt', async () => {
+		const vehicle = $state(
+			makeCompleteVehicle({ locationPostcode: '70173', locationCity: 'Stuttgart' })
+		);
+		await render(VehicleBlock, { ...baseProps(), vehicle });
+		await expect.element(page.getByText(/Straßenseite/)).toBeVisible();
+
+		vehicle.locationPostcode = '50667';
+
+		await expect.element(page.getByText(/Straßenseite/)).not.toBeInTheDocument();
+	});
+
 	it('klappt leere Freitexte ein und öffnet sie per Klick auf die Überschrift', async () => {
 		const vehicle = $state(makeCompleteVehicle({ notes: '' }));
 		await render(VehicleBlock, { ...baseProps(), vehicle });
@@ -1187,6 +1222,21 @@ describe('VehicleBlock', () => {
 				'aria-describedby',
 				`incidentTypeIds-${vehicle.id}-hint incidentTypeIds-${vehicle.id}-error`
 			);
+	});
+
+	it('reicht die PLZ aus „Deine Angaben“ an die Adresssuche des Tatorts weiter', async () => {
+		const vehicle = $state(makeCompleteVehicle({ locationStreet: '', locationPostcode: '' }));
+		await render(VehicleBlock, {
+			...baseProps(),
+			vehicle,
+			profile: { ...profile, addressPostcode: '26121' }
+		});
+
+		await userEvent.fill(page.getByRole('combobox', { name: 'Straße' }), 'Lange');
+
+		await expect
+			.poll(() => mockedFetchAddressSuggestions.mock.lastCall)
+			.toEqual(['Lange', 'oldenburg']);
 	});
 
 	it('übernimmt eine per Autocomplete ausgewählte Adresse in die Tatort-Felder', async () => {

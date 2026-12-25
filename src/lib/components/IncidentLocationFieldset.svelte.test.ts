@@ -86,6 +86,23 @@ describe('IncidentLocationFieldset', () => {
 		});
 	});
 
+	it('sucht zuerst in der Stadt des Tatorts, sonst in der Stadt der eigenen Anschrift', async () => {
+		const vehicle = $state({ ...makeVehicle('v-search'), locationPostcode: '' });
+		await render(IncidentLocationFieldset, { vehicle, profilePostcode: '26121' });
+		const street = page.getByRole('combobox', { name: 'Straße' });
+
+		await userEvent.fill(street, 'Lange');
+		await expect
+			.poll(() => mockedFetchAddressSuggestions.mock.lastCall)
+			.toEqual(['Lange', 'oldenburg']);
+
+		vehicle.locationPostcode = '70173';
+		await userEvent.fill(street, 'König');
+		await expect
+			.poll(() => mockedFetchAddressSuggestions.mock.lastCall)
+			.toEqual(['König', 'stuttgart']);
+	});
+
 	it('übernimmt eine per Autocomplete ausgewählte Adresse in die Tatort-Felder', async () => {
 		mockedFetchAddressSuggestions.mockResolvedValue({
 			suggestions: [

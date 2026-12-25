@@ -8,6 +8,7 @@ import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from '@playwright/test';
+import { CLAIM } from '../src/lib/seo/claim.ts';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.join(__dirname, '..');
@@ -68,7 +69,7 @@ const html = `<!doctype html>
 	<div class="icon">${appIcon}</div>
 	<div>
 		<div class="wordmark"><span class="ink">BLITZ</span><span class="primary">KNÖLLCHEN</span></div>
-		<p class="claim">Falschparker in rund 30 Sekunden in Köln, Bonn und Siegburg melden.</p>
+		<p class="claim">${CLAIM}</p>
 	</div>
 </body>
 </html>`;

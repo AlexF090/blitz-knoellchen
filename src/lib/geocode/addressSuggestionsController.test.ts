@@ -39,12 +39,12 @@ describe('createAddressSuggestionsController', () => {
 		const onResult = vi.fn();
 		const controller = createAddressSuggestionsController(onResult);
 
-		controller.search('Domklo');
+		controller.search('Domklo', 'koeln');
 		expect(fetchSpy).not.toHaveBeenCalled();
 
 		await vi.advanceTimersByTimeAsync(300);
 
-		expect(fetchSpy).toHaveBeenCalledWith('Domklo');
+		expect(fetchSpy).toHaveBeenCalledWith('Domklo', 'koeln');
 		expect(onResult).toHaveBeenCalledWith(suggestions, false);
 	});
 

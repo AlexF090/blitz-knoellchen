@@ -5,6 +5,7 @@
 	 */
 	import { Pencil } from '@lucide/svelte';
 	import { tick } from 'svelte';
+	import { findPreferredCityId } from '#lib/geocode/findPreferredCityId.ts';
 	import { buttonPrimary, rowActionCentered } from '#lib/ui/buttonStyles.ts';
 	import { onEnterKey } from '#lib/ui/onEnterKey.ts';
 	import type { FormErrors, ReportFormData } from '#lib/validation/formSchema.ts';
@@ -115,6 +116,7 @@
 								error={errors.addressStreet}
 								liveError={liveErrors.addressStreet}
 								liveValidation
+								preferredCityId={findPreferredCityId({ profilePostcode: form.addressPostcode })}
 								bind:value={form.addressStreet}
 								onBlur={onPersist}
 								onSelect={(suggestion) => {

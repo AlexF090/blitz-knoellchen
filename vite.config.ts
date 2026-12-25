@@ -10,6 +10,7 @@ import pkg from './package.json' with { type: 'json' };
 import pwaAssetsConfig from './pwa-assets.config.ts';
 import { OCR_ASSETS } from './src/lib/ocr/ocrAssets.ts';
 import { listGeneratedPwaAssets } from './src/lib/pwa/listGeneratedPwaAssets.ts';
+import { CLAIM } from './src/lib/seo/claim.ts';
 
 const appVersion = pkg.version;
 
@@ -126,7 +127,7 @@ export default defineConfig({
 				manifest: {
 					name: 'Blitz-Knöllchen',
 					short_name: 'Blitz-Knöllchen',
-					description: 'Falschparker in rund 30 Sekunden in Köln, Bonn und Siegburg melden.',
+					description: CLAIM,
 					lang: 'de',
 					start_url: '/',
 					display: 'standalone',
