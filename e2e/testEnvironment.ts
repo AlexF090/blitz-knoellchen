@@ -11,6 +11,8 @@ export const TEST_ENVIRONMENT = {
 	RECIPIENT_EMAIL_LIVE_KOELN: 'bussgeldstelle-koeln@example.org',
 	RECIPIENT_EMAIL_LIVE_BONN: 'bussgeldstelle-bonn@example.org',
 	RECIPIENT_EMAIL_LIVE_SIEGBURG: 'ordnungsamt-siegburg@example.org',
+	RECIPIENT_EMAIL_LIVE_OLDENBURG: 'bussgeldstelle-oldenburg@example.org',
+	RECIPIENT_EMAIL_LIVE_STUTTGART: 'bussgeldstelle-stuttgart@example.org',
 	BREVO_API_KEY: 'test-dummy-key'
 } as const;
 

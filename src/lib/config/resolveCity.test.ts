@@ -15,7 +15,11 @@ describe('findCityByPostcode', () => {
 		['51149', 'koeln'],
 		['53111', 'bonn'],
 		['53229', 'bonn'],
-		['53721', 'siegburg']
+		['53721', 'siegburg'],
+		['26121', 'oldenburg'],
+		['26135', 'oldenburg'],
+		['70173', 'stuttgart'],
+		['70629', 'stuttgart']
 	])('ordnet %s der Stadt %s zu', (postcode, cityId) => {
 		expect(findCityByPostcode(postcode)?.id).toBe(cityId);
 	});
@@ -27,7 +31,11 @@ describe('findCityByPostcode', () => {
 		['51373', 'Leverkusen'],
 		['51467', 'Bergisch Gladbach'],
 		['53757', 'Sankt Augustin'],
-		['10115', 'Berlin']
+		['10115', 'Berlin'],
+		['23758', 'Oldenburg in Holstein'],
+		['26180', 'Rastede'],
+		['70736', 'Fellbach'],
+		['70771', 'Leinfelden-Echterdingen']
 	])('ordnet %s (%s) keiner Stadt zu', (postcode) => {
 		expect(findCityByPostcode(postcode)).toBeNull();
 	});
@@ -94,6 +102,8 @@ describe('CITIES Zuständigkeitsgebiet', () => {
 		expect(CITIES.koeln.postcodes.size).toBe(45);
 		expect(CITIES.bonn.postcodes.size).toBe(17);
 		expect([...CITIES.siegburg.postcodes]).toEqual(['53721']);
+		expect(CITIES.oldenburg.postcodes.size).toBe(9);
+		expect(CITIES.stuttgart.postcodes.size).toBe(35);
 	});
 
 	it('führt nur fünfstellige PLZ', () => {
@@ -111,9 +121,14 @@ describe('CITIES Zuständigkeitsgebiet', () => {
 });
 
 describe('findRequiredLegalDeclarations', () => {
-	it('verlangt für Köln und Bonn keine Belehrung', () => {
+	it('verlangt außer für Siegburg keine Belehrung', () => {
 		expect(
-			findRequiredLegalDeclarations([{ locationPostcode: '50667' }, { locationPostcode: '53111' }])
+			findRequiredLegalDeclarations([
+				{ locationPostcode: '50667' },
+				{ locationPostcode: '53111' },
+				{ locationPostcode: '26121' },
+				{ locationPostcode: '70173' }
+			])
 		).toEqual([]);
 	});
 

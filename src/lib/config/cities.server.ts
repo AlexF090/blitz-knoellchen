@@ -2,7 +2,9 @@ import {
 	RECIPIENT_EMAIL_DEMO,
 	RECIPIENT_EMAIL_LIVE_BONN,
 	RECIPIENT_EMAIL_LIVE_KOELN,
-	RECIPIENT_EMAIL_LIVE_SIEGBURG
+	RECIPIENT_EMAIL_LIVE_OLDENBURG,
+	RECIPIENT_EMAIL_LIVE_SIEGBURG,
+	RECIPIENT_EMAIL_LIVE_STUTTGART
 } from '$app/env/private';
 import type { AppMode } from '#lib/appMode.svelte.ts';
 import type { CityId } from '#lib/config/cities.ts';
@@ -16,12 +18,16 @@ export type { AppMode };
 const DEMO_RECIPIENT_EMAILS: Record<CityId, string> = {
 	koeln: RECIPIENT_EMAIL_DEMO,
 	bonn: RECIPIENT_EMAIL_DEMO,
-	siegburg: RECIPIENT_EMAIL_DEMO
+	siegburg: RECIPIENT_EMAIL_DEMO,
+	oldenburg: RECIPIENT_EMAIL_DEMO,
+	stuttgart: RECIPIENT_EMAIL_DEMO
 };
 const LIVE_RECIPIENT_EMAILS: Record<CityId, string> = {
 	koeln: RECIPIENT_EMAIL_LIVE_KOELN,
 	bonn: RECIPIENT_EMAIL_LIVE_BONN,
-	siegburg: RECIPIENT_EMAIL_LIVE_SIEGBURG
+	siegburg: RECIPIENT_EMAIL_LIVE_SIEGBURG,
+	oldenburg: RECIPIENT_EMAIL_LIVE_OLDENBURG,
+	stuttgart: RECIPIENT_EMAIL_LIVE_STUTTGART
 };
 
 /**

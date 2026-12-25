@@ -83,7 +83,7 @@ export interface GeoRectangle {
 }
 
 /** Die id einer unterstützten Stadt; `CITIES` muss genau diese Schlüssel führen. */
-export type CityId = 'koeln' | 'bonn' | 'siegburg';
+export type CityId = 'koeln' | 'bonn' | 'siegburg' | 'oldenburg' | 'stuttgart';
 
 /** Stadtspezifische Konfiguration: Zuständigkeitsgebiet, E-Mail-Vorlage und Belehrung. */
 export interface City {
@@ -471,6 +471,28 @@ export const CITIES = {
 		// Belehrung über die Kostenfolge und die Bestätigung der Angaben verlangt.
 		legalDeclaration:
 			'Ich wurde darüber belehrt, dass mir nach § 105 Abs. 1 OWiG in Verbindung mit § 469 StPO die Kosten des Verfahrens und die notwendigen Auslagen der Betroffenen auferlegt werden können, wenn ich vorsätzlich oder leichtfertig eine unwahre Anzeige erstatte. Ich bestätige ausdrücklich, dass meine Angaben wahr sind, und bin bereit, sie im Fall einer Hauptverhandlung als Zeugin oder Zeuge zu bestätigen.'
+	},
+	// Oldenburg (Oldb) in Niedersachsen, nicht Oldenburg in Holstein (PLZ 23758).
+	oldenburg: {
+		id: 'oldenburg',
+		label: 'Oldenburg',
+		postcodes: parsePostcodes('26121 26122 26123 26125 26127 26129 26131 26133 26135'),
+		// Umriss der Stadtgrenze laut OpenStreetMap (Relation 62409).
+		autocompleteRectangle: { west: 8.1291, south: 53.0832, east: 8.3123, north: 53.2048 },
+		buildEmailBody
+	},
+	stuttgart: {
+		id: 'stuttgart',
+		label: 'Stuttgart',
+		// PLZ laut Straßenverzeichnis der Landeshauptstadt Stuttgart (Stand Juni 2023).
+		postcodes: parsePostcodes(`
+			70173 70174 70176 70178 70180 70182 70184 70186 70188 70190 70191 70192
+			70193 70195 70197 70199 70327 70329 70372 70374 70376 70378 70435 70437
+			70439 70469 70499 70563 70565 70567 70569 70597 70599 70619 70629
+		`),
+		// Umriss der Stadtgrenze laut OpenStreetMap (Relation 62375).
+		autocompleteRectangle: { west: 9.0386, south: 48.692, east: 9.3161, north: 48.8664 },
+		buildEmailBody
 	}
 } satisfies Record<CityId, City>;
 

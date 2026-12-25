@@ -24,6 +24,8 @@ env:
   RECIPIENT_EMAIL_LIVE_KOELN: ci-live-koeln@example.com
   RECIPIENT_EMAIL_LIVE_BONN: ci-live-bonn@example.com
   RECIPIENT_EMAIL_LIVE_SIEGBURG: ci-live-siegburg@example.com
+  RECIPIENT_EMAIL_LIVE_OLDENBURG: ci-live-oldenburg@example.com
+  RECIPIENT_EMAIL_LIVE_STUTTGART: ci-live-stuttgart@example.com
   GEOAPIFY_API_KEY: ci-dummy-key
 
 # Actions per Commit-SHA gepinnt, der Kommentar nennt die Version. Dependabot hält beides aktuell.

@@ -22,7 +22,9 @@ describe('+page.server.ts load', () => {
 			recipientEmails: {
 				koeln: { demo: 'demo@koeln.example.com', live: 'live@koeln.example.com' },
 				bonn: { demo: 'demo@bonn.example.com', live: 'live@bonn.example.com' },
-				siegburg: { demo: 'demo@siegburg.example.com', live: 'live@siegburg.example.com' }
+				siegburg: { demo: 'demo@siegburg.example.com', live: 'live@siegburg.example.com' },
+				oldenburg: { demo: 'demo@oldenburg.example.com', live: 'live@oldenburg.example.com' },
+				stuttgart: { demo: 'demo@stuttgart.example.com', live: 'live@stuttgart.example.com' }
 			},
 			senderEmail: 'absender@example.com'
 		});
@@ -39,7 +41,9 @@ describe('+page.server.ts load', () => {
 		expect(result.recipientEmails).toEqual({
 			koeln: { demo: 'demo@koeln.example.com', live: 'live@koeln.example.com' },
 			bonn: { demo: 'demo@bonn.example.com', live: null },
-			siegburg: { demo: 'demo@siegburg.example.com', live: 'live@siegburg.example.com' }
+			siegburg: { demo: 'demo@siegburg.example.com', live: 'live@siegburg.example.com' },
+			oldenburg: { demo: 'demo@oldenburg.example.com', live: 'live@oldenburg.example.com' },
+			stuttgart: { demo: 'demo@stuttgart.example.com', live: 'live@stuttgart.example.com' }
 		});
 		expect(errorSpy).toHaveBeenCalledTimes(1);
 		expect(errorSpy).toHaveBeenCalledWith(expect.stringContaining('nicht konfiguriert'), {

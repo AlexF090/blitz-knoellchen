@@ -4,7 +4,9 @@ vi.mock('$app/env/private', () => ({
 	RECIPIENT_EMAIL_DEMO: 'demo@example.com',
 	RECIPIENT_EMAIL_LIVE_KOELN: 'live-koeln@example.com',
 	RECIPIENT_EMAIL_LIVE_BONN: 'live-bonn@example.com',
-	RECIPIENT_EMAIL_LIVE_SIEGBURG: 'live-siegburg@example.com'
+	RECIPIENT_EMAIL_LIVE_SIEGBURG: 'live-siegburg@example.com',
+	RECIPIENT_EMAIL_LIVE_OLDENBURG: 'live-oldenburg@example.com',
+	RECIPIENT_EMAIL_LIVE_STUTTGART: 'live-stuttgart@example.com'
 }));
 
 describe('getRecipientEmail', () => {
@@ -16,7 +18,9 @@ describe('getRecipientEmail', () => {
 	it.each([
 		['koeln', 'live-koeln@example.com'],
 		['bonn', 'live-bonn@example.com'],
-		['siegburg', 'live-siegburg@example.com']
+		['siegburg', 'live-siegburg@example.com'],
+		['oldenburg', 'live-oldenburg@example.com'],
+		['stuttgart', 'live-stuttgart@example.com']
 	])('liefert im Live-Modus für %s die eigene Bußgeldstelle', async (cityId, email) => {
 		const { getRecipientEmail } = await import('./cities.server');
 		expect(getRecipientEmail(cityId, 'live')).toBe(email);
@@ -24,7 +28,7 @@ describe('getRecipientEmail', () => {
 
 	it('schickt im Demo-Modus jede Stadt an die Test-Adresse', async () => {
 		const { getRecipientEmail } = await import('./cities.server');
-		for (const cityId of ['koeln', 'bonn', 'siegburg']) {
+		for (const cityId of ['koeln', 'bonn', 'siegburg', 'oldenburg', 'stuttgart']) {
 			expect(getRecipientEmail(cityId, 'demo')).toBe('demo@example.com');
 		}
 	});
@@ -50,7 +54,9 @@ describe('getRecipientEmail mit leerer Variable', () => {
 			RECIPIENT_EMAIL_DEMO: 'demo@example.com',
 			RECIPIENT_EMAIL_LIVE_KOELN: 'live-koeln@example.com',
 			RECIPIENT_EMAIL_LIVE_BONN: '',
-			RECIPIENT_EMAIL_LIVE_SIEGBURG: 'live-siegburg@example.com'
+			RECIPIENT_EMAIL_LIVE_SIEGBURG: 'live-siegburg@example.com',
+			RECIPIENT_EMAIL_LIVE_OLDENBURG: 'live-oldenburg@example.com',
+			RECIPIENT_EMAIL_LIVE_STUTTGART: 'live-stuttgart@example.com'
 		}));
 		const { getRecipientEmail } = await import('./cities.server');
 		expect(getRecipientEmail('bonn', 'live')).toBeNull();

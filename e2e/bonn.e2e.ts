@@ -88,7 +88,9 @@ test('Bonn: ein Tatort außerhalb aller Städte wird ohne Auswahl nicht gesendet
 	await page.getByRole('button', { name: 'Absenden' }).click();
 
 	await expect(
-		page.getByText(/Anzeigen sind nur für Köln, Bonn und Siegburg möglich/).first()
+		page
+			.getByText(/Anzeigen sind nur für Köln, Bonn, Siegburg, Oldenburg und Stuttgart möglich/)
+			.first()
 	).toBeVisible();
 	await expect(page.getByRole('dialog', { name: /absenden\?$/ })).toBeHidden();
 	const sent = (await getBrevoMockRequestsSince(testStartedAt)).filter((request) =>
