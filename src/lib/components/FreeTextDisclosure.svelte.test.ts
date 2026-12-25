@@ -52,6 +52,56 @@ describe('FreeTextDisclosure', () => {
 			await expect.element(page.getByLabelText(LABEL)).toBeVisible();
 		});
 
+		it('ist mit Hinweis auch leer offen und verknüpft ihn', async () => {
+			await page.viewport(390, 844);
+			await render(FreeTextDisclosure, { ...baseProps, value: '', hint: 'Straßenseite nennen' });
+
+			await expect.element(page.getByText('Straßenseite nennen')).toBeVisible();
+			await expect
+				.element(page.getByLabelText(LABEL))
+				.toHaveAttribute('aria-describedby', 'notes-1-hint');
+		});
+
+		it('öffnet sich, sobald nachträglich ein Hinweis erscheint, und bleibt danach offen', async () => {
+			await page.viewport(390, 844);
+			const props = $state<{ hint?: string }>({ hint: undefined });
+			await render(FreeTextDisclosure, {
+				...baseProps,
+				get hint() {
+					return props.hint;
+				}
+			});
+			await expect.element(page.getByLabelText(LABEL)).not.toBeVisible();
+
+			props.hint = 'Straßenseite nennen';
+			await expect.element(page.getByText('Straßenseite nennen')).toBeVisible();
+
+			props.hint = undefined;
+			await expect.element(page.getByText('Straßenseite nennen')).not.toBeInTheDocument();
+			await expect.element(page.getByLabelText(LABEL)).toBeVisible();
+		});
+
+		it('behält beim Tippen den Fokus, wenn ein Hinweis erscheint', async () => {
+			await page.viewport(390, 844);
+			const props = $state<{ hint?: string }>({ hint: undefined });
+			await render(FreeTextDisclosure, {
+				...baseProps,
+				value: '',
+				get hint() {
+					return props.hint;
+				}
+			});
+			await userEvent.click(page.getByText(LABEL));
+			await userEvent.type(page.getByLabelText(LABEL), 'vor dem');
+
+			props.hint = 'Straßenseite nennen';
+			await expect.element(page.getByText('Straßenseite nennen')).toBeVisible();
+
+			await expect.element(page.getByLabelText(LABEL)).toHaveFocus();
+			await userEvent.keyboard(' Eingang');
+			await expect.element(page.getByLabelText(LABEL)).toHaveValue('vor dem Eingang');
+		});
+
 		it('öffnet sich bei einem Fehler', async () => {
 			await page.viewport(390, 844);
 			await render(FreeTextDisclosure, { ...baseProps, value: '', error: 'Zu lang.' });
@@ -93,16 +143,6 @@ describe('FreeTextDisclosure', () => {
 			await expect.element(field).toBeDisabled();
 			await expect.element(field).toHaveValue('Kita nebenan');
 			await expect.element(field).toHaveAttribute('aria-describedby', 'notes-1-hint');
-		});
-
-		it('ist mit Hinweis auch leer auf Mobile offen und verknüpft ihn', async () => {
-			await page.viewport(390, 844);
-			await render(FreeTextDisclosure, { ...baseProps, value: '', hint: 'Straßenseite nennen' });
-
-			await expect.element(page.getByText('Straßenseite nennen')).toBeVisible();
-			await expect
-				.element(page.getByLabelText(LABEL))
-				.toHaveAttribute('aria-describedby', 'notes-1-hint');
 		});
 
 		it('verknüpft Hinweis und Fehler gemeinsam', async () => {

@@ -1,9 +1,9 @@
 <script lang="ts">
 	/**
 	 * Freitextfeld. Optional lässt es sich auf Mobile auf- und zuklappen, ab dem `sm`-Breakpoint
-	 * ist es immer offen; mit Inhalt oder Fehler ist es auch auf Mobile offen. Ein Pflichtfeld,
-	 * ein deaktiviertes Feld, ein Feld mit Hinweis oder ein in eine Gruppe eingebettetes Feld ist
-	 * immer offen: Die Pflicht, der Grund der Sperre bzw. der Hinweis muss sichtbar sein.
+	 * ist es immer offen; Inhalt, Fehler oder Hinweis öffnen es auch auf Mobile. Ein Pflichtfeld,
+	 * ein deaktiviertes Feld oder ein in eine Gruppe eingebettetes Feld ist immer offen: Die Pflicht
+	 * bzw. der Grund der Sperre muss sichtbar sein.
 	 */
 	import FieldError from './FieldError.svelte';
 	import RequiredMark from './RequiredMark.svelte';
@@ -23,7 +23,7 @@
 		required?: boolean;
 		/** Gesperrt, z. B. solange eine Voraussetzung fehlt; der Inhalt bleibt erhalten. */
 		disabled?: boolean;
-		/** Hinweis unter der Beschriftung, z. B. der Grund der Sperre; hält das Feld offen. */
+		/** Hinweis unter der Beschriftung, z. B. der Grund der Sperre; öffnet das Feld. */
 		hint?: string;
 		/** Liegt als Zeile in einer bestehenden Gruppe statt als eigene Gruppe. */
 		embedded?: boolean;
@@ -41,7 +41,9 @@
 		embedded = false
 	}: Props = $props();
 
-	const alwaysOpen = $derived(required || disabled || embedded || Boolean(hint));
+	// Ohne `hint`: Der Hinweis kann beim Tippen erscheinen, und ein Wechsel zwischen den beiden
+	// Darstellungen erzeugt die Textarea neu, wodurch der Fokus verloren geht.
+	const alwaysOpen = $derived(required || disabled || embedded);
 	const describedBy = $derived(
 		[hint ? `${id}-hint` : undefined, error ? `${id}-error` : undefined]
 			.filter(Boolean)
@@ -54,7 +56,7 @@
 	const hasContent = $derived((value ?? '').trim().length > 0);
 
 	// svelte-ignore state_referenced_locally
-	let open = $state(hasContent || Boolean(error));
+	let open = $state(hasContent || Boolean(error) || Boolean(hint));
 	// svelte-ignore state_referenced_locally
 	let hadContent = hasContent;
 
@@ -68,6 +70,11 @@
 	// Ein Fehler in einem eingeklappten Feld wäre unsichtbar und nicht fokussierbar.
 	$effect(() => {
 		if (error) open = true;
+	});
+
+	// Ein neuer Hinweis soll gelesen werden. Zuklappen bleibt danach möglich.
+	$effect(() => {
+		if (hint) open = true;
 	});
 </script>
 
@@ -114,7 +121,10 @@
 				aria-hidden="true"
 			/>
 		</summary>
-		<div class="px-4 pb-4">{@render field()}</div>
+		<div class="px-4 pb-4">
+			{#if hint}<p id="{id}-hint" class="mb-1.5 text-base text-ink-muted">{hint}</p>{/if}
+			{@render field()}
+		</div>
 	</details>
 {/if}
 
