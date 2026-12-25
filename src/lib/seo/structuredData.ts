@@ -19,7 +19,8 @@ export function buildStructuredDataJson(): string {
 		'@type': 'WebApplication',
 		name: 'Blitz-Knöllchen',
 		url: `${SITE_ORIGIN}/`,
-		description: 'Falschparker in rund 30 Sekunden in Köln, Bonn und Siegburg melden.',
+		description:
+			'Falschparker in rund 30 Sekunden in Köln, Bonn, Siegburg, Oldenburg und Stuttgart melden.',
 		applicationCategory: 'UtilitiesApplication',
 		operatingSystem: 'Alle',
 		inLanguage: 'de',

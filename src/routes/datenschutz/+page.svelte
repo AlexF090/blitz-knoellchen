@@ -36,8 +36,9 @@
 			<h2>1. Verantwortlicher</h2>
 			<p>
 				Diese App wird privat und nicht-gewerblich betrieben, ausschließlich als schneller Weg, eine
-				formlose Anzeige per E-Mail an die Bußgeldstelle der Stadt Köln, Bonn oder Siegburg zu
-				verschicken. Verantwortlicher im Sinne der Datenschutz-Grundverordnung (DSGVO):
+				formlose Anzeige per E-Mail an die Bußgeldstelle der Stadt Köln, Bonn, Siegburg, Oldenburg
+				oder Stuttgart zu verschicken. Verantwortlicher im Sinne der Datenschutz-Grundverordnung
+				(DSGVO):
 			</p>
 			<address class="mt-1 group-inset p-4 not-italic">
 				{#each addressLines as line (line)}
@@ -216,6 +217,8 @@
 				<li>Stadt Köln, Bußgeldstelle (Tatort in Köln)</li>
 				<li>Bundesstadt Bonn, Bußgeldstelle (Tatort in Bonn)</li>
 				<li>Stadt Siegburg, Stelle für Fremdanzeigen (Tatort in Siegburg)</li>
+				<li>Stadt Oldenburg (Oldb), Bußgeldstelle (Tatort in Oldenburg)</li>
+				<li>Landeshauptstadt Stuttgart, Zentrale Bußgeldstelle (Tatort in Stuttgart)</li>
 			</ul>
 			<p class="mt-2">
 				Welche Stadt zuständig ist, ergibt sich aus der Postleitzahl des Tatorts oder aus deiner

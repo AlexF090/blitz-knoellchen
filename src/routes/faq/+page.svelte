@@ -41,6 +41,11 @@
 			answer: belehrungSiegburgSnippet
 		},
 		{
+			id: 'strassenseite-stuttgart',
+			question: 'Was muss ich bei Anzeigen in Stuttgart beachten?',
+			answer: stuttgartSnippet
+		},
+		{
 			id: 'eingangsbestaetigung',
 			question: 'Bekomme ich eine Eingangsbestätigung der Bußgeldstelle?',
 			answer: eingangsbestaetigungSnippet
@@ -103,12 +108,12 @@
 
 {#snippet appSnippet()}
 	<p>
-		Blitz-Knöllchen ist der schnellste Weg, einen Falschparker in Köln, Bonn oder Siegburg formlos
-		bei der Bußgeldstelle der Stadt anzuzeigen: Foto machen – Datum, Uhrzeit und Adresse werden
-		automatisch ausgelesen und vorausgefüllt –, kurz prüfen, absenden. Erkennt die App die Adresse
-		einmal nicht, trägst du Straße, Hausnummer, PLZ und Ort einfach manuell ein; beim Tippen schlägt
-		sie dir passende Adressen vor. Die App wird privat und nicht-gewerblich betrieben, für dich
-		entstehen keine Kosten.
+		Blitz-Knöllchen ist der schnellste Weg, einen Falschparker in Köln, Bonn, Siegburg, Oldenburg
+		oder Stuttgart formlos bei der Bußgeldstelle der Stadt anzuzeigen: Foto machen – Datum, Uhrzeit
+		und Adresse werden automatisch ausgelesen und vorausgefüllt –, kurz prüfen, absenden. Erkennt
+		die App die Adresse einmal nicht, trägst du Straße, Hausnummer, PLZ und Ort einfach manuell ein;
+		beim Tippen schlägt sie dir passende Adressen vor. Die App wird privat und nicht-gewerblich
+		betrieben, für dich entstehen keine Kosten.
 	</p>
 {/snippet}
 
@@ -174,11 +179,12 @@
 
 {#snippet staedteSnippet()}
 	<p>
-		Die App meldet Verstöße in Köln, Bonn und Siegburg. Jede Anzeige geht an die Bußgeldstelle der
-		Stadt, in der der Verstoß war; die App erkennt sie an der Postleitzahl des Tatorts. Bei mehreren
-		Fahrzeugen kann so jedes an eine andere Stadt gehen. Am Stadtrand gehört eine Straße mitunter zu
-		einer anderen Stadt als ihre Postleitzahl; dann wählst du unter „Bußgeldstelle“ im Tatort die
-		richtige Stadt selbst aus. Vor dem Absenden zeigt die App, an welche Adresse die Anzeige geht.
+		Die App meldet Verstöße in Köln, Bonn, Siegburg, Oldenburg und Stuttgart. Jede Anzeige geht an
+		die Bußgeldstelle der Stadt, in der der Verstoß war; die App erkennt sie an der Postleitzahl des
+		Tatorts. Bei mehreren Fahrzeugen kann so jedes an eine andere Stadt gehen. Am Stadtrand gehört
+		eine Straße mitunter zu einer anderen Stadt als ihre Postleitzahl; dann wählst du unter
+		„Bußgeldstelle“ im Tatort die richtige Stadt selbst aus. Vor dem Absenden zeigt die App, an
+		welche Adresse die Anzeige geht.
 	</p>
 {/snippet}
 
@@ -189,8 +195,16 @@
 		Verbindung mit § 469 StPO die Kosten des Verfahrens und die notwendigen Auslagen der Betroffenen
 		auferlegt werden. Mit dem Haken bestätigst du, dass du die Belehrung gelesen hast, dass deine
 		Angaben wahr sind und dass du sie im Fall einer Hauptverhandlung als Zeugin oder Zeuge
-		bestätigen würdest. Die Belehrung steht dann auch in der E-Mail an die Stadt. Für Köln und Bonn
-		ist sie nicht nötig.
+		bestätigen würdest. Die Belehrung steht dann auch in der E-Mail an die Stadt. Für die anderen
+		Städte ist sie nicht nötig.
+	</p>
+{/snippet}
+
+{#snippet stuttgartSnippet()}
+	<p>
+		Die Stadt Stuttgart möchte zum Tatort auch die Straßenseite wissen. Nenne sie unter „Weitere
+		Angaben zum Vorfall“, z. B. „vor Hausnummer 12, stadteinwärts rechts“. Laut Merkblatt der Stadt
+		erfährt die beschuldigte Person deinen Namen und über eine Akteneinsicht auch deine Anschrift.
 	</p>
 {/snippet}
 
@@ -270,7 +284,9 @@
 					<td class="py-2">Brevo als Versanddienstleister</td>
 				</tr>
 				<tr class="border-b-hairline border-separator align-top">
-					<td class="py-2 pr-3">Bußgeldstelle Köln, Bonn oder Siegburg (Stadt des Tatorts)</td>
+					<td class="py-2 pr-3">
+						Bußgeldstelle Köln, Bonn, Siegburg, Oldenburg oder Stuttgart (Stadt des Tatorts)
+					</td>
 					<td class="py-2 pr-3">Vollständige Anzeige inkl. Foto</td>
 					<td class="py-2 pr-3">Bei der Bußgeldstelle</td>
 					<td class="py-2 pr-3">Nach deren gesetzlichen Aufbewahrungspflichten</td>

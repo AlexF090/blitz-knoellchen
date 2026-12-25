@@ -13,7 +13,8 @@
 	let { children } = $props();
 
 	const siteName = 'Blitz-Knöllchen';
-	const description = 'Falschparker in rund 30 Sekunden in Köln, Bonn und Siegburg melden.';
+	const description =
+		'Falschparker in rund 30 Sekunden in Köln, Bonn, Siegburg, Oldenburg und Stuttgart melden.';
 	const metadata = $derived(buildPageMetadata(page.url.pathname));
 	// Ein JSON-LD-Block ist ein Datenblock, kein ausführbares Skript: `script-src` der CSP gilt für
 	// ihn nicht, er braucht weder Nonce noch Hash. buildStructuredDataElement maskiert `<`.

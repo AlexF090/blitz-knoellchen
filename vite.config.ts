@@ -126,7 +126,8 @@ export default defineConfig({
 				manifest: {
 					name: 'Blitz-Knöllchen',
 					short_name: 'Blitz-Knöllchen',
-					description: 'Falschparker in rund 30 Sekunden in Köln, Bonn und Siegburg melden.',
+					description:
+						'Falschparker in rund 30 Sekunden in Köln, Bonn, Siegburg, Oldenburg und Stuttgart melden.',
 					lang: 'de',
 					start_url: '/',
 					display: 'standalone',
