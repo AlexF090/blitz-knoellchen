@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { expect, getBrevoMockRequestsSince, test } from './fixtures';
 import { chooseAppMode } from './helpers/appMode';
 import { fillProfile, fillVehicle } from './helpers/fillReportForm';
+import { checkLiveConfirmationAndCancel } from './helpers/liveConfirmation';
 import { submitReport } from './helpers/submitReport';
 import { TEST_ENVIRONMENT } from './testEnvironment';
 
@@ -30,11 +31,10 @@ test('Oldenburg: Tatort-PLZ bestimmt die Bußgeldstelle, der Demo-Versand geht a
 	await expect(vehicle.getByText(/Straßenseite/)).toBeHidden();
 
 	// Im Live-Modus nennt die Rückfrage die Bußgeldstelle; gesendet wird dort nicht.
-	await page.getByRole('button', { name: 'Absenden' }).click();
-	const confirmDialog = page.getByRole('dialog', { name: 'Anzeige absenden?' });
-	await expect(confirmDialog).toContainText(TEST_ENVIRONMENT.RECIPIENT_EMAIL_LIVE_OLDENBURG);
-	await confirmDialog.getByRole('button', { name: 'Zurück', exact: true }).click();
-	await expect(confirmDialog).toBeHidden();
+	await checkLiveConfirmationAndCancel(page, 'Anzeige absenden?', [
+		'Bußgeldstelle Oldenburg (Oldb)',
+		TEST_ENVIRONMENT.RECIPIENT_EMAIL_LIVE_OLDENBURG
+	]);
 
 	await chooseAppMode(page, 'demo');
 	await submitReport(page);

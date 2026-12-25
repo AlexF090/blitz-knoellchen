@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { expect, getBrevoMockRequestsSince, test } from './fixtures';
 import { chooseAppMode } from './helpers/appMode';
 import { fillProfile, fillVehicle } from './helpers/fillReportForm';
+import { checkLiveConfirmationAndCancel } from './helpers/liveConfirmation';
 import { expandLocationSection } from './helpers/locationSection';
 import { submitReport } from './helpers/submitReport';
 import { TEST_ENVIRONMENT } from './testEnvironment';
@@ -41,12 +42,10 @@ test('Bonn: Tatort in Bonn geht an Bonn, eine manuelle Auswahl an Köln', async 
 	await expect(secondVehicle.getByText('Die PLZ 53111 gehört zu Bonn.')).toBeVisible();
 
 	// Im Live-Modus nennt die Rückfrage beide Bußgeldstellen; gesendet wird dort nicht.
-	await page.getByRole('button', { name: 'Absenden' }).click();
-	const confirmDialog = page.getByRole('dialog', { name: '2 Anzeigen absenden?' });
-	await expect(confirmDialog).toContainText(`Bonn: ${TEST_ENVIRONMENT.RECIPIENT_EMAIL_LIVE_BONN}`);
-	await expect(confirmDialog).toContainText(`Köln: ${TEST_ENVIRONMENT.RECIPIENT_EMAIL_LIVE_KOELN}`);
-	await confirmDialog.getByRole('button', { name: 'Zurück', exact: true }).click();
-	await expect(confirmDialog).toBeHidden();
+	await checkLiveConfirmationAndCancel(page, '2 Anzeigen absenden?', [
+		`Bonn: ${TEST_ENVIRONMENT.RECIPIENT_EMAIL_LIVE_BONN}`,
+		`Köln: ${TEST_ENVIRONMENT.RECIPIENT_EMAIL_LIVE_KOELN}`
+	]);
 
 	await chooseAppMode(page, 'demo');
 	await submitReport(page);
