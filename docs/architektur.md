@@ -5,7 +5,7 @@ Blitz-Knöllchen. Einstieg, Setup und Kommandos: [`../README.md`](../README.md).
 
 ## Projektüberblick
 
-**Blitz-Knöllchen** ist eine Progressive Web App, mit der Falschparker in Köln, Bonn und Siegburg
+**Blitz-Knöllchen** ist eine Progressive Web App, mit der Falschparker in Köln, Bonn, Siegburg, Oldenburg und Stuttgart
 der Bußgeldstelle der jeweiligen Stadt per E-Mail gemeldet werden können ("Fremdanzeige"). Zielgruppe: Menschen, die spontan im
 Alltag ein falsch geparktes Auto sehen und es in rund 30 Sekunden vom Smartphone aus melden
 wollen, ohne eine native Mail-App zu öffnen. Ablauf: Foto machen → App liest Datum/GPS aus den
@@ -618,7 +618,7 @@ fällt bei jedem anderen/fehlenden Wert **sicher auf `'demo'`** zurück — ein 
 vergessener Client-Wert darf nie zu einem ungewollten Live-Versand führen.
 
 Empfänger-seitig gibt es eine gemeinsame Demo-Adresse (`RECIPIENT_EMAIL_DEMO`) und je Stadt eine
-Live-Adresse (`RECIPIENT_EMAIL_LIVE_KOELN`, `_BONN`, `_SIEGBURG`;
+Live-Adresse (`RECIPIENT_EMAIL_LIVE_KOELN`, `_BONN`, `_SIEGBURG`, `_OLDENBURG`, `_STUTTGART`;
 `src/lib/config/cities.server.ts`, `getRecipientEmail(cityId, mode)`, `null` bei leerem Wert) — bewusst über Env-Vars
 statt hartcodiert im Code, damit sich die Zieladressen ohne Deploy ändern lassen und alle
 Empfänger-Adressen an einer Stelle konfigurierbar bleiben. Die offizielle Adresse der
@@ -1274,16 +1274,16 @@ npm run og-image    # Link-Vorschaubild static/og-image.png neu erzeugen
 
 ## Städte
 
-Die App meldet an die Bußgeldstellen von Köln, Bonn und Siegburg. Jede Stadt ist ein Eintrag in
+Die App meldet an die Bußgeldstellen von Köln, Bonn, Siegburg, Oldenburg und Stuttgart. Jede Stadt ist ein Eintrag in
 `CITIES` (`src/lib/config/cities.ts`) mit `id`, `label`, Postleitzahlen (`postcodes`),
-Suchrechteck (`autocompleteRectangle`), `buildEmailBody` und optional `legalDeclaration`.
+Suchrechteck (`autocompleteRectangle`), `buildEmailBody` und optional `legalDeclaration` und `notesHint`.
 
 - **Stadt pro Fahrzeug, aus der PLZ mit manueller Überschreibung.** `resolveVehicleCity`
   (`src/lib/config/resolveCity.ts`) nimmt `VehicleEntry.cityId`, falls gesetzt, sonst die Stadt
   der Tatort-PLZ. Die PLZ-Listen sind explizit, weil 50xxx auch Hürth, Frechen, Brühl, Pulheim
   und Wesseling enthält. Köln ohne 51373 (Leverkusen) und 51467 (Bergisch Gladbach), obwohl je
   ein bis zwei Kölner Straßen dort liegen; dafür gibt es die Auswahl „Bußgeldstelle“ im
-  Tatort-Block (Automatisch · Köln · Bonn · Siegburg). Eine manuelle Wahl bleibt bestehen, solange
+  Tatort-Block (Automatisch und alle Städte). Eine manuelle Wahl bleibt bestehen, solange
   sich die PLZ nicht ändert; passt sie nicht zur PLZ, zeigt die App einen Hinweis, blockiert aber
   nicht. Ändert sich die PLZ (Eingabe, Adressvorschlag, Foto-Standort) auf eine vollständige PLZ
   einer anderen Stadt als die manuelle Wahl, verwirft die App die Wahl, springt auf „Automatisch“
@@ -1384,10 +1384,28 @@ Annahme per E-Mail an `fremdanzeigen@siegburg.de`. Das Formular verlangt:
 Eine Unterschrift verlangt die App nicht. Ob die E-Mail ohne Unterschrift reicht, ist mit dem
 Ordnungsamt Siegburg noch nicht geklärt.
 
+### Oldenburg und Stuttgart
+
+Stand 2026-12-25. Beide Bußgeldstellen veröffentlichen eine E-Mail-Adresse, an die Privatanzeigen in
+der Praxis gehen (auch weg.li nutzt sie). **Offen:** Keine der beiden Städte bestätigt öffentlich,
+dass sie formlose Anzeigen per E-Mail annimmt.
+
+- **Oldenburg (Oldb):** `bussgeld@stadt-oldenburg.de`, laut Serviceportal der Stadt die Adresse der
+  Bußgeldstelle für Stellungnahmen mit Fotos. Vorgaben für Privatanzeigen sind nicht veröffentlicht.
+  Nicht zu verwechseln mit Oldenburg in Holstein (PLZ 23758). Einen zweiten Zeugen, wie ihn die Stadt
+  2014 laut Presse verlangte, fragt die App nicht ab: Fotos gelten als ausreichender Beleg.
+- **Stuttgart:** `bussgeldstelle@stuttgart.de` (Zentrale Bußgeldstelle). Das
+  [Merkblatt](https://www.stuttgart.de/medien/ibs/32-12_info-erstattung_privatanzeigen.pdf) (Mai 2025)
+  verlangt Tatzeit, Name und Anschrift, Kennzeichen, Beschreibung, Beweisfoto und den genauen Tatort
+  samt Straßenseite. Die Straßenseite hat kein eigenes Feld: `City.notesHint` zeigt an „Weitere
+  Angaben zum Vorfall“ einen Hinweis, sobald die Anzeige an Stuttgart geht. Er blockiert das Absenden
+  nicht.
+- **PLZ 70629** (Flughafen) zählt zu Stuttgart, weil das Straßenverzeichnis der Stadt sie führt.
+
 ### Weitere Stadt hinzufügen
 
 1. In `src/lib/config/cities.ts` einen Eintrag in `CITIES` mit PLZ-Liste (amtliche Quelle im
-   Kommentar) und Suchrechteck ergänzen; `legalDeclaration` nur, wenn die Stadt eine verlangt.
+   Kommentar) und Suchrechteck ergänzen; `legalDeclaration` und `notesHint` nur, wenn die Stadt sie braucht.
    `CityId` (Union der Stadt-ids in `cities.ts`; `CITIES` muss genau diese Schlüssel führen) zwingt dazu, die Stadt in den Empfänger-Tabellen von
    `cities.server.ts` zu ergänzen: Sonst scheitert die Typprüfung.
 2. In `src/env.ts` eine Variable `RECIPIENT_EMAIL_LIVE_<STADT>` deklarieren und in
@@ -1397,17 +1415,19 @@ Ordnungsamt Siegburg noch nicht geklärt.
 
 ## Umgebungsvariablen
 
-| Variable                        | Zweck                                                                                                                |
-| ------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| `BREVO_API_KEY`                 | API-Key für den E-Mail-Versand über Brevo.                                                                           |
-| `EMAIL_FROM`                    | Feste Absenderadresse (bei Brevo verifizierter Einzel-Sender oder Domain). Produktion: `blitz-knoellchen@appool.de`. |
-| `RECIPIENT_EMAIL_DEMO`          | Empfänger im Demo-Modus (interne Test-Adresse), s. ADR "Live-Modus als Standard" oben.                               |
-| `RECIPIENT_EMAIL_LIVE_KOELN`    | Empfänger im Live-Modus für Köln (`bussgeldstelle@stadt-koeln.de`).                                                  |
-| `RECIPIENT_EMAIL_LIVE_BONN`     | Empfänger im Live-Modus für Bonn (`stvo@bonn.de`).                                                                   |
-| `RECIPIENT_EMAIL_LIVE_SIEGBURG` | Empfänger im Live-Modus für Siegburg (`fremdanzeigen@siegburg.de`).                                                  |
-| `GEOAPIFY_API_KEY`              | API-Key für Geoapify (Reverse-Geocoding und Adress-Autocomplete).                                                    |
-| `BREVO_API_URL`                 | Optional, nur für E2E-Tests: leitet den Versand auf den lokalen Brevo-Mock um. Gehört nicht nach Cloudflare.         |
-| `SEND_LIMIT_PER_MINUTE`         | Optional, nur für E2E-Tests: ersetzt das Rate-Limit-Binding von `/api/send` durch einen Zähler im Speicher.          |
+| Variable                         | Zweck                                                                                                                |
+| -------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `BREVO_API_KEY`                  | API-Key für den E-Mail-Versand über Brevo.                                                                           |
+| `EMAIL_FROM`                     | Feste Absenderadresse (bei Brevo verifizierter Einzel-Sender oder Domain). Produktion: `blitz-knoellchen@appool.de`. |
+| `RECIPIENT_EMAIL_DEMO`           | Empfänger im Demo-Modus (interne Test-Adresse), s. ADR "Live-Modus als Standard" oben.                               |
+| `RECIPIENT_EMAIL_LIVE_KOELN`     | Empfänger im Live-Modus für Köln (`bussgeldstelle@stadt-koeln.de`).                                                  |
+| `RECIPIENT_EMAIL_LIVE_BONN`      | Empfänger im Live-Modus für Bonn (`stvo@bonn.de`).                                                                   |
+| `RECIPIENT_EMAIL_LIVE_SIEGBURG`  | Empfänger im Live-Modus für Siegburg (`fremdanzeigen@siegburg.de`).                                                  |
+| `RECIPIENT_EMAIL_LIVE_OLDENBURG` | Empfänger im Live-Modus für Oldenburg (`bussgeld@stadt-oldenburg.de`).                                               |
+| `RECIPIENT_EMAIL_LIVE_STUTTGART` | Empfänger im Live-Modus für Stuttgart (`bussgeldstelle@stuttgart.de`).                                               |
+| `GEOAPIFY_API_KEY`               | API-Key für Geoapify (Reverse-Geocoding und Adress-Autocomplete).                                                    |
+| `BREVO_API_URL`                  | Optional, nur für E2E-Tests: leitet den Versand auf den lokalen Brevo-Mock um. Gehört nicht nach Cloudflare.         |
+| `SEND_LIMIT_PER_MINUTE`          | Optional, nur für E2E-Tests: ersetzt das Rate-Limit-Binding von `/api/send` durch einen Zähler im Speicher.          |
 
 Alle Variablen sind in `src/env.ts` per `defineEnvVars` deklariert und werden zur Laufzeit
 gelesen. In Produktion stehen sie als Secrets am Worker (`wrangler secret put`), lokal in `.env`
