@@ -187,6 +187,21 @@ describe('ProfileCard', () => {
 		await expect.element(page.getByRole('button', { name: 'Bearbeiten' })).toBeInTheDocument();
 	});
 
+	it('sucht die eigene Anschrift zuerst in der Stadt der eingetragenen PLZ', async () => {
+		await render(ProfileCard, {
+			form: { ...makeEmptyForm(), addressPostcode: '70173' },
+			errors: {} as FormErrors,
+			isEditing: true,
+			onPersist: vi.fn()
+		});
+
+		await userEvent.fill(page.getByRole('combobox', { name: 'Straße und Hausnr.' }), 'König');
+
+		await expect
+			.poll(() => mockedFetchAddressSuggestions.mock.lastCall)
+			.toEqual(['König', 'stuttgart']);
+	});
+
 	it('übernimmt eine per Autocomplete ausgewählte Adresse in Straße, PLZ und Ort', async () => {
 		mockedFetchAddressSuggestions.mockResolvedValue({
 			suggestions: [

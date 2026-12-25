@@ -566,6 +566,7 @@
 				photo={firstPhoto}
 				{citySwitchNotice}
 				{missingRecipientNotice}
+				profilePostcode={profile.addressPostcode}
 				onCitySelected={() => {
 					if (citySwitch) citySwitch = { ...citySwitch, notice: null };
 					onCitySelected?.();

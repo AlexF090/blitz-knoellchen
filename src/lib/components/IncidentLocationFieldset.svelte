@@ -9,6 +9,7 @@
 	import { describeCityOverrideMismatch } from '#lib/config/citySelection.ts';
 	import { findCityByPostcode } from '#lib/config/resolveCity.ts';
 	import { applyAddressSuggestion } from '#lib/geocode/applyAddressSuggestion.ts';
+	import { findSearchCityId } from '#lib/geocode/findSearchCityId.ts';
 	import { triggerHaptic } from '#lib/haptics/vibrate.ts';
 	import { citySelectMessageIds, describeCitySelect } from '#lib/ui/citySelectDescription.ts';
 	import { fieldErrorBase, inputStatus, selectBase } from '#lib/ui/inputStyles.ts';
@@ -42,6 +43,8 @@
 		 * kann; `null`, wenn sie einen hat oder die Stadt noch offen ist.
 		 */
 		missingRecipientNotice?: string | null;
+		/** PLZ aus „Deine Angaben“; gewichtet die Adresssuche, solange der Tatort offen ist. */
+		profilePostcode?: string;
 		/** Der Melder hat eine Bußgeldstelle gewählt (oder „Automatisch“). */
 		onCitySelected?: () => void;
 	}
@@ -53,6 +56,7 @@
 		photo,
 		citySwitchNotice = null,
 		missingRecipientNotice = null,
+		profilePostcode = '',
 		onCitySelected
 	}: Props = $props();
 
@@ -240,6 +244,7 @@
 				error={errors?.locationStreet}
 				liveError={liveErrors.locationStreet}
 				liveValidation
+				searchCityId={findSearchCityId({ profilePostcode, vehicle })}
 				bind:value={vehicle.locationStreet}
 				onSelect={(suggestion) => applyAddressSuggestion(vehicle, suggestion, true)}
 			/>

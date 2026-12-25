@@ -41,6 +41,18 @@ describe('fetchAddressSuggestions', () => {
 		});
 	});
 
+	it.each([
+		['mit', 'stuttgart', '/api/geocode/autocomplete?q=Am+Markt&city=stuttgart'],
+		['ohne', undefined, '/api/geocode/autocomplete?q=Am+Markt']
+	] as const)('fragt %s bekannter Stadt den Proxy an', async (_label, cityId, expectedUrl) => {
+		const fetchMock = vi.fn(async () => new Response(JSON.stringify({ suggestions: [] })));
+		vi.stubGlobal('fetch', fetchMock);
+
+		await fetchAddressSuggestions('Am Markt', cityId);
+
+		expect(fetchMock).toHaveBeenCalledWith(expectedUrl);
+	});
+
 	it('liefert eine leere Liste, wenn suggestions kein Array ist', async () => {
 		vi.stubGlobal(
 			'fetch',

@@ -99,7 +99,9 @@
 				Anschrift als auch beim Tatort) eine Adressvorschlagsliste während des Tippens an. Dafür
 				wird dein bereits eingetippter Text über einen eigenen Server-Endpunkt an Geoapify
 				übertragen, um passende Vorschläge zu ermitteln; das kann auch bei deiner eigenen Adresse
-				geschehen. Schlägt die Anfrage fehl, erscheint einfach keine Vorschlagsliste.
+				geschehen. Ist die Stadt schon bekannt, überträgt die App zusätzlich deren Gebiet, damit
+				Adressen von dort zuerst erscheinen. Schlägt die Anfrage fehl, erscheint einfach keine
+				Vorschlagsliste.
 			</p>
 			<p class="mt-2">
 				Anbieter von Geoapify ist die KEPTAGO Ltd., Paphos (Zypern). Die App nutzt den EU-Endpunkt;

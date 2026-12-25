@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { CITIES } from '#lib/config/cities.ts';
 import type { RequestEvent } from './$types';
 
 vi.mock('$app/env/private', () => ({ GEOAPIFY_API_KEY: 'test-key' }));
@@ -83,8 +84,21 @@ describe('GET /api/geocode/autocomplete', () => {
 
 		const response = await GET(buildEvent('?q=Domklo') as never);
 
-		expect(searchMock).toHaveBeenCalledWith('Domklo');
+		expect(searchMock).toHaveBeenCalledWith('Domklo', null);
 		await expect(response.json()).resolves.toEqual({ suggestions });
+	});
+
+	it.each([
+		['stuttgart', CITIES.stuttgart],
+		['atlantis', null],
+		['toString', null]
+	])('reicht die Stadt „%s“ geprüft an den Provider weiter', async (cityId, expectedCity) => {
+		searchMock.mockResolvedValueOnce([]);
+		const { GET } = await import('./+server');
+
+		await GET(buildEvent(`?q=Markt&city=${cityId}`) as never);
+
+		expect(searchMock).toHaveBeenLastCalledWith('Markt', expectedCity);
 	});
 
 	it('fängt Fehler des Providers ab, loggt und liefert eine leere Liste', async () => {

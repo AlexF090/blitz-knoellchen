@@ -1189,6 +1189,21 @@ describe('VehicleBlock', () => {
 			);
 	});
 
+	it('reicht die PLZ aus „Deine Angaben“ an die Adresssuche des Tatorts weiter', async () => {
+		const vehicle = $state(makeCompleteVehicle({ locationStreet: '', locationPostcode: '' }));
+		await render(VehicleBlock, {
+			...baseProps(),
+			vehicle,
+			profile: { ...profile, addressPostcode: '26121' }
+		});
+
+		await userEvent.fill(page.getByRole('combobox', { name: 'Straße' }), 'Lange');
+
+		await expect
+			.poll(() => mockedFetchAddressSuggestions.mock.lastCall)
+			.toEqual(['Lange', 'oldenburg']);
+	});
+
 	it('übernimmt eine per Autocomplete ausgewählte Adresse in die Tatort-Felder', async () => {
 		mockedFetchAddressSuggestions.mockResolvedValue({
 			suggestions: [

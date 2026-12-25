@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { CITIES } from '#lib/config/cities.ts';
 import { createGeoapifyAutocompleteProvider, enclosingRectangle } from './autocomplete';
 
 const respondWith = (results: unknown) =>
@@ -33,6 +34,18 @@ describe('createGeoapifyAutocompleteProvider', () => {
 		// Westen von Köln, Süden und Osten von Stuttgart, Norden von Oldenburg.
 		expect(url.searchParams.get('filter')).toBe('rect:6.7725,48.692,9.3161,53.2048');
 		expect(url.searchParams.get('lang')).toBe('de');
+		expect(url.searchParams.has('bias')).toBe(false);
+	});
+
+	it('gewichtet die bekannte Stadt, ohne den Suchbereich zu verkleinern', async () => {
+		const fetchFn = respondWith([]);
+		const provider = createGeoapifyAutocompleteProvider('test-key', fetchFn);
+
+		await provider.search('Königstraße', CITIES.stuttgart);
+
+		const url = new URL(String(vi.mocked(fetchFn).mock.calls[0][0]));
+		expect(url.searchParams.get('bias')).toBe('rect:9.0386,48.692,9.3161,48.8664');
+		expect(url.searchParams.get('filter')).toBe('rect:6.7725,48.692,9.3161,53.2048');
 		expect(url.searchParams.get('apiKey')).toBe('test-key');
 	});
 

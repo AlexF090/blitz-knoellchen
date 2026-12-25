@@ -1,3 +1,4 @@
+import type { CityId } from '#lib/config/cities.ts';
 import type { AddressSuggestion } from './autocomplete';
 import { fetchAddressSuggestions } from './autocompleteClient';
 
@@ -6,7 +7,8 @@ const MIN_QUERY_LENGTH = 3;
 
 /** Steuert eine laufende Autocomplete-Suche: neue Anfrage stellen oder ausstehende verwerfen. */
 export interface AddressSuggestionsController {
-	search: (query: string) => void;
+	/** `cityId` ist die Stadt, deren Adressen zuerst erscheinen sollen. */
+	search: (query: string, cityId?: CityId) => void;
 	cancel: () => void;
 }
 
@@ -27,7 +29,7 @@ export const createAddressSuggestionsController = (
 		requestToken++;
 	};
 
-	const search = (query: string) => {
+	const search = (query: string, cityId?: CityId) => {
 		clearTimeout(debounceTimer);
 		const trimmed = query.trim();
 		if (trimmed.length < MIN_QUERY_LENGTH) {
@@ -37,7 +39,7 @@ export const createAddressSuggestionsController = (
 		}
 		debounceTimer = setTimeout(async () => {
 			const token = ++requestToken;
-			const { suggestions, failed } = await fetchAddressSuggestions(trimmed);
+			const { suggestions, failed } = await fetchAddressSuggestions(trimmed, cityId);
 			// Zwischenzeitlich hat eine neuere Suche oder ein cancel() den Token erhöht — dieses
 			// Ergebnis ist veraltet und darf die aktuelle Vorschlagsliste nicht überschreiben.
 			if (token !== requestToken) return;
