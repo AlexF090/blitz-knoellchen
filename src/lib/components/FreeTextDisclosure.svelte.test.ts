@@ -95,6 +95,16 @@ describe('FreeTextDisclosure', () => {
 			await expect.element(field).toHaveAttribute('aria-describedby', 'notes-1-hint');
 		});
 
+		it('ist mit Hinweis auch leer auf Mobile offen und verknüpft ihn', async () => {
+			await page.viewport(390, 844);
+			await render(FreeTextDisclosure, { ...baseProps, value: '', hint: 'Straßenseite nennen' });
+
+			await expect.element(page.getByText('Straßenseite nennen')).toBeVisible();
+			await expect
+				.element(page.getByLabelText(LABEL))
+				.toHaveAttribute('aria-describedby', 'notes-1-hint');
+		});
+
 		it('verknüpft Hinweis und Fehler gemeinsam', async () => {
 			await render(FreeTextDisclosure, {
 				...baseProps,

@@ -2,8 +2,8 @@
 	/**
 	 * Freitextfeld. Optional lässt es sich auf Mobile auf- und zuklappen, ab dem `sm`-Breakpoint
 	 * ist es immer offen; mit Inhalt oder Fehler ist es auch auf Mobile offen. Ein Pflichtfeld,
-	 * ein deaktiviertes Feld oder ein in eine Gruppe eingebettetes Feld ist immer offen: Die Pflicht
-	 * bzw. der Grund der Sperre muss sichtbar sein.
+	 * ein deaktiviertes Feld, ein Feld mit Hinweis oder ein in eine Gruppe eingebettetes Feld ist
+	 * immer offen: Die Pflicht, der Grund der Sperre bzw. der Hinweis muss sichtbar sein.
 	 */
 	import FieldError from './FieldError.svelte';
 	import RequiredMark from './RequiredMark.svelte';
@@ -23,7 +23,7 @@
 		required?: boolean;
 		/** Gesperrt, z. B. solange eine Voraussetzung fehlt; der Inhalt bleibt erhalten. */
 		disabled?: boolean;
-		/** Hinweis unter der Beschriftung, z. B. der Grund der Sperre. */
+		/** Hinweis unter der Beschriftung, z. B. der Grund der Sperre; hält das Feld offen. */
 		hint?: string;
 		/** Liegt als Zeile in einer bestehenden Gruppe statt als eigene Gruppe. */
 		embedded?: boolean;
@@ -41,7 +41,7 @@
 		embedded = false
 	}: Props = $props();
 
-	const alwaysOpen = $derived(required || disabled || embedded);
+	const alwaysOpen = $derived(required || disabled || embedded || Boolean(hint));
 	const describedBy = $derived(
 		[hint ? `${id}-hint` : undefined, error ? `${id}-error` : undefined]
 			.filter(Boolean)

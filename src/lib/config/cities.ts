@@ -99,6 +99,8 @@ export interface City {
 	 * steht; fehlt bei Städten, die keine verlangen.
 	 */
 	legalDeclaration?: string;
+	/** Hinweis am Feld „Weitere Angaben zum Vorfall“ auf Angaben, die nur diese Stadt erwartet. */
+	notesHint?: string;
 }
 
 // Regelsätze und TBNR: bundeseinheitlicher Tatbestandskatalog, geprüft über weg.li/charges
@@ -492,7 +494,11 @@ export const CITIES = {
 		`),
 		// Umriss der Stadtgrenze laut OpenStreetMap (Relation 62375).
 		autocompleteRectangle: { west: 9.0386, south: 48.692, east: 9.3161, north: 48.8664 },
-		buildEmailBody
+		buildEmailBody,
+		// Das Merkblatt „Erstattung von Privatanzeigen“ der Stadt Stuttgart (Stand Mai 2025) verlangt
+		// zum Tatort auch die Straßenseite.
+		notesHint:
+			'Stuttgart möchte die Straßenseite wissen, z. B. „vor Hausnummer 12, stadteinwärts rechts“.'
 	}
 } satisfies Record<CityId, City>;
 
