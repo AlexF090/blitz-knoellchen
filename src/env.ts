@@ -36,7 +36,7 @@ export const variables = defineEnvVars({
 		description: 'Empfänger im Live-Modus: Bußgeldstelle Oldenburg (Oldb).'
 	},
 	RECIPIENT_EMAIL_LIVE_STUTTGART: {
-		description: 'Empfänger im Live-Modus: Zentrale Bußgeldstelle Stuttgart.'
+		description: 'Empfänger im Live-Modus: Bußgeldstelle Stuttgart (Privatanzeigen).'
 	},
 	GEOAPIFY_API_KEY: { description: 'API-Schlüssel für das Geocoding.' },
 	BREVO_API_URL: {

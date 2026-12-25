@@ -18,7 +18,7 @@ test('Brevo-Mock lehnt echte Behördenadressen ab', async () => {
 		'stvo@bonn.de',
 		'fremdanzeigen@siegburg.de',
 		'bussgeld@stadt-oldenburg.de',
-		'bussgeldstelle@stuttgart.de'
+		'privatanzeigen32-12@stuttgart.de'
 	]) {
 		const response = await sendToMock(recipient);
 		expect(response.status, recipient).toBe(403);

@@ -137,7 +137,7 @@ in `.gitignore` und darf nie committet werden.
    Adressen der Bußgeldstellen: `RECIPIENT_EMAIL_LIVE_KOELN` (`bussgeldstelle@stadt-koeln.de`),
    `RECIPIENT_EMAIL_LIVE_BONN` (`stvo@bonn.de`), `RECIPIENT_EMAIL_LIVE_SIEGBURG`
    (`fremdanzeigen@siegburg.de`), `RECIPIENT_EMAIL_LIVE_OLDENBURG` (`bussgeld@stadt-oldenburg.de`)
-   und `RECIPIENT_EMAIL_LIVE_STUTTGART` (`bussgeldstelle@stuttgart.de`).
+   und `RECIPIENT_EMAIL_LIVE_STUTTGART` (`privatanzeigen32-12@stuttgart.de`).
 
 ### Geoapify einrichten
 

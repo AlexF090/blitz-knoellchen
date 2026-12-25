@@ -1386,15 +1386,18 @@ Ordnungsamt Siegburg noch nicht geklärt.
 
 ### Oldenburg und Stuttgart
 
-Stand 2026-12-25. Beide Bußgeldstellen veröffentlichen eine E-Mail-Adresse, an die Privatanzeigen in
-der Praxis gehen (auch weg.li nutzt sie). **Offen:** Keine der beiden Städte bestätigt öffentlich,
-dass sie formlose Anzeigen per E-Mail annimmt.
+Stand 2026-12-25. Stuttgart nennt öffentlich eine eigene E-Mail-Adresse für Privatanzeigen.
+**Offen:** Oldenburg bestätigt nicht öffentlich, dass es formlose Anzeigen per E-Mail annimmt.
 
 - **Oldenburg (Oldb):** `bussgeld@stadt-oldenburg.de`, laut Serviceportal der Stadt die Adresse der
   Bußgeldstelle für Stellungnahmen mit Fotos. Vorgaben für Privatanzeigen sind nicht veröffentlicht.
-  Nicht zu verwechseln mit Oldenburg in Holstein (PLZ 23758). Einen zweiten Zeugen, wie ihn die Stadt
+  Das Label trägt den Zusatz „(Oldb)“, damit niemand die Bußgeldstelle für Oldenburg in Holstein
+  (PLZ 23758) wählt. Einen zweiten Zeugen, wie ihn die Stadt
   2014 laut Presse verlangte, fragt die App nicht ab: Fotos gelten als ausreichender Beleg.
-- **Stuttgart:** `bussgeldstelle@stuttgart.de` (Zentrale Bußgeldstelle). Das
+- **Stuttgart:** `privatanzeigen32-12@stuttgart.de`. Laut
+  [Begriffserklärungen der Bußgeldstelle](https://www.stuttgart.de/organigramm/leistungen/ordnungswidrigkeiten-und-bussgeldverfahren-begriffserklaerungen-von-a-bis-e)
+  nimmt die Stadt dort Anzeigen von Privatpersonen „in Einzelfällen“ und „bei präzisen Angaben zum
+  Tatgeschehen“ entgegen; anonyme Anzeigen verfolgt sie nicht. Das
   [Merkblatt](https://www.stuttgart.de/medien/ibs/32-12_info-erstattung_privatanzeigen.pdf) (Mai 2025)
   verlangt Tatzeit, Name und Anschrift, Kennzeichen, Beschreibung, Beweisfoto und den genauen Tatort
   samt Straßenseite. Die Straßenseite hat kein eigenes Feld: `City.notesHint` zeigt an „Weitere
@@ -1424,7 +1427,7 @@ dass sie formlose Anzeigen per E-Mail annimmt.
 | `RECIPIENT_EMAIL_LIVE_BONN`      | Empfänger im Live-Modus für Bonn (`stvo@bonn.de`).                                                                   |
 | `RECIPIENT_EMAIL_LIVE_SIEGBURG`  | Empfänger im Live-Modus für Siegburg (`fremdanzeigen@siegburg.de`).                                                  |
 | `RECIPIENT_EMAIL_LIVE_OLDENBURG` | Empfänger im Live-Modus für Oldenburg (`bussgeld@stadt-oldenburg.de`).                                               |
-| `RECIPIENT_EMAIL_LIVE_STUTTGART` | Empfänger im Live-Modus für Stuttgart (`bussgeldstelle@stuttgart.de`).                                               |
+| `RECIPIENT_EMAIL_LIVE_STUTTGART` | Empfänger im Live-Modus für Stuttgart (`privatanzeigen32-12@stuttgart.de`).                                          |
 | `GEOAPIFY_API_KEY`               | API-Key für Geoapify (Reverse-Geocoding und Adress-Autocomplete).                                                    |
 | `BREVO_API_URL`                  | Optional, nur für E2E-Tests: leitet den Versand auf den lokalen Brevo-Mock um. Gehört nicht nach Cloudflare.         |
 | `SEND_LIMIT_PER_MINUTE`          | Optional, nur für E2E-Tests: ersetzt das Rate-Limit-Binding von `/api/send` durch einen Zähler im Speicher.          |
