@@ -1414,7 +1414,8 @@ Stand 2026-12-25. Stuttgart nennt öffentlich eine eigene E-Mail-Adresse für Pr
 2. In `src/env.ts` eine Variable `RECIPIENT_EMAIL_LIVE_<STADT>` deklarieren und in
    `src/lib/config/cities.server.ts` eintragen; außerdem in `.env.example`, `.github/workflows/ci.yml`,
    `e2e/testEnvironment.ts` (Platzhalter `*@example.org`) und als Platzhalter in Workers Builds.
-3. Texte prüfen: Claim (Layout, JSON-LD, Manifest, OG-Bild), FAQ, Datenschutzerklärung.
+3. Texte anpassen: Claim in `src/lib/seo/claim.ts` (danach `npm run og-image`), `AppModeDialog.svelte`,
+   FAQ, Datenschutzerklärung, README und `description` in `package.json`.
 
 ## Umgebungsvariablen
 

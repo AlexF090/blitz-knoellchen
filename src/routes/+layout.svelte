@@ -7,14 +7,13 @@
 	import InstallBanner from '#lib/components/InstallBanner.svelte';
 	import IosInstallBanner from '#lib/components/IosInstallBanner.svelte';
 	import PullToRefresh from '#lib/components/PullToRefresh.svelte';
+	import { CLAIM } from '#lib/seo/claim.ts';
 	import { buildPageMetadata } from '#lib/seo/pageMetadata.ts';
 	import { buildStructuredDataElement } from '#lib/seo/structuredData.ts';
 
 	let { children } = $props();
 
 	const siteName = 'Blitz-Knöllchen';
-	const description =
-		'Falschparker in rund 30 Sekunden in Köln, Bonn, Siegburg, Oldenburg und Stuttgart melden.';
 	const metadata = $derived(buildPageMetadata(page.url.pathname));
 	// Ein JSON-LD-Block ist ein Datenblock, kein ausführbares Skript: `script-src` der CSP gilt für
 	// ihn nicht, er braucht weder Nonce noch Hash. buildStructuredDataElement maskiert `<`.
@@ -30,7 +29,7 @@
 	<meta name="theme-color" media="(prefers-color-scheme: light)" content="oklch(96.5% 0.004 260)" />
 	<meta name="theme-color" media="(prefers-color-scheme: dark)" content="oklch(15% 0.004 260)" />
 	<meta name="apple-mobile-web-app-status-bar-style" content="default" />
-	<meta name="description" content={description} />
+	<meta name="description" content={CLAIM} />
 	<!-- Link-Vorschau in Messengern und sozialen Netzwerken. Crawler brauchen absolute URLs; sie
 	     kommen aus der festen Produktionsdomain, nicht aus der Origin der Anfrage. -->
 	<link rel="canonical" href={metadata.canonicalUrl} />
@@ -38,12 +37,12 @@
 	<meta property="og:site_name" content={siteName} />
 	<meta property="og:locale" content="de_DE" />
 	<meta property="og:title" content={siteName} />
-	<meta property="og:description" content={description} />
+	<meta property="og:description" content={CLAIM} />
 	<meta property="og:url" content={metadata.openGraphUrl} />
 	<meta property="og:image" content={metadata.openGraphImageUrl} />
 	<meta property="og:image:width" content="1200" />
 	<meta property="og:image:height" content="630" />
-	<meta property="og:image:alt" content="{siteName}: {description}" />
+	<meta property="og:image:alt" content="{siteName}: {CLAIM}" />
 	<meta name="twitter:card" content="summary_large_image" />
 	<!-- eslint-disable-next-line svelte/no-at-html-tags -- feste, selbst erzeugte Daten ohne Nutzereingabe -->
 	{@html structuredDataElement}

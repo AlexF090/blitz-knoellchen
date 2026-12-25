@@ -1,4 +1,5 @@
 import { SITE_ORIGIN } from '#lib/site.ts';
+import { CLAIM } from './claim.ts';
 
 /**
  * Serialisiert einen Wert für ein `<script type="application/ld+json">`. `<` wird als `\u003c`
@@ -19,8 +20,7 @@ export function buildStructuredDataJson(): string {
 		'@type': 'WebApplication',
 		name: 'Blitz-Knöllchen',
 		url: `${SITE_ORIGIN}/`,
-		description:
-			'Falschparker in rund 30 Sekunden in Köln, Bonn, Siegburg, Oldenburg und Stuttgart melden.',
+		description: CLAIM,
 		applicationCategory: 'UtilitiesApplication',
 		operatingSystem: 'Alle',
 		inLanguage: 'de',
